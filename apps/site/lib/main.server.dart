@@ -16,7 +16,7 @@ void main() {
       base: kDebugMode ? '/' : '/camber/',
       title: 'Camber UI',
       lang: 'en',
-      meta: {'description': _description, 'theme-color': '#17160F'},
+      meta: {'description': _description, 'theme-color': '#0A0A0B'},
       head: [
         link(rel: 'icon', type: 'image/svg+xml', href: 'favicon.svg'),
         link(rel: 'preconnect', href: 'https://fonts.googleapis.com'),

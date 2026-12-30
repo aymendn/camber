@@ -1,7 +1,7 @@
 :root {
-  --ink: #17160f;
-  --cream: #fffbec;
-  --muted: #b9b5a3;
+  --ink: #0a0a0b;
+  --paper: #fafafa;
+  --muted: #a1a1a8;
   --spring: linear(0, 0.35 12%, 0.82 26%, 1.04 38%, 1.07 46%, 1.03 60%, 0.995 76%, 1);
 }
 
@@ -17,7 +17,7 @@ body {
   min-height: 100svh;
   overflow-x: hidden;
   background: var(--ink);
-  color: var(--cream);
+  color: var(--paper);
   font-family: Figtree, 'Avenir Next', system-ui, sans-serif;
   font-size: 1.125rem;
   line-height: 1.5;
@@ -60,7 +60,7 @@ p {
 }
 
 .status {
-  color: #ffcf1a;
+  color: var(--paper);
 }
 
 /* Each layer is a wide ellipse; only its top edge shows. */
@@ -82,9 +82,9 @@ p {
   animation: rise 1.1s var(--delay) var(--spring) backwards;
 }
 
-.curve div:nth-child(1) { --top: 8%; --color: #ffe880; --delay: 0.1s; }
-.curve div:nth-child(2) { --top: 34%; --color: #ffcf1a; --delay: 0.2s; }
-.curve div:nth-child(3) { --top: 60%; --color: #f09c00; --delay: 0.3s; }
+.curve div:nth-child(1) { --top: 8%; --color: #ffffff; --delay: 0.1s; }
+.curve div:nth-child(2) { --top: 34%; --color: #a6a6ac; --delay: 0.2s; }
+.curve div:nth-child(3) { --top: 60%; --color: #58585e; --delay: 0.3s; }
 
 @keyframes rise {
   from {
