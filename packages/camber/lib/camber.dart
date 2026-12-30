@@ -24,6 +24,7 @@ export 'src/components/spinner.dart';
 export 'src/components/switch.dart';
 export 'src/components/tabs.dart';
 export 'src/components/text_field.dart';
+export 'src/components/toast.dart';
 export 'src/components/tooltip.dart';
 export 'src/foundation/color_math.dart';
 export 'src/foundation/colors.dart';
