@@ -204,6 +204,43 @@ void main() {
     expect(value, 'a');
   });
 
+  testWidgets('CTabs keeps the selected tab in view', (tester) async {
+    var value = 18;
+    late StateSetter set;
+    await tester.pumpWidget(
+      _app(
+        StatefulBuilder(
+          builder: (context, setState) {
+            set = setState;
+            return SizedBox(
+              width: 300,
+              child: CTabs<int>(
+                value: value,
+                onChanged: (_) {},
+                tabs: [
+                  for (var i = 0; i < 20; i++)
+                    CTab(value: i, child: Text('Tab $i')),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = tester.getRect(find.byType(CTabs<int>));
+    void expectInView(String tab) {
+      final rect = tester.getRect(find.text(tab));
+      expect(rect.left, greaterThanOrEqualTo(row.left));
+      expect(rect.right, lessThanOrEqualTo(row.right));
+    }
+
+    expectInView('Tab 18');
+    set(() => value = 9);
+    await tester.pumpAndSettle();
+    expectInView('Tab 9');
+  });
+
   testWidgets('CTabs selects a tab', (tester) async {
     var value = 1;
     await tester.pumpWidget(

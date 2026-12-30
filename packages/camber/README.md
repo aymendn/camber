@@ -5,6 +5,10 @@
 
 A premium Flutter UI kit with polished, native-feeling components and fluid animations. Built from scratch, without Material or Cupertino.
 
+[Docs](https://aymendn.github.io/camber/docs/) · [Playground](https://aymendn.github.io/camber/playground/)
+
+![Components built with Camber](https://raw.githubusercontent.com/aymendn/camber/main/brand/showcase-light.png)
+
 ## Getting started
 
 Put a `CThemeRoot` above the navigator, then use the components anywhere below.
@@ -26,7 +30,7 @@ CButton(
 );
 ```
 
-Try every component in the [playground](https://aymendn.github.io/camber/playground/).
+The [docs](https://aymendn.github.io/camber/docs/) cover every component, with live examples.
 
 ## Theming
 
@@ -124,6 +128,41 @@ CMenu(
 - `CPopover` works the same way, with any `content`.
 - `CTooltip` explains a button on hover, focus or long press.
 - They follow the button as the page scrolls, flip when there is no room, and stay above the keyboard.
+
+## App structure
+
+```dart
+CScaffold(
+  body: CustomScrollView(
+    slivers: [
+      const CAppBar.sliver(title: Text('Inbox')),
+      messages,
+    ],
+  ),
+  bottomBar: CNavigationBar(
+    value: folder,
+    onChanged: select,
+    destinations: folders,
+  ),
+);
+```
+
+- The large title shrinks into the bar as the page scrolls, and content passes under both bars.
+- On wide screens, the navigation bar becomes a rail at the side.
+- `CRefresh` adds pull to refresh to a list. `CSwipeActions` puts actions behind its rows.
+
+## Dates and numbers
+
+```dart
+CDateField.range(
+  label: 'Vacation',
+  value: dates,
+  onChanged: (value) => setState(() => dates = value),
+);
+```
+
+- `CDateField` opens a calendar in a sheet on phones and in a popover on larger screens. `CCalendar` shows it in the page.
+- `CNumberField(value: guests, min: 1, max: 8, onChanged: …)` can be typed in or changed in steps.
 
 ## Toast
 

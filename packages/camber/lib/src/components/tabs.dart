@@ -135,6 +135,45 @@ class CTabs<T> extends StatefulWidget {
 
 class _CTabsState<T> extends State<CTabs<T>> {
   final Map<T, GlobalKey> _keys = {};
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(CTabs<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) {
+      _reveal(
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls the selected tab to the middle, so its neighbors show as well.
+  void _reveal(Duration duration) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final tab = _keys[widget.value]?.currentContext?.findRenderObject();
+        if (tab == null || !_scroll.hasClients) return;
+        // Only this row. Scrollable.ensureVisible would also move the page.
+        _scroll.position.ensureVisible(
+          tab,
+          alignment: .5,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +240,11 @@ class _CTabsState<T> extends State<CTabs<T>> {
       child: row,
     );
     if (!widget.expand) {
-      row = SingleChildScrollView(scrollDirection: Axis.horizontal, child: row);
+      row = SingleChildScrollView(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        child: row,
+      );
     }
     return primary
         ? DecoratedBox(
