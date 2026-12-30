@@ -41,6 +41,22 @@ void main() {
   );
 
   group('CTheme', () {
+    testWidgets('type styles keep the text color around them', (tester) async {
+      final theme = CThemeData.dark();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: CTheme(
+            data: theme,
+            child: Text('Title', style: theme.typography.xl),
+          ),
+        ),
+      );
+      final text = tester.widget<RichText>(find.byType(RichText));
+      expect(text.text.style!.color, theme.colors.foreground);
+      expect(text.text.style!.fontSize, 24);
+    });
+
     testWidgets('follows the platform without a theme', (tester) async {
       await tester.pumpWidget(withBrightness(Brightness.light, probe));
       expect(theme, CThemeData.light());

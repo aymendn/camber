@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// The text styles of a theme. They carry no color, so they work anywhere.
+/// The text styles of a theme. They carry no color, so text keeps
+/// the color of what is around it.
 ///
 /// Text is set in Inter, which comes with Camber, or in San Francisco in iOS
 /// and macOS apps. Give a [fontFamily] to use your own font everywhere.
@@ -42,8 +43,7 @@ class CTypography {
   TextStyle get xxl => _style(34, 40, spacing: -.7);
 
   TextStyle _style(double size, double line, {double spacing = 0}) => TextStyle(
-    // Complete on its own, so nothing leaks in from outside the theme.
-    inherit: false,
+    // Everything but the color, which comes from the surrounding text.
     fontFamily: fontFamily ?? _defaultFamily,
     fontFamilyFallback: fontFamilyFallback,
     fontSize: size,
