@@ -60,8 +60,7 @@ class Demo extends StatelessWidget {
                   code,
                   textDirection: TextDirection.ltr,
                   style: theme.typography.xs.copyWith(
-                    fontFamily: 'Menlo',
-                    fontFamilyFallback: ['Roboto Mono', 'monospace'],
+                    fontFamily: 'Roboto Mono',
                     height: 1.6,
                     color: colors.foreground,
                   ),

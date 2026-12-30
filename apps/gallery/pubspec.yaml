@@ -18,3 +18,12 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   very_good_analysis: ^11.0.0
+
+flutter:
+  fonts:
+    # For code. Licensed under the Apache License 2.0.
+    - family: Roboto Mono
+      fonts:
+        - asset: fonts/RobotoMono-Regular.ttf
+  licenses:
+    - fonts/LICENSE.txt
