@@ -18,7 +18,7 @@ class Home extends StatelessComponent {
           ),
         ]),
         p(classes: 'status', [
-          .text('In development. The bottom sheet is next.'),
+          .text('In development. More components are on the way.'),
         ]),
         div(classes: 'actions', [
           Button(label: 'Open playground', href: 'playground/', primary: true),
