@@ -156,13 +156,15 @@ class _ThemeButton extends StatelessWidget {
     size: CSize.sm,
     semanticLabel: 'Theme',
     icon: DemoIcon.palette.widget,
-    onPressed: () => showCDialog<void>(
+    onPressed: () => showCSheet<void>(
       context: context,
-      builder: (context) => CDialog(
+      // Leaves the page in view, to see it change.
+      barrier: CSheetBarrier.none,
+      detents: const [.fraction(.5), .fit],
+      builder: (context) => CSheet(
         title: const Text('Theme'),
         actions: [
           CButton(
-            size: CSize.sm,
             onPressed: () => Navigator.pop(context),
             child: const Text('Done'),
           ),

@@ -1,9 +1,10 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/pages/sheet.dart';
 import 'package:flutter/widgets.dart';
 
-const componentPages = [
+const List<GalleryPage> componentPages = [
   GalleryPage(
     id: 'button',
     title: 'Button',
@@ -52,6 +53,7 @@ const componentPages = [
     summary: 'Asks for attention, on top of the page.',
     builder: _dialog,
   ),
+  sheetPage,
   GalleryPage(
     id: 'card',
     title: 'Card',

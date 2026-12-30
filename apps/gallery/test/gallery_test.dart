@@ -83,4 +83,34 @@ void main() {
       expect(tester.takeException(), isNull, reason: page.id);
     }
   });
+
+  for (final (name, size, large) in [
+    ('a desktop', const Size(1280, 900), false),
+    ('a small phone', const Size(320, 568), false),
+    ('a phone on its side', const Size(740, 360), false),
+    ('a phone with large text', const Size(375, 800), true),
+  ]) {
+    testWidgets('every sheet fits on $name', (tester) async {
+      await open(tester, size);
+      if (large) tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final item = find.text('Bottom sheet').first;
+      await tester.ensureVisible(item);
+      await tester.tap(item);
+      await settle(tester);
+      final buttons = find.text('Open sheet');
+      final count = tester.widgetList(buttons).length;
+      expect(count, 10);
+      for (var i = 0; i < count; i++) {
+        await tester.ensureVisible(buttons.at(i));
+        await tester.tap(buttons.at(i));
+        await settle(tester);
+        expect(find.byType(CSheet), findsOneWidget, reason: '$i');
+        expect(tester.takeException(), isNull, reason: '$i');
+        Navigator.pop(tester.element(find.byType(CSheet)));
+        await settle(tester);
+        expect(find.byType(CSheet), findsNothing, reason: '$i');
+      }
+    });
+  }
 }
