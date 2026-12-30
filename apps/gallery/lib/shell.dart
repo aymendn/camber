@@ -1,11 +1,14 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/logo.dart';
 import 'package:camber_gallery/pages/components.dart';
 import 'package:camber_gallery/pages/overview.dart';
 import 'package:camber_gallery/pages/theming.dart';
 import 'package:camber_gallery/theme_panel.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const List<GalleryPage> _guides = [overviewPage, theming, tokensPage];
 
@@ -43,10 +46,11 @@ class _GalleryShellState extends State<GalleryShell> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(20, 12, 12, 4),
+                    padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
                     child: Row(
                       children: [
                         Expanded(child: _Brand()),
+                        _GitHubButton(iconOnly: true),
                         _ThemeButton(),
                       ],
                     ),
@@ -90,14 +94,56 @@ class _GalleryShellState extends State<GalleryShell> {
   }
 }
 
+/// The logo, and the way back to the landing page on the web.
 class _Brand extends StatelessWidget {
   const new();
 
   @override
-  Widget build(BuildContext context) => Text(
-    'Camber',
-    style: CTheme.of(context).typography.lg.semibold.themed(context),
+  Widget build(BuildContext context) => Row(
+    children: [
+      if (kIsWeb)
+        CButton.icon(
+          variant: CButtonVariant.ghost,
+          size: CSize.sm,
+          semanticLabel: 'Back to the home page',
+          icon: DemoIcon.back.widget,
+          // The gallery is published one level below the landing page.
+          onPressed: () =>
+              launchUrl(Uri.base.resolve('../'), webOnlyWindowName: '_self'),
+        ),
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8),
+        child: Logo(),
+      ),
+    ],
   );
+}
+
+class _GitHubButton extends StatelessWidget {
+  const new({this.iconOnly = false});
+
+  final bool iconOnly;
+
+  static Future<void> _open() =>
+      launchUrl(Uri.parse('https://github.com/aymendn/camber'));
+
+  @override
+  Widget build(BuildContext context) => iconOnly
+      ? CButton.icon(
+          variant: CButtonVariant.ghost,
+          size: CSize.sm,
+          semanticLabel: 'GitHub',
+          icon: DemoIcon.github.widget,
+          onPressed: _open,
+        )
+      : CButton(
+          variant: CButtonVariant.tertiary,
+          size: CSize.sm,
+          expand: true,
+          leading: DemoIcon.github.widget,
+          onPressed: _open,
+          child: const Text('GitHub'),
+        );
 }
 
 /// Opens the theme panel where there is no room to always show it.
@@ -148,22 +194,33 @@ class _Sidebar extends StatelessWidget {
       selected: page == current,
       onPressed: () => onOpen(page),
     );
-    return ListView(
-      padding: const EdgeInsets.all(12),
+    return Column(
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 0, 0),
-          child: Row(
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: SizedBox(height: 40, child: _Brand()),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             children: [
-              const Expanded(child: _Brand()),
+              heading('Foundation'),
+              for (final page in _guides) item(page),
+              heading('Components'),
+              for (final page in componentPages) item(page),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            spacing: 4,
+            children: [
+              const Expanded(child: _GitHubButton()),
               if (MediaQuery.sizeOf(context).width < 1080) const _ThemeButton(),
             ],
           ),
         ),
-        heading('Foundation'),
-        for (final page in _guides) item(page),
-        heading('Components'),
-        for (final page in componentPages) item(page),
       ],
     );
   }
