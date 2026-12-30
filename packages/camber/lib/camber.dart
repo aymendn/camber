@@ -9,6 +9,7 @@ export 'src/components/card.dart';
 export 'src/components/checkbox.dart';
 export 'src/components/chip.dart';
 export 'src/components/dialog.dart';
+export 'src/components/otp_field.dart';
 export 'src/components/page_route.dart';
 export 'src/components/radio.dart';
 export 'src/components/separator.dart';

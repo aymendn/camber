@@ -1,8 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:camber/src/foundation/colors.dart';
-import 'package:camber/src/foundation/typography.dart';
-import 'package:camber/src/primitives/focus_ring.dart';
+import 'package:camber/src/primitives/field_frame.dart';
+import 'package:camber/src/primitives/magnifier.dart';
 import 'package:camber/src/primitives/shape.dart';
-import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/text_selection.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
@@ -108,6 +109,8 @@ class CTextField extends StatefulWidget {
     this.obscureText = false,
     this.autofocus = false,
     this.maxLines = 1,
+    this.minLines,
+    this.maxLength,
     this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.none,
@@ -117,7 +120,10 @@ class CTextField extends StatefulWidget {
     this.onSubmitted,
     this.style,
     super.key,
-  });
+  }) : assert(
+         minLines == null || maxLines == null || minLines <= maxLines,
+         'minLines is more than maxLines.',
+       );
 
   /// Holds the text. The field makes its own if there is none.
   final TextEditingController? controller;
@@ -159,7 +165,17 @@ class CTextField extends StatefulWidget {
   final bool autofocus;
 
   /// How many lines to show before scrolling. Null for no limit.
+  ///
+  /// Anything but 1 makes this a text area, which grows from [minLines] as the
+  /// user types.
   final int? maxLines;
+
+  /// How many lines to show while there is less text. By default 3, or
+  /// [maxLines] if that is less.
+  final int? minLines;
+
+  /// The most characters the user can type. Also shows how many there are.
+  final int? maxLength;
 
   /// Which keyboard to show.
   final TextInputType? keyboardType;
@@ -240,81 +256,35 @@ class _CTextFieldState extends State<CTextField>
 
   @override
   Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final type = theme.typography;
-    final danger = colors.tone(CColor.danger);
     final error = widget.error;
-    final primary = widget.variant == CTextFieldVariant.primary;
-    final style = theme.resolveStyle(
-      CTextFieldStyle(
-        background: primary ? colors.field : colors.fill,
-        foreground: colors.foreground,
-        placeholder: colors.muted,
-        border: BorderSide.none,
-        radius: theme.radii.field,
-        height: 48,
-        padding: 14,
-        textStyle: type.base,
-        shadows: primary ? theme.shadows.field : const [],
-      ),
-      when: [widget.variant],
-      style: widget.style,
-    );
-    final label = widget.label;
-    final below = error ?? widget.description;
+    final style = resolveFieldStyle(context, widget.variant, widget.style);
+    final danger = error == null
+        ? null
+        : CTheme.of(context).colors.tone(CColor.danger).solid;
+    final maxLength = widget.maxLength;
 
-    return Opacity(
-      opacity: widget.enabled ? 1 : theme.disabledOpacity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          if (label != null)
-            // The field itself carries the label for screen readers.
-            ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  label,
-                  style: type.base.medium.copyWith(
-                    color: error == null
-                        ? colors.foreground
-                        : danger.softForeground,
-                  ),
-                ),
+    return FieldFrame(
+      enabled: widget.enabled,
+      label: widget.label,
+      description: widget.description,
+      error: error,
+      counter: maxLength == null
+          ? null
+          : ValueListenableBuilder(
+              valueListenable: _controller,
+              builder: (context, value, _) => ExcludeSemantics(
+                child: Text('${value.text.characters.length}/$maxLength'),
               ),
             ),
-          ListenableBuilder(
-            listenable: _focusNode,
-            builder: (context, child) => SpringBuilder(
-              target: _focusNode.hasFocus ? 1 : 0,
-              builder: (context, focus, child) => FocusRing(
-                visible: focus,
-                radius: style.radius!,
-                gap: -1,
-                color: error == null ? null : danger.solid,
-                child: child!,
-              ),
-              child: child,
-            ),
-            child: _field(context, style, error == null ? null : danger.solid),
-          ),
-          if (below != null)
-            Semantics(
-              liveRegion: error != null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  below,
-                  style: type.sm.copyWith(
-                    color: error == null ? colors.muted : danger.softForeground,
-                  ),
-                ),
-              ),
-            ),
-        ],
+      child: ListenableBuilder(
+        listenable: _focusNode,
+        builder: (context, child) => FieldRing(
+          visible: _focusNode.hasFocus,
+          radius: style.radius!,
+          color: danger,
+          child: child!,
+        ),
+        child: _field(context, style, danger),
       ),
     );
   }
@@ -337,18 +307,25 @@ class _CTextFieldState extends State<CTextField>
           obscureText: widget.obscureText,
           autofocus: widget.autofocus,
           maxLines: widget.maxLines,
-          minLines: multiline ? 3 : null,
+          minLines: multiline
+              ? widget.minLines ?? math.min(3, widget.maxLines ?? 3)
+              : null,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           textCapitalization: widget.textCapitalization,
           autofillHints: widget.autofillHints,
-          inputFormatters: widget.inputFormatters,
+          inputFormatters: [
+            ...?widget.inputFormatters,
+            if (widget.maxLength case final length?)
+              LengthLimitingTextInputFormatter(length),
+          ],
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
           onSelectionChanged: _selectionChanged,
           selectionControls: isTouchPlatform ? _selectionControls : null,
           showSelectionHandles: _showHandles,
           contextMenuBuilder: buildContextMenu,
+          magnifierConfiguration: textMagnifier,
           rendererIgnoresPointer: true,
           style: text,
           cursorColor: danger ?? colors.accent,
