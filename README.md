@@ -10,7 +10,7 @@ A premium Flutter UI kit with polished, native-feeling components and fluid anim
 | Path | What it is |
 |---|---|
 | [`packages/camber`](packages/camber) | The Flutter package |
-| [`apps/gallery`](apps/gallery) | Demo app for trying components on devices |
+| [`apps/gallery`](apps/gallery) | Demo app for trying components, also published as the [playground](https://aymendn.github.io/camber/playground/) |
 | [`apps/site`](apps/site) | Landing page, built with Jaspr |
 | [`brand`](brand) | Logos, icons and banner |
 
@@ -31,7 +31,7 @@ dart analyze                                  # check all projects
 
 ## Deploying the site
 
-Pushing a change in `apps/site` to `main` deploys it to <https://aymendn.github.io/camber/>.
+Pushing to `main` deploys `apps/site` to <https://aymendn.github.io/camber/> and the gallery to <https://aymendn.github.io/camber/playground/>.
 
 ## License
 

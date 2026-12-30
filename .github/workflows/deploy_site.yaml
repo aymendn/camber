@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - apps/site/**
+      - apps/gallery/**
+      - packages/camber/**
       - pubspec.lock
       - .github/workflows/deploy_site.yaml
   workflow_dispatch:
@@ -32,6 +34,12 @@ jobs:
         run: |
           dart pub global activate jaspr_cli 0.23.5
           dart pub global run jaspr_cli:jaspr build
+      # The gallery, published as the playground.
+      - name: Build playground
+        working-directory: apps/gallery
+        run: |
+          flutter build web --wasm --base-href /camber/playground/
+          cp -r build/web ../site/build/jaspr/playground
       - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/site/build/jaspr
