@@ -1,5 +1,12 @@
 if (parent !== window && new URLSearchParams(location.search).get('embed') === '1') {
-  let lastHeight, update;
+  let lastHeight, update, used = document.hasFocus();
+  // Flutter takes the focus when it starts, which would steal the keyboard from
+  // the containing page. Wait until someone uses the example.
+  const {focus} = HTMLElement.prototype;
+  HTMLElement.prototype.focus = function (options) { if (used) focus.call(this, options); };
+  for (const type of ['pointerdown', 'keydown', 'focus']) {
+    window.addEventListener(type, () => { used = true; }, {capture: true, once: true});
+  }
   const root = document.documentElement;
   const send = data => parent.postMessage(data, '*');
   window.camberEmbed = {
