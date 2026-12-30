@@ -3,4 +3,8 @@
 - Theming: change the whole app, one part of the screen, one kind of component or a single one.
 - Animated switching between light, dark and custom themes.
 - Bottom sheet that rests at several heights, moves together with lists and the keyboard, floats, stacks, and can leave the page usable.
-- Components: alert, avatar, button, card, checkbox, chip, dialog, radio, separator, sheet, skeleton, slider, spinner, switch, tabs and text field.
+- Select, menu, popover and tooltip that follow their button and flip when there is no room. A select opens in a sheet on phones.
+- Toasts that stack, can be swiped away, and can change while they are open.
+- Page transitions for each platform, with swiping back on iOS and the back gesture on Android.
+- Magnifier when selecting text on phones.
+- Components: accordion, alert, avatar, button, card, checkbox, chip, code field, dialog, menu, popover, radio, select, separator, sheet, skeleton, slider, spinner, switch, tabs, text field, toast and tooltip.

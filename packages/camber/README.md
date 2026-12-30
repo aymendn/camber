@@ -13,6 +13,7 @@ Put a `CThemeRoot` above the navigator, then use the components anywhere below.
 final themes = CThemeController();
 
 WidgetsApp(
+  pageRouteBuilder: CPageRoute.from,
   builder: (context, child) => CThemeRoot(controller: themes, child: child!),
   // ...
 );
@@ -24,6 +25,8 @@ CButton(
   child: const Text('Go dark'),
 );
 ```
+
+Try every component in the [playground](https://aymendn.github.io/camber/playground/).
 
 ## Theming
 
@@ -89,6 +92,67 @@ final accepted = await showCSheet<bool>(
 - `variant: .floating` puts space around it.
 - `barrier: .blur` blurs the page, and `.none` leaves it usable.
 - `CSheetController.of(context)` moves the sheet from inside, and lets other things move along with it.
+
+## Select, menu and popover
+
+```dart
+CSelect<String>(
+  label: 'Country',
+  value: country,
+  onChanged: (value) => setState(() => country = value),
+  searchable: true,
+  options: const [
+    CSelectOption(value: 'jp', label: 'Japan'),
+    CSelectOption(value: 'ma', label: 'Morocco'),
+  ],
+);
+```
+
+A select opens in a sheet on phones and in a menu on larger screens. Set `presentation` to always use one of them.
+
+```dart
+CMenu(
+  items: [
+    CMenuItem(onPressed: rename, child: const Text('Rename')),
+    CMenuItem(danger: true, onPressed: delete, child: const Text('Delete')),
+  ],
+  builder: (context, menu) =>
+      CButton(onPressed: menu.toggle, child: const Text('Options')),
+);
+```
+
+- `CPopover` works the same way, with any `content`.
+- `CTooltip` explains a button on hover, focus or long press.
+- They follow the button as the page scrolls, flip when there is no room, and stay above the keyboard.
+
+## Toast
+
+```dart
+final toast = showCToast(
+  context: context,
+  duration: null,
+  toast: const CToast(loading: true, title: Text('Uploading…')),
+);
+await upload();
+toast.update(const CToast(color: .success, title: Text('Uploaded')));
+```
+
+Without a `duration`, a toast leaves after a few seconds. Outside of a widget, use `navigatorKey.currentContext!`.
+
+## Text
+
+- `CTextField(maxLines: 8, maxLength: 500)` is a text area that grows and counts characters.
+- `COtpField(onCompleted: verify)` takes a code. It can be pasted, or filled in by the system.
+
+## Pages
+
+`CPageRoute` slides in on iOS, where dragging from the edge goes back. On Android it rises, and follows the back gesture. On the web and desktop it fades.
+
+```dart
+Navigator.push(context, CPageRoute(builder: (context) => const Details()));
+```
+
+`CPageRoute.from`, used in the setup above, does the same for named routes. For routers with a list of pages, such as go_router, use `CPage`.
 
 ## Font
 
