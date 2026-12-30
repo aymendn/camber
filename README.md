@@ -28,6 +28,10 @@ dart analyze                                  # check all projects
 (cd apps/site && jaspr serve)                 # preview the site
 ```
 
+## Deploying the site
+
+Pushing a change in `apps/site` to `main` deploys it to <https://aymendn.github.io/camber/>.
+
 ## License
 
 [MIT](LICENSE)

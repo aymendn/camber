@@ -1,0 +1,50 @@
+name: deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - pubspec.lock
+      - .github/workflows/deploy_site.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.x
+          cache: true
+      - run: flutter pub get
+      - name: Build site
+        working-directory: apps/site
+        run: |
+          dart pub global activate jaspr_cli 0.23.5
+          dart pub global run jaspr_cli:jaspr build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/site/build/jaspr
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

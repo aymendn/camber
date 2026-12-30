@@ -10,6 +10,8 @@ void main() {
   Jaspr.initializeApp(options: defaultServerOptions);
   runApp(
     const Document(
+      // GitHub Pages serves the site from /camber/.
+      base: kDebugMode ? '/' : '/camber/',
       title: 'Camber UI',
       lang: 'en',
       meta: {'description': _description, 'theme-color': '#17160F'},
