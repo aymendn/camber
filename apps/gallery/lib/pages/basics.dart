@@ -110,81 +110,75 @@ class _BackupState extends State<_Backup> {
   );
 }
 
-Widget _numbers(BuildContext context) => const _Numbers();
-
-class _Numbers extends StatefulWidget {
-  const new();
-  @override
-  State<_Numbers> createState() => _NumbersState();
-}
-
-class _NumbersState extends State<_Numbers> {
-  int _guests = 4;
-  double _price = 12.5;
-  int _quantity = 2;
-
-  @override
-  Widget build(BuildContext context) => demos([
-    Demo(
-      title: 'Table reservation',
-      note: 'Hold either button to speed up. Try the arrow keys while editing.',
-      code: '''
+Widget _numbers(BuildContext context) => demos([
+  Demo(
+    title: 'Table reservation',
+    note: 'Hold either button to speed up. Try the arrow keys while editing.',
+    code: '''
 CNumberField(
   label: 'Guests', min: 1, max: 12,
   value: guests, onChanged: setGuests,
 )''',
-      child: CNumberField(
+    child: Stateful<int>(
+      initial: 4,
+      builder: (value, onChanged) => CNumberField(
         label: 'Guests',
         description: 'Up to 12 people per table.',
-        value: _guests,
+        value: value,
         min: 1,
         max: 12,
-        onChanged: (n) => setState(() => _guests = n),
+        onChanged: onChanged,
       ),
     ),
-    Demo(
-      title: 'Quarter steps',
-      code: '''
+  ),
+  Demo(
+    title: 'Quarter steps',
+    code: '''
 CNumberField(
   step: .25, decimals: 2, min: 0,
   value: price, onChanged: setPrice,
 )''',
-      child: CNumberField(
+    child: Stateful<double>(
+      initial: 12.5,
+      builder: (value, onChanged) => CNumberField(
         label: 'Price per person (USD)',
-        value: _price,
+        value: value,
         min: 0,
         step: .25,
         decimals: 2,
-        onChanged: (n) => setState(() => _price = n),
+        onChanged: onChanged,
       ),
     ),
-    Demo(
-      title: 'In a cart',
-      code: '''
+  ),
+  Demo(
+    title: 'In a cart',
+    code: '''
 CNumberField(
   compact: true, semanticLabel: 'Quantity',
   min: 1, value: quantity, onChanged: setQuantity,
 )''',
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          const Text('Gift boxes'),
-          CNumberField(
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        const Text('Gift boxes'),
+        Stateful<int>(
+          initial: 2,
+          builder: (value, onChanged) => CNumberField(
             compact: true,
             semanticLabel: 'Quantity',
             min: 1,
             max: 99,
-            value: _quantity,
-            onChanged: (n) => setState(() => _quantity = n),
+            value: value,
+            onChanged: onChanged,
           ),
-        ],
-      ),
+        ),
+      ],
     ),
-  ]);
-}
+  ),
+]);
 
 Widget _badges(BuildContext context) => demos([
   const Demo(
@@ -272,7 +266,47 @@ class _InboxState extends State<_Inbox> {
   );
 }
 
-Widget _list(BuildContext context) => const _Settings();
+Widget _list(BuildContext context) => demos([
+  const Demo(
+    title: 'Notification settings',
+    code: '''
+CList(
+  header: 'On this device',
+  children: [
+    CListItem(
+      title: const Text('Push alerts'),
+      trailing: CSwitch(value: alerts, onChanged: setAlerts),
+    ),
+  ],
+)''',
+    child: _Settings(),
+  ),
+  Demo(
+    title: 'Plain rows',
+    note: 'Use each row directly in a scrolling list.',
+    code: '''
+ListView.builder(
+  itemCount: teams.length,
+  itemBuilder: (_, i) => CListItem(title: Text(teams[i])),
+)''',
+    child: ListView.builder(
+      primary: false,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: 3,
+      itemBuilder: (context, i) {
+        final team = ['Design', 'Engineering', 'Support'][i];
+        return CListItem(
+          leading: ExcludeSemantics(
+            child: CAvatar(name: team, size: CSize.sm),
+          ),
+          title: Text(team),
+          selected: i == 0,
+        );
+      },
+    ),
+  ),
+]);
 
 class _Settings extends StatefulWidget {
   const new();
@@ -309,97 +343,57 @@ class _SettingsState extends State<_Settings> {
   }
 
   @override
-  Widget build(BuildContext context) => demos([
-    Demo(
-      title: 'Notification settings',
-      code: '''
-CList(
-  header: 'On this device',
-  children: [
-    CListItem(
-      title: const Text('Push alerts'),
-      trailing: CSwitch(value: alerts, onChanged: setAlerts),
-    ),
-  ],
-)''',
-      child: Column(
-        spacing: 24,
+  Widget build(BuildContext context) => Column(
+    spacing: 24,
+    children: [
+      CList(
+        header: 'On this device',
         children: [
-          CList(
-            header: 'On this device',
-            children: [
-              CListItem(
-                leading: DemoIcon.bell.widget,
-                title: const Text('Push alerts'),
-                trailing: CSwitch(
-                  value: _alerts,
-                  onChanged: (value) => setState(() => _alerts = value),
-                ),
-              ),
-              CListItem(
-                leading: DemoIcon.shield.widget,
-                title: const Text('Previews'),
-                trailing: Text(_preview),
-                enabled: _alerts,
-                onPressed: _choose,
-              ),
-            ],
+          CListItem(
+            leading: DemoIcon.bell.widget,
+            title: const Text('Push alerts'),
+            trailing: CSwitch(
+              value: _alerts,
+              onChanged: (value) => setState(() => _alerts = value),
+            ),
           ),
-          CList(
-            header: 'Email',
-            footer: 'Sent on Mondays at 9 AM in your time zone.',
-            children: [
-              CListItem(
-                leading: DemoIcon.mail.widget,
-                title: const Text('Weekly digest'),
-                description: const Text('Highlights from your teams'),
-                trailing: CCheckbox(
-                  value: _digest,
-                  onChanged: (value) => setState(() => _digest = value),
-                ),
-              ),
-            ],
-          ),
-          CList(
-            children: [
-              CListItem(
-                leading: DemoIcon.trash.widget,
-                title: const Text('Clear notifications'),
-                danger: true,
-                onPressed: () => showCToast(
-                  context: context,
-                  toast: const CToast(title: Text('Notifications cleared')),
-                ),
-              ),
-            ],
+          CListItem(
+            leading: DemoIcon.shield.widget,
+            title: const Text('Previews'),
+            trailing: Text(_preview),
+            enabled: _alerts,
+            onPressed: _choose,
           ),
         ],
       ),
-    ),
-    Demo(
-      title: 'Plain rows',
-      note: 'Use each row directly in a scrolling list.',
-      code: '''
-ListView.builder(
-  itemCount: teams.length,
-  itemBuilder: (_, i) => CListItem(title: Text(teams[i])),
-)''',
-      child: ListView.builder(
-        primary: false,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: 3,
-        itemBuilder: (context, i) {
-          final team = ['Design', 'Engineering', 'Support'][i];
-          return CListItem(
-            leading: ExcludeSemantics(
-              child: CAvatar(name: team, size: CSize.sm),
+      CList(
+        header: 'Email',
+        footer: 'Sent on Mondays at 9 AM in your time zone.',
+        children: [
+          CListItem(
+            leading: DemoIcon.mail.widget,
+            title: const Text('Weekly digest'),
+            description: const Text('Highlights from your teams'),
+            trailing: CCheckbox(
+              value: _digest,
+              onChanged: (value) => setState(() => _digest = value),
             ),
-            title: Text(team),
-            selected: i == 0,
-          );
-        },
+          ),
+        ],
       ),
-    ),
-  ]);
+      CList(
+        children: [
+          CListItem(
+            leading: DemoIcon.trash.widget,
+            title: const Text('Clear notifications'),
+            danger: true,
+            onPressed: () => showCToast(
+              context: context,
+              toast: const CToast(title: Text('Notifications cleared')),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }

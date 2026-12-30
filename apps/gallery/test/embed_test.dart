@@ -1,6 +1,8 @@
 import 'package:camber/camber.dart';
+import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/embed.dart';
 import 'package:camber_gallery/main.dart';
+import 'package:camber_gallery/pages/components.dart';
 import 'package:camber_gallery/settings.dart';
 import 'package:camber_gallery/shell.dart';
 import 'package:flutter/widgets.dart';
@@ -40,6 +42,7 @@ void main() {
     expect(find.text('Switch'), findsNothing);
     final context = tester.element(find.byType(GalleryEmbed));
     final settings = GallerySettings.of(context);
+    expect(settings.transition, CThemeTransition.fade);
     expect(CTheme.of(context).brightness, Brightness.dark);
     expect(CTheme.of(context).colors.accent, const Color(0xFFABCDEF));
     expect(CTheme.of(context).radii.base, 3);
@@ -77,5 +80,21 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     }
+  });
+
+  testWidgets('every component page can show its first example alone', (
+    tester,
+  ) async {
+    for (final page in componentPages) {
+      await tester.pumpWidget(
+        GalleryApp(
+          key: ValueKey(page.id),
+          parameters: {'c': page.id, 'embed': '1', 'demo': '0'},
+        ),
+      );
+      expect(find.byType(Demo), findsNothing, reason: page.id);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 }
