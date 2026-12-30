@@ -75,6 +75,16 @@ class Demo extends StatelessWidget {
   }
 }
 
+/// The examples of a page, below each other.
+Widget demos(List<Widget> children) =>
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+
+/// The name of an enum value, for showing it.
+String titleOf(Enum value) => value.name.replaceFirstMapped(
+  RegExp('^.'),
+  (match) => match[0]!.toUpperCase(),
+);
+
 /// Examples next to each other, wrapping when there is no room.
 class DemoRow extends StatelessWidget {
   const new({required this.children, super.key});

@@ -1,6 +1,8 @@
 import 'package:camber/camber.dart';
+import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/main.dart';
 import 'package:camber_gallery/shell.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,6 +113,51 @@ void main() {
         await settle(tester);
         expect(find.byType(CSheet), findsNothing, reason: '$i');
       }
+    });
+  }
+
+  for (final (name, size, scale) in [
+    ('a desktop', const Size(1280, 900), 1.0),
+    ('a small phone', const Size(320, 568), 1.0),
+    ('a phone with large text', const Size(375, 800), 1.6),
+  ]) {
+    testWidgets('selects, menus, popovers and toasts fit on $name', (
+      tester,
+    ) async {
+      await open(tester, size);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      for (final (page, triggers) in [
+        ('Select', find.byWidgetPredicate((widget) => widget is CSelect)),
+        ('Menu', find.byType(CMenu)),
+        ('Popover', find.byType(CPopover)),
+        ('Toast', find.byType(CButton)),
+      ]) {
+        final item = find.text(page).first;
+        await tester.ensureVisible(item);
+        await tester.tap(item);
+        await settle(tester);
+        final content = find.descendant(
+          of: find.byType(Demo),
+          matching: triggers,
+        );
+        final count = tester.widgetList(content).length;
+        expect(count, greaterThan(2), reason: page);
+        for (var i = 0; i < count; i++) {
+          final trigger = content.at(i);
+          await tester.ensureVisible(trigger);
+          await settle(tester);
+          await tester.tap(trigger, warnIfMissed: false);
+          await settle(tester);
+          expect(tester.takeException(), isNull, reason: '$page $i');
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.binding.handlePopRoute();
+          await settle(tester);
+          expect(tester.takeException(), isNull, reason: '$page $i');
+        }
+      }
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
     });
   }
 }

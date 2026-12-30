@@ -1,7 +1,10 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/pages/popups.dart';
 import 'package:camber_gallery/pages/sheet.dart';
+import 'package:camber_gallery/pages/toast.dart';
+import 'package:camber_gallery/pages/transitions.dart';
 import 'package:flutter/widgets.dart';
 
 const List<GalleryPage> componentPages = [
@@ -17,6 +20,13 @@ const List<GalleryPage> componentPages = [
     summary: 'Lets people type.',
     builder: _textField,
   ),
+  GalleryPage(
+    id: 'code-field',
+    title: 'Code field',
+    summary: 'Takes a short code, such as one sent by text message.',
+    builder: _codeField,
+  ),
+  selectPage,
   GalleryPage(
     id: 'switch',
     title: 'Switch',
@@ -54,6 +64,17 @@ const List<GalleryPage> componentPages = [
     builder: _dialog,
   ),
   sheetPage,
+  menuPage,
+  popoverPage,
+  tooltipPage,
+  toastPage,
+  transitionsPage,
+  GalleryPage(
+    id: 'accordion',
+    title: 'Accordion',
+    summary: 'Titles that unfold their content.',
+    builder: _accordion,
+  ),
   GalleryPage(
     id: 'card',
     title: 'Card',
@@ -88,15 +109,7 @@ const List<GalleryPage> componentPages = [
 
 void _noop() {}
 
-String _title(Enum value) => value.name.replaceFirstMapped(
-  RegExp('^.'),
-  (match) => match[0]!.toUpperCase(),
-);
-
-Widget _page(List<Widget> children) =>
-    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-
-Widget _button(BuildContext context) => _page([
+Widget _button(BuildContext context) => demos([
   Demo(
     title: 'Variants',
     code: '''
@@ -111,7 +124,7 @@ CButton(
           CButton(
             variant: variant,
             onPressed: _noop,
-            child: Text(_title(variant)),
+            child: Text(titleOf(variant)),
           ),
       ],
     ),
@@ -121,7 +134,7 @@ CButton(
     child: DemoRow(
       children: [
         for (final size in CSize.values)
-          CButton(size: size, onPressed: _noop, child: Text(_title(size))),
+          CButton(size: size, onPressed: _noop, child: Text(titleOf(size))),
       ],
     ),
   ),
@@ -162,7 +175,7 @@ CButton(
           CButton.icon(
             variant: variant,
             onPressed: _noop,
-            semanticLabel: _title(icon),
+            semanticLabel: titleOf(icon),
             icon: icon.widget,
           ),
       ],
@@ -207,7 +220,7 @@ CButton(
   ),
 ]);
 
-Widget _textField(BuildContext context) => _page([
+Widget _textField(BuildContext context) => demos([
   Demo(
     title: 'With label and description',
     child: CTextField(
@@ -245,8 +258,16 @@ Widget _textField(BuildContext context) => _page([
     ),
   ),
   const Demo(
-    title: 'Multiple lines',
-    child: CTextField(placeholder: 'Tell us more', maxLines: 5),
+    title: 'Text area',
+    note: 'Grows with the text, from three lines to eight.',
+    code: "CTextField(label: 'Feedback', maxLines: 8, maxLength: 500)",
+    child: CTextField(
+      label: 'Feedback',
+      placeholder: 'Tell us more',
+      description: 'Markdown works here.',
+      maxLines: 8,
+      maxLength: 500,
+    ),
   ),
   const Demo(
     title: 'Disabled',
@@ -254,7 +275,146 @@ Widget _textField(BuildContext context) => _page([
   ),
 ]);
 
-Widget _switch(BuildContext context) => _page([
+Widget _codeField(BuildContext context) => demos([
+  const Demo(
+    title: 'Six digits',
+    note: 'Paste the whole code, or let the system fill it in. Try 123456.',
+    code: '''
+COtpField(
+  label: 'Enter the code',
+  groupLength: 3,
+  onCompleted: verify,
+)''',
+    child: _Verify(),
+  ),
+  const Demo(
+    title: 'PIN',
+    child: COtpField(label: 'Your PIN', length: 4, obscureText: true),
+  ),
+  const Demo(
+    title: 'Letters and numbers, in a card',
+    child: CCard(
+      child: COtpField(
+        length: 5,
+        digitsOnly: false,
+        variant: CTextFieldVariant.secondary,
+      ),
+    ),
+  ),
+  const Demo(title: 'Disabled', child: COtpField(length: 4, enabled: false)),
+]);
+
+/// Accepts one code, and shows an error for any other.
+class _Verify extends StatefulWidget {
+  const new();
+
+  @override
+  State<_Verify> createState() => _VerifyState();
+}
+
+class _VerifyState extends State<_Verify> {
+  String? _error;
+
+  void _check(String code) {
+    if (code != '123456') {
+      return setState(() => _error = 'That code is not right. Try again.');
+    }
+    showCToast(
+      context: context,
+      toast: const CToast(
+        color: CColor.success,
+        title: Text('Number confirmed'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => COtpField(
+    label: 'Enter the code',
+    description: 'We sent it to •• 42.',
+    error: _error,
+    groupLength: 3,
+    onChanged: (code) {
+      if (_error != null && code.length < 6) setState(() => _error = null);
+    },
+    onCompleted: _check,
+  );
+}
+
+const _questions = [
+  CAccordionItem(
+    title: Text('When will my order arrive?'),
+    child: Text('Within two working days. You get a link to follow it.'),
+  ),
+  CAccordionItem(
+    title: Text('Can I return it?'),
+    child: Text(
+      'Yes, for free within 30 days. Print the label from your account, '
+      'and drop the parcel off at any post office.',
+    ),
+  ),
+  CAccordionItem(
+    title: Text('Do you ship abroad?'),
+    child: Text('To most countries. The price is shown before you pay.'),
+  ),
+];
+
+Widget _accordion(BuildContext context) => demos([
+  const Demo(
+    title: 'Surface',
+    code: '''
+CAccordion(
+  variant: .surface,
+  items: const [
+    CAccordionItem(title: Text('Can I return it?'), child: Text('Yes.')),
+  ],
+)''',
+    child: CAccordion(
+      variant: CAccordionVariant.surface,
+      initiallyOpen: {0},
+      items: _questions,
+    ),
+  ),
+  const Demo(
+    title: 'Plain',
+    child: CAccordion(items: _questions),
+  ),
+  Demo(
+    title: 'Several at once, with icons',
+    child: CAccordion(
+      variant: CAccordionVariant.surface,
+      multiple: true,
+      items: [
+        CAccordionItem(
+          leading: DemoIcon.bell.widget,
+          title: const Text('Notifications'),
+          child: Stateful<bool>(
+            initial: true,
+            builder: (value, onChanged) => CSwitch(
+              value: value,
+              onChanged: onChanged,
+              label: const Text('Messages'),
+            ),
+          ),
+        ),
+        CAccordionItem(
+          leading: DemoIcon.shield.widget,
+          title: const Text('Privacy'),
+          child: Stateful<bool>(
+            initial: false,
+            builder: (value, onChanged) => CSwitch(
+              value: value,
+              onChanged: onChanged,
+              label: const Text('Share usage data'),
+            ),
+          ),
+        ),
+      ],
+    ),
+  ),
+]);
+
+Widget _switch(BuildContext context) => demos([
   Demo(
     title: 'Basic',
     child: DemoRow(
@@ -297,7 +457,7 @@ Widget _switch(BuildContext context) => _page([
   ),
 ]);
 
-Widget _checkbox(BuildContext context) => _page([
+Widget _checkbox(BuildContext context) => demos([
   Demo(
     title: 'With label',
     child: Column(
@@ -361,7 +521,7 @@ Widget _checkbox(BuildContext context) => _page([
   ),
 ]);
 
-Widget _radio(BuildContext context) => _page([
+Widget _radio(BuildContext context) => demos([
   Demo(
     title: 'Group',
     note: 'Arrow keys move between options.',
@@ -396,7 +556,7 @@ CRadioGroup<Plan>(
   ),
 ]);
 
-Widget _slider(BuildContext context) => _page([
+Widget _slider(BuildContext context) => demos([
   Demo(
     title: 'Continuous',
     child: Stateful<double>(
@@ -437,7 +597,7 @@ Widget _tabs(BuildContext context) {
     CTab(value: 1, child: Text('Notifications')),
     CTab(value: 2, child: Text('Billing')),
   ];
-  return _page([
+  return demos([
     Demo(
       title: 'Primary',
       child: Align(
@@ -480,7 +640,7 @@ Widget _tabs(BuildContext context) {
   ]);
 }
 
-Widget _dialog(BuildContext context) => _page([
+Widget _dialog(BuildContext context) => demos([
   Demo(
     title: 'Confirmation',
     code: '''
@@ -547,7 +707,7 @@ final confirmed = await showCDialog<bool>(
   ),
 ]);
 
-Widget _card(BuildContext context) => _page([
+Widget _card(BuildContext context) => demos([
   const Demo(
     title: 'Variants',
     child: Column(
@@ -572,7 +732,7 @@ Widget _card(BuildContext context) => _page([
   ),
 ]);
 
-Widget _alert(BuildContext context) => _page([
+Widget _alert(BuildContext context) => demos([
   Demo(
     title: 'Colors',
     child: Column(
@@ -609,14 +769,14 @@ Widget _alert(BuildContext context) => _page([
   ),
 ]);
 
-Widget _chip(BuildContext context) => _page([
+Widget _chip(BuildContext context) => demos([
   for (final variant in CChipVariant.values)
     Demo(
-      title: _title(variant),
+      title: titleOf(variant),
       child: DemoRow(
         children: [
           for (final color in CColor.values)
-            CChip(variant: variant, color: color, child: Text(_title(color))),
+            CChip(variant: variant, color: color, child: Text(titleOf(color))),
         ],
       ),
     ),
@@ -625,13 +785,13 @@ Widget _chip(BuildContext context) => _page([
     child: DemoRow(
       children: [
         for (final size in CSize.values)
-          CChip(size: size, color: CColor.accent, child: Text(_title(size))),
+          CChip(size: size, color: CColor.accent, child: Text(titleOf(size))),
       ],
     ),
   ),
 ]);
 
-Widget _avatar(BuildContext context) => _page([
+Widget _avatar(BuildContext context) => demos([
   const Demo(
     title: 'Sizes',
     child: DemoRow(
@@ -647,13 +807,13 @@ Widget _avatar(BuildContext context) => _page([
     child: DemoRow(
       children: [
         for (final color in CColor.values)
-          CAvatar(name: _title(color), color: color),
+          CAvatar(name: titleOf(color), color: color),
       ],
     ),
   ),
 ]);
 
-Widget _loading(BuildContext context) => _page([
+Widget _loading(BuildContext context) => demos([
   const Demo(
     title: 'Spinner',
     child: DemoRow(

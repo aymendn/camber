@@ -26,10 +26,7 @@ class _GalleryAppState extends State<GalleryApp> {
     title: 'Camber',
     color: const Color(0xFF0A0A0B),
     debugShowCheckedModeBanner: false,
-    pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
-      settings: settings,
-      pageBuilder: (context, _, _) => builder(context),
-    ),
+    pageRouteBuilder: CPageRoute.from,
     builder: (context, child) => SettingsScope(
       notifier: _settings,
       child: ListenableBuilder(
