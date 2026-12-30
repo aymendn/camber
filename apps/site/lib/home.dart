@@ -1,3 +1,4 @@
+import 'package:camber_site/button.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -17,7 +18,15 @@ class Home extends StatelessComponent {
           ),
         ]),
         p(classes: 'status', [
-          .text('In development. The bottom sheet is up first.'),
+          .text('In development. The bottom sheet is next.'),
+        ]),
+        div(classes: 'actions', [
+          Button(label: 'Open playground', href: 'playground/', primary: true),
+          Button(
+            label: 'GitHub',
+            href: 'https://github.com/aymendn/camber',
+            icon: 'github.svg',
+          ),
         ]),
       ]),
       // The logo's three layers, rising into place as the page loads.

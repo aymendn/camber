@@ -63,6 +63,60 @@ p {
   color: var(--paper);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2.5rem;
+}
+
+/* The same shape, colors and motion as CButton. */
+.button {
+  --fill: #27272a;
+  --on-fill: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  height: 3.5rem;
+  padding-inline: 1.5rem;
+  border-radius: 2rem;
+  background: var(--fill);
+  color: var(--on-fill);
+  font-weight: 500;
+  text-decoration: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.2s,
+    scale 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.button.primary {
+  --fill: var(--paper);
+  --on-fill: var(--ink);
+}
+
+.button img {
+  width: 1.25rem;
+}
+
+.button:active {
+  background: color-mix(in oklab, var(--fill), var(--on-fill) 10%);
+  scale: 0.97;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: color-mix(in oklab, var(--fill), var(--on-fill) 10%);
+  }
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
 /* Each layer is a wide ellipse; only its top edge shows. */
 .curve {
   position: relative;
@@ -93,6 +147,14 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .button:active {
+    scale: none;
+  }
+
   .curve div {
     animation: none;
   }
