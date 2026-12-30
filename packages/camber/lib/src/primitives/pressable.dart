@@ -1,0 +1,249 @@
+import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+/// What a [CPressable] is going through right now.
+@immutable
+class CPressState {
+  /// Creates a snapshot.
+  const new({
+    required this.states,
+    required this.hover,
+    required this.press,
+    required this.focus,
+  });
+
+  /// The active states, for resolving style colors.
+  final Set<WidgetState> states;
+
+  /// Hover progress, from 0 to 1.
+  final double hover;
+
+  /// Press progress, from 0 to 1.
+  final double press;
+
+  /// Keyboard focus progress, from 0 to 1.
+  final double focus;
+}
+
+/// The base of everything that can be pressed.
+///
+/// It handles touch, mouse, keyboard and screen readers, and reports progress
+/// for each interaction. How that looks is up to the [builder].
+class CPressable extends StatefulWidget {
+  /// Creates a pressable. It is disabled while [onPressed] is null.
+  const new({
+    required this.onPressed,
+    required this.builder,
+    this.pressedScale = .985,
+    this.selected,
+    this.button = true,
+    this.semanticLabel,
+    this.focusNode,
+    this.autofocus = false,
+    super.key,
+  });
+
+  /// Called when pressed, or activated from the keyboard.
+  final VoidCallback? onPressed;
+
+  /// Builds the content for the current state.
+  final Widget Function(BuildContext context, CPressState state) builder;
+
+  /// The size while pressed, for something 300 wide. Smaller widgets shrink by
+  /// more, so that the movement looks the same on all of them.
+  final double pressedScale;
+
+  /// Adds [WidgetState.selected] when true.
+  final bool? selected;
+
+  /// Whether screen readers announce a button. Turn it off for controls that
+  /// describe themselves, such as a switch.
+  final bool button;
+
+  /// Read by screen readers.
+  final String? semanticLabel;
+
+  /// Controls the keyboard focus.
+  final FocusNode? focusNode;
+
+  /// Whether to take focus when first shown.
+  final bool autofocus;
+
+  @override
+  State<CPressable> createState() => _CPressableState();
+}
+
+class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
+  late final _hover = AnimationController.unbounded(vsync: this);
+  late final _press = AnimationController.unbounded(vsync: this);
+  late final _focus = AnimationController.unbounded(vsync: this);
+  late final _all = Listenable.merge([_hover, _press, _focus]);
+
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _focused = false;
+
+  bool get _enabled => widget.onPressed != null;
+
+  @override
+  void didUpdateWidget(CPressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_enabled && _pressed) _release();
+  }
+
+  @override
+  void dispose() {
+    _hover.dispose();
+    _press.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _down() {
+    setState(() => _pressed = true);
+    _press.springTo(context, 1);
+  }
+
+  void _release() {
+    _pressed = false;
+    // A quick tap still shows the press before letting go.
+    if (_press.isAnimating && _press.value < .7) {
+      _press.springTo(
+        context,
+        1,
+        then: () {
+          if (mounted && !_pressed) _press.springTo(context, 0);
+        },
+      );
+    } else {
+      _press.springTo(context, 0);
+    }
+  }
+
+  void _up() => setState(_release);
+
+  void _activate() {
+    if (!_enabled) return;
+    setState(() => _pressed = true);
+    _up();
+    widget.onPressed!();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final states = {
+      if (!_enabled) WidgetState.disabled,
+      if (_hovered && _enabled) WidgetState.hovered,
+      if (_pressed) WidgetState.pressed,
+      if (_focused) WidgetState.focused,
+      if (widget.selected ?? false) WidgetState.selected,
+    };
+    return Semantics(
+      container: true,
+      enabled: _enabled,
+      button: widget.button ? true : null,
+      label: widget.semanticLabel,
+      onTap: _enabled ? _activate : null,
+      child: FocusableActionDetector(
+        enabled: _enabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        mouseCursor: _enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => _activate(),
+          ),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (_) => _activate(),
+          ),
+        },
+        onShowHoverHighlight: (value) {
+          setState(() => _hovered = value);
+          _hover.springTo(context, value ? 1 : 0);
+        },
+        onShowFocusHighlight: (value) {
+          setState(() => _focused = value);
+          _focus.springTo(context, value ? 1 : 0);
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapDown: _enabled ? (_) => _down() : null,
+          onTapUp: _enabled ? (_) => _up() : null,
+          onTapCancel: _enabled ? _up : null,
+          onTap: widget.onPressed,
+          child: AnimatedBuilder(
+            animation: _all,
+            builder: (context, _) => _PressScale(
+              shrink: 1 - widget.pressedScale,
+              press: _press.value,
+              child: widget.builder(
+                context,
+                CPressState(
+                  states: states,
+                  hover: _hover.value,
+                  press: _press.value,
+                  focus: _focus.value,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shrinks its child while pressed. Paint only, so it never causes layout.
+class _PressScale extends SingleChildRenderObjectWidget {
+  const new({required this.shrink, required this.press, super.child});
+
+  final double shrink;
+  final double press;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPressScale(shrink, press);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPressScale renderObject,
+  ) => renderObject.update(shrink, press);
+}
+
+class _RenderPressScale extends RenderProxyBox {
+  new(this._shrink, this._press);
+
+  double _shrink;
+  double _press;
+
+  void update(double shrink, double press) {
+    if (shrink == _shrink && press == _press) return;
+    _shrink = shrink;
+    _press = press;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_press == 0 || size.isEmpty) {
+      layer = null;
+      return super.paint(context, offset);
+    }
+    final scale = 1 - (_shrink * 300 / size.width).clamp(0, .06) * _press;
+    final center = size.center(Offset.zero);
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      Matrix4.translationValues(center.dx, center.dy, 0)
+        ..scaleByDouble(scale, scale, 1, 1)
+        ..translateByDouble(-center.dx, -center.dy, 0, 1),
+      super.paint,
+      oldLayer: layer as TransformLayer?,
+    );
+  }
+}

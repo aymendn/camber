@@ -2,7 +2,31 @@
 /// animations.
 library;
 
+export 'src/components/alert.dart';
+export 'src/components/avatar.dart';
+export 'src/components/button.dart';
+export 'src/components/card.dart';
+export 'src/components/checkbox.dart';
+export 'src/components/chip.dart';
+export 'src/components/dialog.dart';
+export 'src/components/radio.dart';
+export 'src/components/separator.dart';
+export 'src/components/skeleton.dart';
+export 'src/components/slider.dart';
+export 'src/components/spinner.dart';
+export 'src/components/switch.dart';
+export 'src/components/tabs.dart';
+export 'src/components/text_field.dart';
+export 'src/foundation/color_math.dart';
 export 'src/foundation/colors.dart';
 export 'src/foundation/metrics.dart';
 export 'src/foundation/motion.dart';
-export 'src/foundation/theme.dart';
+export 'src/foundation/shadows.dart';
+export 'src/foundation/typography.dart';
+export 'src/primitives/pressable.dart';
+export 'src/primitives/shape.dart' show CShape;
+export 'src/theme/style.dart';
+export 'src/theme/theme.dart';
+export 'src/theme/theme_controller.dart';
+export 'src/theme/theme_data.dart';
+export 'src/theme/theme_root.dart';

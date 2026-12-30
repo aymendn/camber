@@ -1,7 +1,7 @@
 import 'package:flutter/physics.dart';
 
 /// The springs behind Camber's motion.
-abstract final class CamberSprings {
+abstract final class CSprings {
   /// Quick, with no visible overshoot. For presses and toggles.
   static final SpringDescription snappy =
       SpringDescription.withDurationAndBounce(

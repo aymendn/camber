@@ -1,0 +1,110 @@
+import 'package:camber/camber.dart';
+import 'package:flutter/widgets.dart';
+
+/// A page of the gallery. Open it directly with `?c=<id>` on the web.
+class GalleryPage {
+  const new({
+    required this.id,
+    required this.title,
+    required this.summary,
+    required this.builder,
+  });
+
+  final String id;
+  final String title;
+  final String summary;
+  final WidgetBuilder builder;
+}
+
+/// One example with its title and, optionally, its code.
+class Demo extends StatelessWidget {
+  const new({
+    required this.title,
+    required this.child,
+    this.note,
+    this.code,
+    super.key,
+  });
+
+  final String title;
+  final String? note;
+  final String? code;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = CTheme.of(context);
+    final colors = theme.colors;
+    final note = this.note;
+    final code = this.code;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (note != null)
+            Text(
+              note,
+              style: theme.typography.sm.copyWith(color: colors.muted),
+            ),
+          const SizedBox(height: 12),
+          child,
+          if (code != null) ...[
+            const SizedBox(height: 12),
+            CCard(
+              variant: CCardVariant.secondary,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Text(
+                  code,
+                  textDirection: TextDirection.ltr,
+                  style: theme.typography.xs.copyWith(
+                    fontFamily: 'Menlo',
+                    fontFamilyFallback: ['Roboto Mono', 'monospace'],
+                    height: 1.6,
+                    color: colors.foreground,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Examples next to each other, wrapping when there is no room.
+class DemoRow extends StatelessWidget {
+  const new({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 12,
+    runSpacing: 12,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
+}
+
+/// Holds a value for a demo.
+class Stateful<T> extends StatefulWidget {
+  const new({required this.initial, required this.builder, super.key});
+
+  final T initial;
+  final Widget Function(T value, ValueChanged<T> onChanged) builder;
+
+  @override
+  State<Stateful<T>> createState() => _StatefulState<T>();
+}
+
+class _StatefulState<T> extends State<Stateful<T>> {
+  late T _value = widget.initial;
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(_value, (value) => setState(() => _value = value));
+}
