@@ -1,0 +1,23 @@
+name: camber
+description: >-
+  A mobile-first Flutter UI kit with crisp curves and spring motion, built
+  without Material or Cupertino.
+version: 0.0.1
+# Remove when the first component is ready to ship.
+publish_to: none
+repository: https://github.com/aymendn/camber
+topics: [ui, widgets, design-system, components]
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+  flutter: ^3.47.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^11.0.0

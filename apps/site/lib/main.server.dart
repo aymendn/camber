@@ -1,0 +1,28 @@
+import 'package:camber_site/home.dart';
+import 'package:camber_site/main.server.options.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/server.dart';
+
+const _description =
+    'A mobile-first Flutter UI kit with crisp curves and spring motion.';
+
+void main() {
+  Jaspr.initializeApp(options: defaultServerOptions);
+  runApp(
+    const Document(
+      title: 'Camber UI',
+      lang: 'en',
+      meta: {'description': _description, 'theme-color': '#17160F'},
+      head: [
+        link(rel: 'icon', type: 'image/svg+xml', href: 'favicon.svg'),
+        link(rel: 'preconnect', href: 'https://fonts.googleapis.com'),
+        link(
+          rel: 'stylesheet',
+          href: 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;700&display=swap',
+        ),
+        link(rel: 'stylesheet', href: 'styles.css'),
+      ],
+      body: Home(),
+    ),
+  );
+}

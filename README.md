@@ -1,0 +1,33 @@
+<p align="center"><img src="brand/camber-banner.png" alt="Camber" width="800"></p>
+
+A mobile-first Flutter UI kit with crisp curves and spring motion, built without Material or Cupertino.
+
+> **Early development.** The theme foundation is in place. The bottom sheet is next.
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| [`packages/camber`](packages/camber) | The Flutter package |
+| [`apps/gallery`](apps/gallery) | Demo app for trying components on devices |
+| [`apps/site`](apps/site) | Landing page, built with Jaspr |
+| [`brand`](brand) | Logos, icons and banner |
+
+## Getting started
+
+The repo is a [pub workspace](https://dart.dev/tools/pub/workspaces), so one command sets up everything:
+
+```sh
+flutter pub get
+```
+
+```sh
+dart analyze                                  # check all projects
+(cd packages/camber && flutter test)          # test the package
+(cd apps/gallery && flutter run)              # run the demo app
+(cd apps/site && jaspr serve)                 # preview the site
+```
+
+## License
+
+[MIT](LICENSE)

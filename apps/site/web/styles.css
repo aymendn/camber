@@ -1,0 +1,99 @@
+:root {
+  --ink: #17160f;
+  --cream: #fffbec;
+  --muted: #b9b5a3;
+  --spring: linear(0, 0.35 12%, 0.82 26%, 1.04 38%, 1.07 46%, 1.03 60%, 0.995 76%, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: Figtree, 'Avenir Next', system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+header,
+main {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 5vw, 3rem);
+}
+
+header {
+  padding-block: 2rem;
+}
+
+header img {
+  display: block;
+  width: auto;
+}
+
+main {
+  padding-block: clamp(2rem, 9vh, 6rem) 3rem;
+}
+
+h1 {
+  max-width: 13ch;
+  font-size: clamp(2.75rem, 8vw, 5.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+p {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+.status {
+  color: #ffcf1a;
+}
+
+/* Each layer is a wide ellipse; only its top edge shows. */
+.curve {
+  position: relative;
+  flex: 1 0 clamp(11rem, 30vh, 20rem);
+  overflow: hidden;
+}
+
+.curve div {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  width: max(170vw, 60rem);
+  height: 80rem;
+  margin-left: calc(max(170vw, 60rem) / -2);
+  border-radius: 50%;
+  background: var(--color);
+  animation: rise 1.1s var(--delay) var(--spring) backwards;
+}
+
+.curve div:nth-child(1) { --top: 8%; --color: #ffe880; --delay: 0.1s; }
+.curve div:nth-child(2) { --top: 34%; --color: #ffcf1a; --delay: 0.2s; }
+.curve div:nth-child(3) { --top: 60%; --color: #f09c00; --delay: 0.3s; }
+
+@keyframes rise {
+  from {
+    transform: translateY(24rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curve div {
+    animation: none;
+  }
+}
