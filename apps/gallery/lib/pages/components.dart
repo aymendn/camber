@@ -1,8 +1,12 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/pages/basics.dart';
+import 'package:camber_gallery/pages/dates.dart';
+import 'package:camber_gallery/pages/gestures.dart';
 import 'package:camber_gallery/pages/popups.dart';
 import 'package:camber_gallery/pages/sheet.dart';
+import 'package:camber_gallery/pages/structure.dart';
 import 'package:camber_gallery/pages/toast.dart';
 import 'package:camber_gallery/pages/transitions.dart';
 import 'package:flutter/widgets.dart';
@@ -20,6 +24,7 @@ const List<GalleryPage> componentPages = [
     summary: 'Lets people type.',
     builder: _textField,
   ),
+  numberFieldPage,
   GalleryPage(
     id: 'code-field',
     title: 'Code field',
@@ -27,6 +32,8 @@ const List<GalleryPage> componentPages = [
     builder: _codeField,
   ),
   selectPage,
+  dateFieldPage,
+  calendarPage,
   GalleryPage(
     id: 'switch',
     title: 'Switch',
@@ -68,7 +75,13 @@ const List<GalleryPage> componentPages = [
   popoverPage,
   tooltipPage,
   toastPage,
+  appBarPage,
+  navigationBarPage,
+  scaffoldPage,
   transitionsPage,
+  refreshPage,
+  swipeActionsPage,
+  listPage,
   GalleryPage(
     id: 'accordion',
     title: 'Accordion',
@@ -93,12 +106,14 @@ const List<GalleryPage> componentPages = [
     summary: 'Labels a status, category or count.',
     builder: _chip,
   ),
+  badgePage,
   GalleryPage(
     id: 'avatar',
     title: 'Avatar',
     summary: 'A person or thing, as a picture or initials.',
     builder: _avatar,
   ),
+  progressPage,
   GalleryPage(
     id: 'loading',
     title: 'Loading',

@@ -63,11 +63,39 @@ enum GalleryAccent {
 /// Everything the theme panel controls.
 class GallerySettings extends ChangeNotifier {
   /// On the web, `?design=mono&mode=dark` picks the first theme.
-  new() {
-    final query = Uri.base.queryParameters;
+  new({Map<String, String>? parameters}) {
+    final query = parameters ?? Uri.base.queryParameters;
+    if (query['embed'] == '1') {
+      _custom = _color(query['accent']);
+      final radius = double.tryParse(query['radius'] ?? '');
+      if (radius != null && radius >= 0 && radius <= 12) _radius = radius;
+    }
     _design = GalleryTheme.values.asNameMap()[query['design']] ?? _design;
     themes.mode = CThemeMode.values.asNameMap()[query['mode']] ?? themes.mode;
     _apply(animate: false);
+  }
+
+  Color? _custom;
+
+  static Color? _color(Object? value) =>
+      value is String && RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)
+      ? Color(0xFF000000 | int.parse(value, radix: 16))
+      : null;
+
+  /// Apply a parent message atomically. Discard malformed updates.
+  void applyEmbedTheme({Object? mode, Object? accent, Object? radius}) {
+    final color = _color(accent);
+    if (accent != null && color == null) return;
+    if (mode != null && mode != 'light' && mode != 'dark') return;
+    if (radius != null && !(radius is num && radius >= 0 && radius <= 12)) {
+      return;
+    }
+    _custom = color ?? _custom;
+    if (radius is num) _radius = radius.toDouble();
+    _apply(
+      mode: CThemeMode.values.asNameMap()[mode],
+      animate: radius == null || radius == themes.theme.light.radii.base,
+    );
   }
 
   final CThemeController themes = CThemeController();
@@ -118,14 +146,13 @@ class GallerySettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _apply({bool animate = true}) {
+  void _apply({bool animate = true, CThemeMode? mode}) {
     themes.update(
       animate: animate,
+      mode: mode,
       theme: _design.family.map((theme) {
-        final accent = _accent;
-        final colored = accent == null
-            ? theme
-            : theme.withAccent(accent.on(theme.brightness));
+        final accent = _custom ?? _accent?.on(theme.brightness);
+        final colored = accent == null ? theme : theme.withAccent(accent);
         final base = colored.colors.accent;
         return colored
             .copyWith(radii: CRadii(_radius))

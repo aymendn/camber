@@ -1,0 +1,81 @@
+import 'package:camber/camber.dart';
+import 'package:camber_gallery/embed.dart';
+import 'package:camber_gallery/main.dart';
+import 'package:camber_gallery/settings.dart';
+import 'package:camber_gallery/shell.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('standalone demo keeps its interaction without chrome', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const GalleryApp(parameters: {'c': 'sheet', 'embed': '1', 'demo': '1'}),
+    );
+    expect(find.byType(CTabs<String>), findsNothing);
+    expect(find.text('Bottom sheet'), findsNothing);
+    expect(find.text('List with detents'), findsNothing);
+    await tester.tap(find.text('Open sheet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a ride'), findsOneWidget);
+  });
+
+  testWidgets('page embed includes all examples and takes theme changes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const GalleryApp(
+        parameters: {
+          'c': 'switch',
+          'embed': '1',
+          'mode': 'dark',
+          'accent': 'ABCDEF',
+          'radius': '3',
+        },
+      ),
+    );
+    expect(find.text('Basic'), findsOneWidget);
+    expect(find.text('With label'), findsOneWidget);
+    expect(find.text('Switch'), findsNothing);
+    final context = tester.element(find.byType(GalleryEmbed));
+    final settings = GallerySettings.of(context);
+    expect(CTheme.of(context).brightness, Brightness.dark);
+    expect(CTheme.of(context).colors.accent, const Color(0xFFABCDEF));
+    expect(CTheme.of(context).radii.base, 3);
+    settings
+      ..applyEmbedTheme(mode: 'light', radius: double.nan)
+      ..applyEmbedTheme(mode: 'light', accent: '#123456');
+    await tester.pumpAndSettle();
+    expect(CTheme.of(context).brightness, Brightness.dark);
+    settings.applyEmbedTheme(mode: 'light', radius: 0);
+    await tester.pumpAndSettle();
+    expect(CTheme.of(context).brightness, Brightness.light);
+    expect(CTheme.of(context).radii.base, 0);
+    expect(CTheme.of(context).colors.accent, const Color(0xFFABCDEF));
+  });
+
+  testWidgets('showcase is unlisted and adapts to narrow screens', (
+    tester,
+  ) async {
+    expect(galleryPages.any((page) => page.id == 'showcase'), isFalse);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const GalleryApp(parameters: {'c': 'showcase', 'embed': '1'}),
+    );
+    final settings = GallerySettings.of(
+      tester.element(find.byType(GalleryEmbed)),
+    );
+    for (final width in [1024.0, 692.0, 320.0]) {
+      tester.view.physicalSize = Size(width, 1400);
+      for (final large in [false, true]) {
+        settings
+          ..largeText = large
+          ..rtl = large;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
+}

@@ -6,14 +6,16 @@ import 'package:flutter/widgets.dart';
 void main() => runApp(const GalleryApp());
 
 class GalleryApp extends StatefulWidget {
-  const new({super.key});
+  const new({this.parameters, super.key});
+
+  final Map<String, String>? parameters;
 
   @override
   State<GalleryApp> createState() => _GalleryAppState();
 }
 
 class _GalleryAppState extends State<GalleryApp> {
-  final _settings = GallerySettings();
+  late final _settings = GallerySettings(parameters: widget.parameters);
 
   @override
   void dispose() {
@@ -51,6 +53,6 @@ class _GalleryAppState extends State<GalleryApp> {
         child: child,
       ),
     ),
-    home: const GalleryShell(),
+    home: GalleryShell(parameters: widget.parameters),
   );
 }

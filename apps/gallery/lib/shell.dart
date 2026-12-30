@@ -1,9 +1,11 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
+import 'package:camber_gallery/embed.dart';
 import 'package:camber_gallery/icons.dart';
 import 'package:camber_gallery/logo.dart';
 import 'package:camber_gallery/pages/components.dart';
 import 'package:camber_gallery/pages/overview.dart';
+import 'package:camber_gallery/pages/showcase.dart';
 import 'package:camber_gallery/pages/theming.dart';
 import 'package:camber_gallery/theme_panel.dart';
 import 'package:flutter/foundation.dart';
@@ -16,15 +18,19 @@ final List<GalleryPage> galleryPages = [..._guides, ...componentPages];
 
 /// The list of pages, the open page and the theme panel.
 class GalleryShell extends StatefulWidget {
-  const new({super.key});
+  const new({this.parameters, super.key});
+
+  final Map<String, String>? parameters;
 
   @override
   State<GalleryShell> createState() => _GalleryShellState();
 }
 
 class _GalleryShellState extends State<GalleryShell> {
-  late GalleryPage _page = galleryPages.firstWhere(
-    (page) => page.id == Uri.base.queryParameters['c'],
+  late final Map<String, String> _query =
+      widget.parameters ?? Uri.base.queryParameters;
+  late GalleryPage _page = [...galleryPages, showcasePage].firstWhere(
+    (page) => page.id == _query['c'],
     orElse: () => galleryPages.first,
   );
 
@@ -32,6 +38,13 @@ class _GalleryShellState extends State<GalleryShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_query['embed'] == '1' || _page == showcasePage) {
+      return GalleryEmbed(
+        page: _page,
+        openSheet: _page.id == 'sheet' && _query['open'] == '1',
+        demo: int.tryParse(_query['demo'] ?? ''),
+      );
+    }
     final colors = CTheme.of(context).colors;
     final width = MediaQuery.sizeOf(context).width;
     final page = _PageView(key: ValueKey(_page.id), page: _page);
@@ -41,54 +54,58 @@ class _GalleryShellState extends State<GalleryShell> {
       color: colors.background,
       child: SafeArea(
         bottom: false,
-        child: width < 760
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
-                    child: Row(
-                      children: [
-                        Expanded(child: _Brand()),
-                        _GitHubButton(iconOnly: true),
-                        _ThemeButton(),
-                      ],
-                    ),
-                  ),
-                  CTabs<String>(
-                    variant: CTabsVariant.secondary,
-                    value: _page.id,
-                    onChanged: (id) =>
-                        _open(galleryPages.firstWhere((p) => p.id == id)),
-                    tabs: [
-                      for (final page in galleryPages)
-                        CTab(value: page.id, child: Text(page.title)),
-                    ],
-                  ),
-                  Expanded(child: page),
-                ],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 216,
-                    child: _Sidebar(current: _page, onOpen: _open),
-                  ),
-                  line,
-                  Expanded(child: page),
-                  if (width >= 1080) ...[
-                    line,
-                    const SizedBox(
-                      width: 300,
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.all(20),
-                        child: ThemePanel(),
+        // Keeps the field being edited above the keyboard.
+        child: Padding(
+          padding: MediaQuery.viewInsetsOf(context),
+          child: width < 760
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      child: Row(
+                        children: [
+                          Expanded(child: _Brand()),
+                          _GitHubButton(iconOnly: true),
+                          _ThemeButton(),
+                        ],
                       ),
                     ),
+                    CTabs<String>(
+                      variant: CTabsVariant.secondary,
+                      value: _page.id,
+                      onChanged: (id) =>
+                          _open(galleryPages.firstWhere((p) => p.id == id)),
+                      tabs: [
+                        for (final page in galleryPages)
+                          CTab(value: page.id, child: Text(page.title)),
+                      ],
+                    ),
+                    Expanded(child: page),
                   ],
-                ],
-              ),
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 216,
+                      child: _Sidebar(current: _page, onOpen: _open),
+                    ),
+                    line,
+                    Expanded(child: page),
+                    if (width >= 1080) ...[
+                      line,
+                      const SizedBox(
+                        width: 300,
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.all(20),
+                          child: ThemePanel(),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
       ),
     );
   }
