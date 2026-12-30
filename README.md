@@ -1,4 +1,4 @@
-<p align="center"><img src="brand/camber-banner.png" alt="Camber" width="800"></p>
+<p align="center"><img src="brand/camber-banner-animated.svg" alt="Camber, work in progress. Polished, native-feeling Flutter components with fluid animations." width="800"></p>
 
 <p align="center">
   <a href="https://aymendn.github.io/camber/">Website</a> ·
