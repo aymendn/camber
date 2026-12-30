@@ -66,6 +66,9 @@ class GallerySettings extends ChangeNotifier {
   new({Map<String, String>? parameters}) {
     final query = parameters ?? Uri.base.queryParameters;
     if (query['embed'] == '1') {
+      // Crossfade matches the host page's transition without clipping a reveal
+      // to the iframe bounds.
+      _transition = CThemeTransition.fade;
       _custom = _color(query['accent']);
       final radius = double.tryParse(query['radius'] ?? '');
       if (radius != null && radius >= 0 && radius <= 12) _radius = radius;

@@ -73,6 +73,10 @@ nav a:hover, footer a:hover, .setup a:hover { text-decoration: underline; text-u
 }
 .curve div:nth-child(2) { top: 12%; background: #a6a6ac }
 .curve div:last-child { top: 24%; background: var(--surface) }
+/* Match CThemeTransition.fade (280ms ease-in-out) inside embedded views. */
+.curve div:last-child, .studio, .studio p, .example, .modes, .modes button {
+  transition: background-color .28s ease-in-out, color .28s ease-in-out;
+}
 .landing { --surface: #f5f5f5 }
 .landing.dark { --surface: #060607 }
 .studio { color: var(--ink); background: var(--surface); padding-bottom: 4.5rem }
@@ -138,6 +142,7 @@ input::-webkit-slider-thumb {
   background: var(--thumb, #fff);
   border: 0;
   box-shadow: 0 1px 3px #0005, 0 0 0 2px currentColor, -400px 0 0 392px currentColor;
+  transition: background-color .28s ease-in-out;
 }
 input::-moz-range-thumb {
   width: 28px;
@@ -146,6 +151,7 @@ input::-moz-range-thumb {
   background: var(--thumb, #fff);
   border: 0;
   box-shadow: 0 1px 3px #0005, 0 0 0 2px currentColor, -400px 0 0 392px currentColor;
+  transition: background-color .28s ease-in-out;
 }
 .dark input { --thumb: #27272a }
 label:has(input:focus-visible) { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 12px }
