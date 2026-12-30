@@ -8,7 +8,13 @@ abstract final class CSprings {
         duration: const Duration(milliseconds: 250),
       );
 
-  /// A small overshoot. For sheets, dialogs and larger movement.
+  /// Calm, with no overshoot. For sheets and other large surfaces.
+  static final SpringDescription smooth =
+      SpringDescription.withDurationAndBounce(
+        duration: const Duration(milliseconds: 420),
+      );
+
+  /// A small overshoot. For playful, larger movement.
   static final SpringDescription bouncy =
       SpringDescription.withDurationAndBounce(
         duration: const Duration(milliseconds: 450),

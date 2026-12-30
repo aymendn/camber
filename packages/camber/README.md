@@ -65,6 +65,31 @@ CButton(
 
 Styles are partial: whatever you leave out still comes from the theme.
 
+## Bottom sheet
+
+```dart
+final accepted = await showCSheet<bool>(
+  context: context,
+  detents: const [.fraction(.5), .fraction(1)],
+  builder: (context) => CSheet(
+    title: const Text('Terms of service'),
+    actions: [
+      CButton(
+        onPressed: () => Navigator.pop(context, true),
+        child: const Text('Accept'),
+      ),
+    ],
+    child: const Terms(),
+  ),
+);
+```
+
+- `detents` are the heights it rests at: `.fit` (the default), `.peek`, `.fraction(.5)` or `.height(300)`.
+- Lists move together with the sheet. For a `ListView`, set `childScrolls: true` and don't give it a controller.
+- `variant: .floating` puts space around it.
+- `barrier: .blur` blurs the page, and `.none` leaves it usable.
+- `CSheetController.of(context)` moves the sheet from inside, and lets other things move along with it.
+
 ## Font
 
 Text is set in [Inter](https://rsms.me/inter), which comes with the package. iOS and macOS apps use San Francisco instead. To use your own font:
