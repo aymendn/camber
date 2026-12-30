@@ -4,7 +4,8 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 
 const _description =
-    'A mobile-first Flutter UI kit with crisp curves and spring motion.';
+    'A premium Flutter UI kit with polished, native-feeling components '
+    'and fluid animations.';
 
 void main() {
   Jaspr.initializeApp(options: defaultServerOptions);

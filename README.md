@@ -1,6 +1,6 @@
 <p align="center"><img src="brand/camber-banner.png" alt="Camber" width="800"></p>
 
-A mobile-first Flutter UI kit with crisp curves and spring motion, built without Material or Cupertino.
+A premium Flutter UI kit with polished, native-feeling components and fluid animations. Built from scratch, without Material or Cupertino.
 
 > **Early development.** The theme foundation is in place. The bottom sheet is next.
 

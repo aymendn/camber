@@ -1,4 +1,5 @@
-/// A mobile-first Flutter UI kit with crisp curves and spring motion.
+/// A premium Flutter UI kit with polished, native-feeling components and fluid
+/// animations.
 library;
 
 export 'src/foundation/colors.dart';
