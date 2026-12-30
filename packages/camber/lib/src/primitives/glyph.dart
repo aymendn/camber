@@ -4,7 +4,7 @@
 import 'package:flutter/widgets.dart';
 
 /// The few icons components need themselves. Apps bring their own icon set.
-enum Glyph { check, minus, close, info, alert }
+enum Glyph { check, minus, close, info, alert, chevron, search }
 
 /// Draws a [Glyph] in the ambient icon color.
 class GlyphIcon extends StatelessWidget {
@@ -71,6 +71,18 @@ class _GlyphPainter extends CustomPainter {
         canvas
           ..drawLine(const Offset(7, 7), const Offset(17, 17), stroke)
           ..drawLine(const Offset(17, 7), const Offset(7, 17), stroke);
+      case Glyph.chevron:
+        canvas.drawPath(
+          Path()
+            ..moveTo(7, 10)
+            ..lineTo(12, 15)
+            ..lineTo(17, 10),
+          stroke..strokeWidth = 2.2,
+        );
+      case Glyph.search:
+        canvas
+          ..drawCircle(const Offset(11, 11), 6.5, stroke..strokeWidth = 2)
+          ..drawLine(const Offset(16, 16), const Offset(20, 20), stroke);
       case Glyph.info || Glyph.alert:
         final up = glyph == Glyph.info ? 1.0 : -1.0;
         canvas
