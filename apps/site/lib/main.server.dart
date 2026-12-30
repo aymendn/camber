@@ -11,6 +11,7 @@ void main() {
   runApp(
     const Document(
       // GitHub Pages serves the site from /camber/.
+      // ignore: avoid_redundant_argument_values, differs in release builds
       base: kDebugMode ? '/' : '/camber/',
       title: 'Camber UI',
       lang: 'en',
