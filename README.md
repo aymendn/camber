@@ -1,8 +1,9 @@
 <p align="center"><img src="brand/camber-banner.png" alt="Camber" width="800"></p>
 
-A premium Flutter UI kit with polished, native-feeling components and fluid animations. Built from scratch, without Material or Cupertino.
+> [!WARNING]
+> **Work in progress.** Camber is in early development, so expect breaking changes.
 
-> **Early development.** The theme foundation is in place. The bottom sheet is next.
+A premium Flutter UI kit with polished, native-feeling components and fluid animations. Built from scratch, without Material or Cupertino.
 
 ## What's here
 

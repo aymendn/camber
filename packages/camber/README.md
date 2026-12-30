@@ -1,8 +1,9 @@
 # Camber
 
-A premium Flutter UI kit with polished, native-feeling components and fluid animations. Built from scratch, without Material or Cupertino.
+> [!WARNING]
+> **Work in progress.** Camber is in early development, so expect breaking changes.
 
-> **Early development.** Only the theme foundation exists so far. Components come next, starting with the bottom sheet.
+A premium Flutter UI kit with polished, native-feeling components and fluid animations. Built from scratch, without Material or Cupertino.
 
 ```dart
 CamberTheme(
