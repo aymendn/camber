@@ -1,0 +1,32 @@
+---
+title: Badge
+group: Display
+order: 6
+description: "Attach a count or status dot to an existing widget."
+example: badge
+demo: 0
+---
+
+## Usage
+
+```dart
+CBadge(
+  count: unread,
+  semanticLabel: '$unread unread messages',
+  child: inboxIcon,
+)
+```
+
+## Choose a dot or count
+
+Omit `count` for a dot and use `visible` to hide it. A count of zero or less hides the badge automatically.
+
+## Limit the width
+
+Counts above `maxCount` display a plus sign. The default spoken count stays exact. Use `semanticLabel` for a localized description.
+
+## API
+
+<Api name="CBadge"/>
+
+<Api name="CBadgeStyle"/>
