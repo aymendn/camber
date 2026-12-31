@@ -43,3 +43,6 @@ app.*.map.json
 coverage
 # Jaspr
 .jaspr/
+
+# Resolved on its own, outside of the workspace
+packages/camber_lints/pubspec.lock

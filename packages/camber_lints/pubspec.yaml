@@ -1,0 +1,19 @@
+name: camber_lints
+description: Lint rules with quick fixes for apps built with Camber.
+version: 0.0.1
+publish_to: none
+repository: https://github.com/aymendn/camber
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  analysis_server_plugin: ^0.3.27
+  analyzer: ^14.8.0
+  analyzer_plugin: ^0.14.21
+
+dev_dependencies:
+  analyzer_testing: ^0.4.6
+  test: ^1.25.0
+  test_reflective_loader: ^0.4.0
+  very_good_analysis: ^11.0.0
