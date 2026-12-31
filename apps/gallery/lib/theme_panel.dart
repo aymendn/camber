@@ -50,7 +50,7 @@ class ThemePanel extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final accent in GalleryAccent.values)
-                _Swatch(
+                Swatch(
                   name: accent.label,
                   color: accent.on(CTheme.of(context).brightness),
                   selected: accent == settings.accent,
@@ -170,47 +170,4 @@ class _Setting extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Swatch extends StatelessWidget {
-  const new({
-    required this.name,
-    required this.color,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final String name;
-  final Color color;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => CPressable(
-    onPressed: onPressed,
-    semanticLabel: name,
-    selected: selected,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Center(
-        child: Container(
-          width: 32,
-          height: 32,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              width: 2,
-              color: selected || state.focus > .5
-                  ? color
-                  : const Color(0x00000000),
-            ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-          ),
-        ),
-      ),
-    ),
-  );
 }

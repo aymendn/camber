@@ -1,12 +1,15 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/structure.dart';
 import 'package:flutter/widgets.dart';
 
 const appBarPage = GalleryPage(
   id: 'app-bar',
   title: 'App bar',
   summary: 'Keeps the page title and actions in reach.',
+  keywords: 'title header',
+  playground: appBarPlayground,
   builder: _appBar,
 );
 
@@ -14,6 +17,8 @@ const navigationBarPage = GalleryPage(
   id: 'navigation-bar',
   title: 'Navigation bar',
   summary: 'Switches between the main sections of an app.',
+  keywords: 'bottom bar',
+  playground: navigationBarPlayground,
   builder: _navigation,
 );
 
@@ -21,6 +26,8 @@ const scaffoldPage = GalleryPage(
   id: 'scaffold',
   title: 'Scaffold',
   summary: 'A whole page: bars, scrolling, safe areas, keyboard and spacing.',
+  keywords: 'page layout',
+  playground: scaffoldPlayground,
   builder: _scaffold,
 );
 
@@ -119,6 +126,29 @@ CNavigationBar(
       ])
         CDestination(name, value: name, icon: icon.widget),
     ]),
+  ),
+  Demo(
+    title: 'Only the label of the current section',
+    code: '''
+CNavigationBar(
+  value: folder,
+  labelVisibility: .selected,
+  onChanged: select,
+  destinations: folders,
+);''',
+    child: Stateful<String>(
+      initial: _folders.first.value,
+      builder: (value, select) => MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: CNavigationBar(
+          value: value,
+          labelVisibility: .selected,
+          onChanged: select,
+          destinations: _folders,
+        ),
+      ),
+    ),
   ),
 ]);
 
@@ -294,7 +324,6 @@ class _MailAppState extends State<_MailApp> {
             destinations: _folders,
           ),
     child: _Mail(
-      key: ValueKey(_folder),
       folder: _folder,
       selecting: _selecting,
       onSelecting: (value) => setState(() => _selecting = value),
@@ -302,13 +331,12 @@ class _MailAppState extends State<_MailApp> {
   );
 }
 
-class _Mail extends StatelessWidget {
+class _Mail extends StatefulWidget {
   const new({
     required this.folder,
     this.search = false,
     this.selecting = false,
     this.onSelecting,
-    super.key,
   });
 
   final String folder;
@@ -317,19 +345,38 @@ class _Mail extends StatelessWidget {
   final ValueChanged<bool>? onSelecting;
 
   @override
+  State<_Mail> createState() => _MailState();
+}
+
+class _MailState extends State<_Mail> {
+  String _query = '';
+  final _selected = <(String, String, String, CColor)>{};
+  final _removed = <(String, String, String, CColor)>{};
+
+  @override
   Widget build(BuildContext context) {
-    final onSelecting = this.onSelecting;
-    final messages = switch (folder) {
+    final _Mail(:folder, :search, :selecting, :onSelecting) = widget;
+    final source = switch (folder) {
       'Saved' => _messages.skip(3).take(4).toList(),
-      'Trash' => const <(String, String, String, CColor)>[],
+      'Trash' => _removed.toList(),
       _ => _messages,
     };
+    final messages = source
+        .where(
+          (m) =>
+              (folder == 'Trash' || !_removed.contains(m)) &&
+              '${m.$1} ${m.$2}'.toLowerCase().contains(_query),
+        )
+        .toList();
     final actions = [
       if (onSelecting != null && messages.isNotEmpty)
         CButton(
           selecting ? 'Done' : 'Select',
           size: .sm,
-          onPressed: () => onSelecting(!selecting),
+          onPressed: () {
+            _selected.clear();
+            onSelecting(!selecting);
+          },
           variant: .ghost,
         ),
     ];
@@ -338,7 +385,13 @@ class _Mail extends StatelessWidget {
         folder,
         size: search ? .compact : .auto,
         actions: actions,
-        bottom: search ? const CTextField(placeholder: 'Search') : null,
+        bottom: search
+            ? CTextField.search(
+                placeholder: 'Search',
+                onChanged: (text) =>
+                    setState(() => _query = text.trim().toLowerCase()),
+              )
+            : null,
       ),
       onRefresh: onSelecting == null
           ? null
@@ -353,15 +406,38 @@ class _Mail extends StatelessWidget {
             ),
       footer: selecting
           ? CButton(
-              'Move to trash',
-              onPressed: () => onSelecting!(false),
+              folder == 'Trash'
+                  ? 'Restore (${_selected.length})'
+                  : 'Move to trash (${_selected.length})',
+              onPressed: _selected.isEmpty
+                  ? null
+                  : () {
+                      if (folder == 'Trash') {
+                        _removed.removeAll(_selected);
+                      } else {
+                        _removed.addAll(_selected);
+                      }
+                      _selected.clear();
+                      onSelecting!(false);
+                    },
               color: .danger,
             )
           : null,
       padding: const EdgeInsets.symmetric(vertical: 4),
       spacing: 0,
       itemCount: messages.length,
-      itemBuilder: (context, i) => _Row(messages[i]),
+      itemBuilder: (context, i) {
+        final message = messages[i];
+        return _Row(
+          message,
+          selected: selecting ? _selected.contains(message) : null,
+          toggle: !selecting
+              ? null
+              : () => setState(() {
+                  if (!_selected.remove(message)) _selected.add(message);
+                }),
+        );
+      },
       empty: Text(
         'Nothing in here',
         textAlign: TextAlign.center,
@@ -372,7 +448,9 @@ class _Mail extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const new(this.message);
+  const new(this.message, {this.selected, this.toggle});
+  final bool? selected;
+  final VoidCallback? toggle;
 
   final (String, String, String, CColor) message;
 
@@ -383,25 +461,29 @@ class _Row extends StatelessWidget {
     final (name, subject, time, color) = message;
     final small = theme.text.sm.copyWith(color: colors.muted);
     return CPressable(
-      onPressed: () => Navigator.push(
-        context,
-        CPageRoute<void>(
-          transition: .slide,
-          builder: (_) => CScaffold(
-            title: 'Message',
-            children: [
-              Row(
-                spacing: 12,
+      onPressed:
+          toggle ??
+          () => Navigator.push(
+            context,
+            CPageRoute<void>(
+              transition: .slide,
+              builder: (_) => CScaffold(
+                title: 'Message',
                 children: [
-                  CAvatar(name, color: color),
-                  Expanded(child: Text(name, style: theme.text.lg.semibold)),
+                  Row(
+                    spacing: 12,
+                    children: [
+                      CAvatar(name, color: color),
+                      Expanded(
+                        child: Text(name, style: theme.text.lg.semibold),
+                      ),
+                    ],
+                  ),
+                  Text(subject),
                 ],
               ),
-              Text(subject),
-            ],
+            ),
           ),
-        ),
-      ),
       builder: (context, state) => ColoredBox(
         color: colors.fill.withValues(
           alpha: (state.press * .12 + (state.hover + state.focus) * .06).clamp(
@@ -414,9 +496,12 @@ class _Row extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              ExcludeSemantics(
-                child: CAvatar(name, color: color, size: .sm),
-              ),
+              if (selected != null)
+                CCheckbox(value: selected, onChanged: (_) => toggle!())
+              else
+                ExcludeSemantics(
+                  child: CAvatar(name, color: color, size: .sm),
+                ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

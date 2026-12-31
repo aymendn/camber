@@ -46,11 +46,14 @@ void main() {
     (tester) async {
       await open(tester, const Size(1280, 900), page: 'command-palette');
       await settle(tester);
+      await tester.ensureVisible(find.text('Choose an action'));
       await tester.tap(find.text('Choose an action'));
       await settle(tester);
 
+      expect(find.byType(CCommandPalette<String>), findsNWidgets(2));
       final rows = find.descendant(
-        of: find.byType(CCommandPalette<String>),
+        // The one in the dialog. Another one is part of the page.
+        of: find.byType(CCommandPalette<String>).last,
         matching: find.byType(CListItem),
       );
       expect(rows, findsNWidgets(3));

@@ -1,30 +1,48 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/display.dart';
+import 'package:camber_gallery/playgrounds/feedback.dart';
+import 'package:camber_gallery/playgrounds/inputs.dart';
 import 'package:flutter/widgets.dart';
 
 const progressPage = GalleryPage(
   id: 'progress',
   title: 'Progress',
   summary: 'Shows how much of a task is done.',
+  keywords: 'bar ring',
+  playground: progressPlayground,
   builder: _progress,
 );
 const numberFieldPage = GalleryPage(
   id: 'number-field',
   title: 'Number field',
   summary: 'Type a number or adjust it in steps.',
+  keywords: 'stepper quantity input',
+  playground: numberFieldPlayground,
   builder: _numbers,
 );
 const badgePage = GalleryPage(
   id: 'badge',
   title: 'Badge',
   summary: 'Adds a count or status dot to a corner.',
+  keywords: 'count dot',
+  playground: badgePlayground,
   builder: _badges,
+);
+const separatorPage = GalleryPage(
+  id: 'separator',
+  title: 'Separator',
+  summary: 'A line between parts of a page.',
+  keywords: 'divider line',
+  playground: separatorPlayground,
+  builder: _separator,
 );
 const listPage = GalleryPage(
   id: 'list',
   title: 'List',
   summary: 'Groups related settings and destinations.',
+  playground: listPlayground,
   builder: _list,
 );
 
@@ -74,6 +92,46 @@ CProgress(
           child: DemoIcon.check.widget,
         ),
       ],
+    ),
+  ),
+  Demo(
+    title: 'Move it yourself',
+    code: '''
+CProgress(value: value, size: .lg)
+CProgress.circle(value: value, size: .lg)''',
+    child: Stateful<double>(
+      initial: .4,
+      builder: (value, change) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Row(
+            spacing: 16,
+            children: [
+              CProgress.circle(
+                value: value,
+                size: .lg,
+                semanticLabel: 'Ring',
+                child: Text('${(value * 100).round()}'),
+              ),
+              Expanded(
+                child: Column(
+                  spacing: 16,
+                  children: [
+                    for (final size in CSize.values)
+                      CProgress(
+                        value: value,
+                        size: size,
+                        semanticLabel: titleOf(size),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          CSlider(label: 'Value', value: value, onChanged: change),
+        ],
+      ),
     ),
   ),
 ]);
@@ -185,6 +243,28 @@ CNumberField(
           ),
         ),
       ],
+    ),
+  ),
+  Demo(
+    title: 'Empty, with a unit',
+    code: '''
+CNumberField<int>(
+  label: 'Weight',
+  value: weight,
+  placeholder: '0',
+  suffixText: 'kg',
+  onChanged: (value) => setState(() => weight = value),
+)''',
+    child: Stateful<int?>(
+      initial: null,
+      builder: (value, change) => CNumberField<int>(
+        label: 'Weight',
+        value: value,
+        min: 0,
+        placeholder: '0',
+        suffixText: 'kg',
+        onChanged: change,
+      ),
     ),
   ),
 ]);
@@ -305,6 +385,28 @@ ListView.builder(
       },
     ),
   ),
+  Demo(
+    title: 'Select a workspace',
+    code: '''
+CListItem.custom(
+  selected: selected == name,
+  onPressed: () => select(name),
+  child: Text(name),
+)''',
+    child: Stateful<String>(
+      initial: 'Personal',
+      builder: (value, change) => CList(
+        children: [
+          for (final name in ['Personal', 'Studio'])
+            CListItem.custom(
+              selected: value == name,
+              onPressed: () => change(name),
+              child: Text(name),
+            ),
+        ],
+      ),
+    ),
+  ),
 ]);
 
 class _Settings extends StatefulWidget {
@@ -393,3 +495,74 @@ class _SettingsState extends State<_Settings> {
     ],
   );
 }
+
+Widget _separator(BuildContext context) => demos([
+  const Demo(
+    title: 'Between sections',
+    code: 'const CSeparator()',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [Text('Account'), CSeparator(), Text('Notifications')],
+    ),
+  ),
+  const Demo(
+    title: 'With a word',
+    code: "const CSeparator(label: 'or')",
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        CButton('Continue with email', onPressed: _noop),
+        CSeparator(label: 'or'),
+        CButton('Use a passkey', variant: .soft, onPressed: _noop),
+      ],
+    ),
+  ),
+  const Demo(
+    title: 'Vertical',
+    note: 'Between things in a row, as high as its parent.',
+    code: '''
+const SizedBox(
+  height: 20,
+  child: Row(
+    spacing: 12,
+    children: [Text('Edit'), CSeparator(axis: .vertical), Text('Share')],
+  ),
+)''',
+    child: SizedBox(
+      height: 24,
+      child: Row(
+        spacing: 12,
+        children: [
+          Text('Edit'),
+          CSeparator(axis: Axis.vertical),
+          Text('Share'),
+        ],
+      ),
+    ),
+  ),
+  const Demo(
+    title: 'Indented',
+    note: 'Lines up with the text of rows that have an icon.',
+    code: 'const CSeparator(style: .new(indent: 52))',
+    child: CCard(
+      style: .new(padding: EdgeInsets.symmetric(vertical: 8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CListItem('Lina Haddad', leading: CAvatar('Lina Haddad', size: .sm)),
+          CSeparator(style: .new(indent: 52)),
+          CListItem('Omar Ali', leading: CAvatar('Omar Ali', size: .sm)),
+        ],
+      ),
+    ),
+  ),
+  const Demo(
+    title: 'Thicker, in a color',
+    code: 'const CSeparator(style: .new(thickness: 3, color: .accent))',
+    child: CSeparator(style: .new(thickness: 3, color: .accent)),
+  ),
+]);
+
+void _noop() {}

@@ -113,6 +113,7 @@ const List<NavigationGroup> navigation = [
       'avatar',
       'card',
       'chip',
+      'separator',
       'badge',
       'list',
       'table',

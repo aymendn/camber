@@ -4,12 +4,15 @@ import 'dart:math' as math;
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/feedback.dart';
 import 'package:flutter/widgets.dart';
 
 const motionPage = GalleryPage(
   id: 'motion',
   title: 'Motion',
   summary: 'Decides how everything moves, and lets you add your own.',
+  keywords: 'animation spring reveal',
+  playground: motionPlayground,
   builder: _motion,
 );
 
@@ -115,6 +118,26 @@ CReveal(
 );''',
     child: _RevealDemo(),
   ),
+  const Demo(
+    title: 'Springs and speed',
+    note:
+        'Press Move twice quickly: a spring turns around without stopping '
+        'first.',
+    code: '''
+CTheme(
+  data: const CThemeData(motion: .new(speed: .5)),
+  child: CSpringBuilder(
+    target: open ? 1 : 0,
+    spring: .move,
+    builder: (context, value, child) => Align(
+      alignment: AlignmentDirectional(value * 2 - 1, 0),
+      child: child,
+    ),
+    child: const Knob(),
+  ),
+)''',
+    child: _SpringDemo(),
+  ),
 ]);
 
 class _RevealDemo extends StatefulWidget {
@@ -127,80 +150,167 @@ class _RevealDemo extends StatefulWidget {
 class _RevealDemoState extends State<_RevealDemo> {
   bool _visible = true;
   CTransition _transition = CTransition.reveal;
+  Timer? _again;
+
+  /// Only the first entrance waits, so that a press answers right away.
+  Duration _delay = const Duration(milliseconds: 150);
+
+  void _show({required bool visible}) => setState(() {
+    _again?.cancel();
+    _delay = Duration.zero;
+    _visible = visible;
+  });
+
+  /// Leaves, and comes back with the new transition.
+  void _pick(CTransition transition) {
+    _show(visible: false);
+    _transition = transition;
+    _again = Timer(
+      const Duration(milliseconds: 350),
+      () => _show(visible: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Column(
+    // The button may not move when the chip leaves.
+    crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 16,
     children: [
       CTabs<CTransition>(
         value: _transition,
-        onChanged: (value) => setState(() => _transition = value),
+        onChanged: _pick,
         tabs: [for (final (name, value) in _reveals) CTab(name, value: value)],
       ),
-      Column(
+      // Above what it opens, so it stays under the finger.
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 8,
         children: [
+          CButton(
+            _visible ? 'Hide' : 'Show',
+            leading: CSpringBuilder(
+              target: _visible ? 1 : 0,
+              builder: (context, value, child) =>
+                  Transform.rotate(angle: value * math.pi / 4, child: child),
+              child: DemoIcon.plus.widget,
+            ),
+            onPressed: () => _show(visible: !_visible),
+            variant: CVariant.soft,
+          ),
           CReveal(
             visible: _visible,
+            axis: Axis.horizontal,
             animateOnMount: true,
-            delay: const Duration(milliseconds: 150),
+            delay: _delay,
             transition: _transition,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: CAlert(
-                'Changes saved',
-                description: 'Your preferences are synced across devices.',
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: CChip(
+                'Synced',
                 color: CColor.success,
-                trailing: CButton(
-                  'Undo',
-                  size: CSize.sm,
-                  variant: CVariant.soft,
-                  color: CColor.success,
-                  onPressed: () => setState(() => _visible = false),
-                ),
+                leading: DemoIcon.check.widget,
               ),
             ),
           ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 8,
-            children: [
-              CButton(
-                _visible ? 'Hide' : 'Show',
-                leading: CSpringBuilder(
-                  target: _visible ? 1 : 0,
-                  builder: (context, value, child) => Transform.rotate(
-                    angle: value * math.pi / 4,
-                    child: child,
-                  ),
-                  child: DemoIcon.plus.widget,
-                ),
-                onPressed: () => setState(() => _visible = !_visible),
-                variant: CVariant.soft,
-              ),
-              CReveal(
-                visible: _visible,
-                axis: Axis.horizontal,
-                animateOnMount: true,
-                delay: const Duration(milliseconds: 150),
-                transition: const CTransition(
-                  opacity: 0,
-                  scale: .92,
-                  blur: 4,
-                  spring: CSpring.press,
-                ),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8),
-                  child: CChip(
-                    'Synced',
-                    color: CColor.success,
-                    leading: DemoIcon.check.widget,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ],
+      ),
+      CReveal(
+        visible: _visible,
+        animateOnMount: true,
+        delay: _delay,
+        transition: _transition,
+        child: CAlert(
+          'Changes saved',
+          description: 'Your preferences are synced across devices.',
+          color: CColor.success,
+          trailing: CButton(
+            'Undo',
+            size: CSize.sm,
+            variant: CVariant.soft,
+            color: CColor.success,
+            onPressed: () => _show(visible: false),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _SpringDemo extends StatefulWidget {
+  const new();
+
+  @override
+  State<_SpringDemo> createState() => _SpringDemoState();
+}
+
+class _SpringDemoState extends State<_SpringDemo> {
+  double _speed = 1;
+  bool _end = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 16,
+    children: [
+      CTheme(
+        data: CThemeData(motion: CMotion(speed: _speed)),
+        child: Column(
+          spacing: 8,
+          children: [
+            for (final (name, spring) in const [
+              ('Press', CSpring.press),
+              ('Move', CSpring.move),
+              ('Pop', CSpring.pop),
+            ])
+              Row(
+                children: [
+                  SizedBox(
+                    width: 72,
+                    child: Text(name, style: CTheme.of(context).text.sm),
+                  ),
+                  Expanded(
+                    child: CSpringBuilder(
+                      target: _end ? 1 : 0,
+                      spring: spring,
+                      builder: (context, value, child) => Align(
+                        // Room for what overshoots.
+                        alignment: AlignmentDirectional(value * 1.6 - .8, 0),
+                        child: child,
+                      ),
+                      child: const CIconBadge(
+                        SizedBox.square(dimension: 8),
+                        color: .accent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+      CSlider(
+        label: 'Speed',
+        value: _speed,
+        min: .25,
+        max: 2,
+        divisions: 7,
+        format: (value) => '$value×',
+        onChanged: (value) => setState(() => _speed = value),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: CButton(
+          'Move',
+          variant: .soft,
+          onPressed: () => setState(() => _end = !_end),
+        ),
       ),
     ],
   );

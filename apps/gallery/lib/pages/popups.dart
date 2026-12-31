@@ -1,12 +1,16 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/inputs.dart';
+import 'package:camber_gallery/playgrounds/overlays.dart';
 import 'package:flutter/widgets.dart';
 
 const selectPage = GalleryPage(
   id: 'select',
   title: 'Select',
   summary: 'Chooses one of many options.',
+  keywords: 'dropdown picker multiple',
+  playground: selectPlayground,
   builder: _select,
 );
 
@@ -14,6 +18,8 @@ const menuPage = GalleryPage(
   id: 'menu',
   title: 'Menu',
   summary: 'A list of actions, next to the button that opens it.',
+  keywords: 'dropdown context submenu',
+  playground: menuPlayground,
   builder: _menu,
 );
 
@@ -21,6 +27,8 @@ const popoverPage = GalleryPage(
   id: 'popover',
   title: 'Popover',
   summary: 'Any content, next to the button that opens it.',
+  keywords: 'popup',
+  playground: popoverPlayground,
   builder: _popover,
 );
 
@@ -28,6 +36,7 @@ const tooltipPage = GalleryPage(
   id: 'tooltip',
   title: 'Tooltip',
   summary: 'Explains a button on hover, focus or long press.',
+  playground: tooltipPlayground,
   builder: _tooltip,
 );
 
@@ -203,12 +212,12 @@ CSelect(
     note: 'The first request fails so you can try Retry.',
     code: '''
 CSelect<String>(
-  label: 'City',
-  placeholder: 'Search cities',
-  value: city,
+  label: 'Country',
+  placeholder: 'Search countries',
+  value: country,
   options: const [],
-  onSearch: (query) => api.searchCities(query),
-  onChanged: (value) => setState(() => city = value),
+  onSearch: (query) => api.searchCountries(query),
+  onChanged: (value) => setState(() => country = value),
 )''',
     child: _narrow(const _AsyncSelectDemo()),
   ),
@@ -222,12 +231,14 @@ class _AsyncSelectDemo extends StatefulWidget {
 }
 
 class _AsyncSelectDemoState extends State<_AsyncSelectDemo> {
-  String? _city;
+  String? _country;
+  int _attempt = 0;
   bool _failedOnce = false;
 
   Future<List<COption<String>>> _search(String query) async {
+    final attempt = _attempt;
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    if (!_failedOnce) {
+    if (attempt == _attempt && !_failedOnce) {
       _failedOnce = true;
       throw StateError('Network unavailable');
     }
@@ -240,13 +251,28 @@ class _AsyncSelectDemoState extends State<_AsyncSelectDemo> {
   }
 
   @override
-  Widget build(BuildContext context) => CSelect<String>(
-    label: 'Country',
-    placeholder: 'Search countries',
-    value: _city,
-    options: const [],
-    onSearch: _search,
-    onChanged: (value) => setState(() => _city = value),
+  Widget build(BuildContext context) => Column(
+    spacing: 8,
+    children: [
+      CSelect<String>(
+        key: ValueKey(_attempt),
+        label: 'Country',
+        placeholder: 'Search countries',
+        value: _country,
+        options: const [],
+        onSearch: _search,
+        onChanged: (value) => setState(() => _country = value),
+      ),
+      CButton(
+        'Reset search',
+        variant: .soft,
+        onPressed: () => setState(() {
+          _attempt++;
+          _failedOnce = false;
+          _country = null;
+        }),
+      ),
+    ],
   );
 }
 
@@ -378,7 +404,7 @@ CMenu(
     ),
   ),
   Demo(
-    title: 'Context menu',
+    title: 'Right-click or hold',
     note: 'Right-click the card, or hold it on a phone.',
     code: '''
 CContextMenu(

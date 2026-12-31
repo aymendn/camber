@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
@@ -15,6 +17,11 @@ import 'package:camber_gallery/pages/sheet.dart';
 import 'package:camber_gallery/pages/structure.dart';
 import 'package:camber_gallery/pages/toast.dart';
 import 'package:camber_gallery/pages/transitions.dart';
+import 'package:camber_gallery/playgrounds/display.dart';
+import 'package:camber_gallery/playgrounds/feedback.dart';
+import 'package:camber_gallery/playgrounds/inputs.dart';
+import 'package:camber_gallery/playgrounds/navigation.dart';
+import 'package:camber_gallery/playgrounds/overlays.dart';
 import 'package:flutter/widgets.dart';
 
 const List<GalleryPage> componentPages = [
@@ -23,12 +30,15 @@ const List<GalleryPage> componentPages = [
     id: 'button',
     title: 'Button',
     summary: 'Starts an action.',
+    playground: buttonPlayground,
     builder: _button,
   ),
   GalleryPage(
     id: 'text-field',
     title: 'Text field',
     summary: 'Lets people type.',
+    keywords: 'input password textarea search',
+    playground: textFieldPlayground,
     builder: _textField,
   ),
   numberFieldPage,
@@ -36,6 +46,8 @@ const List<GalleryPage> componentPages = [
     id: 'code-field',
     title: 'Code field',
     summary: 'Takes a short code, such as one sent by text message.',
+    keywords: 'otp pin verification',
+    playground: codeFieldPlayground,
     builder: _codeField,
   ),
   selectPage,
@@ -47,24 +59,31 @@ const List<GalleryPage> componentPages = [
     id: 'switch',
     title: 'Switch',
     summary: 'Turns one setting on or off, effective immediately.',
+    keywords: 'toggle',
+    playground: switchPlayground,
     builder: _switch,
   ),
   GalleryPage(
     id: 'checkbox',
     title: 'Checkbox',
     summary: 'Selects any number of options.',
+    keywords: 'group',
+    playground: checkboxPlayground,
     builder: _checkbox,
   ),
   GalleryPage(
     id: 'radio',
     title: 'Radio',
     summary: 'Picks one of several options.',
+    playground: radioPlayground,
     builder: _radio,
   ),
   GalleryPage(
     id: 'slider',
     title: 'Slider',
     summary: 'Picks a value from a range.',
+    keywords: 'range',
+    playground: sliderPlayground,
     builder: _slider,
   ),
   toggleGroupPage,
@@ -74,6 +93,8 @@ const List<GalleryPage> componentPages = [
     id: 'tabs',
     title: 'Tabs',
     summary: 'Switches between views.',
+    keywords: 'segmented control',
+    playground: tabsPlayground,
     builder: _tabs,
   ),
   tabViewPage,
@@ -81,6 +102,8 @@ const List<GalleryPage> componentPages = [
     id: 'dialog',
     title: 'Dialog',
     summary: 'Asks for attention, on top of the page.',
+    keywords: 'modal confirm',
+    playground: dialogPlayground,
     builder: _dialog,
   ),
   sheetPage,
@@ -111,32 +134,41 @@ const List<GalleryPage> componentPages = [
     id: 'accordion',
     title: 'Accordion',
     summary: 'Titles that unfold their content.',
+    keywords: 'collapse disclosure',
+    playground: accordionPlayground,
     builder: _accordion,
   ),
   GalleryPage(
     id: 'card',
     title: 'Card',
     summary: 'Groups related content.',
+    playground: cardPlayground,
     builder: _card,
   ),
   GalleryPage(
     id: 'alert',
     title: 'Alert',
     summary: 'A message that stays on the page.',
+    playground: alertPlayground,
     builder: _alert,
   ),
   GalleryPage(
     id: 'chip',
     title: 'Chip',
     summary: 'Labels a status, category or count.',
+    keywords: 'tag',
+    playground: chipPlayground,
     builder: _chip,
   ),
+  separatorPage,
   badgePage,
   iconBadgePage,
   GalleryPage(
     id: 'avatar',
     title: 'Avatar',
     summary: 'A person or thing, as a picture or initials.',
+    keywords: 'picture initials',
+    playground: avatarPlayground,
     builder: _avatar,
   ),
   imagePage,
@@ -145,6 +177,8 @@ const List<GalleryPage> componentPages = [
     id: 'loading',
     title: 'Loading',
     summary: 'Spinner, skeleton and overlay.',
+    keywords: 'spinner skeleton overlay shimmer busy',
+    playground: loadingPlayground,
     builder: _loading,
   ),
 ];
@@ -297,11 +331,8 @@ Widget _textField(BuildContext context) => demos([
   ),
   const Demo(
     title: 'Password',
-    child: CTextField(
-      label: 'Password',
-      placeholder: 'At least 8 characters',
-      obscureText: true,
-    ),
+    code: "const CTextField.password(label: 'Password')",
+    child: CTextField.password(placeholder: 'At least 8 characters'),
   ),
   const Demo(
     title: 'Error',
@@ -533,8 +564,13 @@ Widget _checkbox(BuildContext context) => demos([
       alignment: AlignmentDirectional.centerStart,
       child: Stateful<bool?>(
         initial: null,
-        builder: (value, onChanged) =>
+        builder: (value, onChanged) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             CCheckbox(value: value, onChanged: onChanged, label: 'Select all'),
+            CButton('Reset', variant: .ghost, onPressed: () => onChanged(null)),
+          ],
+        ),
       ),
     ),
   ),
@@ -558,6 +594,60 @@ Widget _checkbox(BuildContext context) => demos([
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CCheckbox(value: true, onChanged: null, label: 'Always on'),
+    ),
+  ),
+  Demo(
+    title: 'Group',
+    note: 'Any number of options, with one label and one error.',
+    code: '''
+CCheckboxGroup(
+  label: 'Notify me about',
+  value: topics,
+  onChanged: (value) => setState(() => topics = value),
+  options: const [
+    COption('Comments', value: Topic.comments),
+    COption('Mentions', value: Topic.mentions),
+  ],
+)''',
+    child: Stateful<Set<String>>(
+      initial: const {'comments'},
+      builder: (value, onChanged) => CCheckboxGroup<String>(
+        label: 'Notify me about',
+        value: value,
+        onChanged: onChanged,
+        error: value.isEmpty ? 'Pick at least one' : null,
+        options: const [
+          COption('Comments', value: 'comments'),
+          COption(
+            'Mentions',
+            value: 'mentions',
+            description: 'When someone writes your name',
+          ),
+          COption('Releases', value: 'releases'),
+        ],
+      ),
+    ),
+  ),
+  Demo(
+    title: 'Custom label',
+    code: '''
+CCheckbox.custom(
+  value: checked,
+  onChanged: setChecked,
+  color: .success,
+  child: const Text('Publish now'),
+)''',
+    child: Stateful<bool>(
+      initial: true,
+      builder: (value, change) => CCheckbox.custom(
+        value: value,
+        onChanged: change,
+        color: .success,
+        child: Text(
+          'Publish now',
+          style: CTheme.of(context).text.base.semibold,
+        ),
+      ),
     ),
   ),
 ]);
@@ -585,6 +675,33 @@ CRadioGroup(
           COption('Pro', value: 'pro', description: 'For people who ship'),
           COption('Team', value: 'team', enabled: false),
         ],
+      ),
+    ),
+  ),
+  Demo(
+    title: 'Custom options',
+    code: '''
+CRadioGroup<int>.custom(
+  value: days,
+  onChanged: setDays,
+  color: .success,
+  child: const Column(children: [
+    CRadio<int>.custom(value: 1, child: Text('Tomorrow')),
+    CRadio<int>.custom(value: 3, child: Text('In three days')),
+  ]),
+)''',
+    child: Stateful<int>(
+      initial: 1,
+      builder: (value, change) => CRadioGroup<int>.custom(
+        value: value,
+        onChanged: change,
+        color: .success,
+        child: const Column(
+          children: [
+            CRadio<int>.custom(value: 1, child: Text('Tomorrow')),
+            CRadio<int>.custom(value: 3, child: Text('In three days')),
+          ],
+        ),
       ),
     ),
   ),
@@ -622,6 +739,29 @@ Widget _slider(BuildContext context) => demos([
   const Demo(
     title: 'Disabled',
     child: CSlider(semanticLabel: 'Locked', value: .6, onChanged: null),
+  ),
+  Demo(
+    title: 'Range with marks',
+    code: '''
+CSlider.range(
+  value: hours,
+  max: 24,
+  divisions: 8,
+  ticks: true,
+  onChanged: (value) => setState(() => hours = value),
+)''',
+    child: Stateful<(double, double)>(
+      initial: (9, 18),
+      builder: (value, onChanged) => CSlider.range(
+        label: 'Open',
+        value: value,
+        max: 24,
+        divisions: 8,
+        ticks: true,
+        format: (value) => '${value.round()}:00',
+        onChanged: onChanged,
+      ),
+    ),
   ),
 ]);
 
@@ -668,6 +808,49 @@ Widget _tabs(BuildContext context) {
           value: value,
           onChanged: onChanged,
           tabs: tabs,
+        ),
+      ),
+    ),
+    Demo(
+      title: 'Colors and sizes',
+      child: Stateful<int>(
+        initial: 0,
+        builder: (value, onChanged) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            for (final size in CSize.values)
+              CTabs<int>(
+                value: value,
+                onChanged: onChanged,
+                size: size,
+                color: .accent,
+                tabs: const [
+                  CTab('Open', value: 0, badge: 12),
+                  CTab('Closed', value: 1),
+                ],
+              ),
+          ],
+        ),
+      ),
+    ),
+    Demo(
+      title: 'Custom tabs',
+      code: '''
+const CTab.custom(
+  value: 0,
+  label: 'Mail',
+  child: Icon(mailIcon),
+)''',
+      child: Stateful<int>(
+        initial: 0,
+        builder: (value, change) => CTabs<int>(
+          value: value,
+          onChanged: change,
+          tabs: [
+            CTab.custom(value: 0, label: 'Mail', child: DemoIcon.mail.widget),
+            CTab.custom(value: 1, label: 'Saved', child: DemoIcon.heart.widget),
+          ],
         ),
       ),
     ),
@@ -939,13 +1122,11 @@ Widget _avatar(BuildContext context) => demos([
 Widget _loading(BuildContext context) => demos([
   const Demo(
     title: 'Spinner',
-    child: DemoRow(
-      children: [
-        CSpinner(size: CSize.sm),
-        CSpinner(),
-        CSpinner(size: CSize.lg),
-      ],
-    ),
+    note: 'Pick a shape, or set it in the theme with CSpinnerStyle.',
+    code: '''
+CSpinner(variant: .ring, size: .lg, color: .accent)
+CSpinner(variant: .dots, label: 'Loading orders')''',
+    child: _Spinners(),
   ),
   Demo(
     title: 'Skeleton',
@@ -995,11 +1176,14 @@ CSkeletonGroup(
   ),
   Demo(
     title: 'Overlay',
-    note: 'Blocks taps and focus while work finishes.',
+    note:
+        'Blocks taps and focus while work finishes. Press Save, then turn '
+        'Saving off.',
     code: '''
 CLoadingOverlay(
   loading: saving,
   label: 'Saving changes…',
+  radius: .lg,
   child: card,
 )''',
     child: Stateful<bool>(
@@ -1011,24 +1195,209 @@ CLoadingOverlay(
           CLoadingOverlay(
             loading: saving,
             label: 'Saving changes…',
+            radius: .lg,
             child: CCard(
               title: 'Workspace',
               description: 'Update the name and billing email.',
               actions: [
-                CButton(
-                  'Save',
-                  onPressed: () async {
-                    setSaving(true);
-                    await Future<void>.delayed(const Duration(seconds: 2));
-                    if (context.mounted) setSaving(false);
-                  },
-                ),
+                // Not a future: the overlay shows the progress already.
+                CButton('Save', onPressed: () => setSaving(true)),
               ],
             ),
           ),
-          CSwitch(value: saving, onChanged: setSaving, label: 'Overlay active'),
+          CSwitch(value: saving, onChanged: setSaving, label: 'Saving'),
         ],
       ),
     ),
   ),
+  const Demo(
+    title: 'Skeleton shapes',
+    note: 'Ready-made placeholders, and three ways to move.',
+    code: '''
+CSkeletonGroup(
+  style: const .new(effect: .pulse),
+  child: const Column(
+    children: [
+      CSkeleton.listTile(action: true),
+      CSkeleton.text(lines: 3),
+      CSkeleton.card(),
+    ],
+  ),
+)''',
+    child: _SkeletonShapes(),
+  ),
+  const Demo(
+    title: 'An overlay with a way out',
+    note: 'Your own indicator can have buttons. Fast work never shows it.',
+    code: '''
+CLoadingOverlay(
+  loading: uploading,
+  delay: const Duration(milliseconds: 200),
+  radius: .lg,
+  indicator: CButton('Cancel', onPressed: cancel),
+  child: card,
+)''',
+    child: _Upload(),
+  ),
 ]);
+
+class _Spinners extends StatefulWidget {
+  const new();
+
+  @override
+  State<_Spinners> createState() => _SpinnersState();
+}
+
+class _SpinnersState extends State<_Spinners> {
+  CSize _size = CSize.lg;
+  CColor _color = CColor.accent;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 16,
+    children: [
+      Wrap(
+        spacing: 24,
+        runSpacing: 16,
+        children: [
+          for (final variant in CSpinnerVariant.values)
+            Column(
+              spacing: 8,
+              children: [
+                SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: CSpinner(
+                      variant: variant,
+                      size: _size,
+                      color: _color,
+                    ),
+                  ),
+                ),
+                Text(titleOf(variant), style: CTheme.of(context).text.xs),
+              ],
+            ),
+        ],
+      ),
+      DemoRow(
+        children: [
+          CTabs<CSize>(
+            value: _size,
+            onChanged: (value) => setState(() => _size = value),
+            tabs: [
+              for (final size in CSize.values) CTab(titleOf(size), value: size),
+            ],
+          ),
+          CTabs<CColor>(
+            value: _color,
+            onChanged: (value) => setState(() => _color = value),
+            tabs: const [
+              CTab('Accent', value: CColor.accent),
+              CTab('Text', value: CColor.foreground),
+              CTab('Success', value: CColor.success),
+            ],
+          ),
+        ],
+      ),
+      const CSpinner(variant: .dots, label: 'Loading orders'),
+    ],
+  );
+}
+
+class _SkeletonShapes extends StatefulWidget {
+  const new();
+
+  @override
+  State<_SkeletonShapes> createState() => _SkeletonShapesState();
+}
+
+class _SkeletonShapesState extends State<_SkeletonShapes> {
+  CSkeletonEffect _effect = CSkeletonEffect.shimmer;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 16,
+    children: [
+      CTabs<CSkeletonEffect>(
+        value: _effect,
+        onChanged: (value) => setState(() => _effect = value),
+        tabs: [
+          for (final effect in CSkeletonEffect.values)
+            CTab(titleOf(effect), value: effect),
+        ],
+      ),
+      CSkeletonGroup(
+        style: CSkeletonStyle(effect: _effect),
+        child: const Wrap(
+          spacing: 24,
+          runSpacing: 24,
+          children: [
+            SizedBox(
+              width: 260,
+              child: Column(
+                spacing: 16,
+                children: [
+                  CSkeleton.listTile(action: true),
+                  CSkeleton.listTile(),
+                  CSkeleton.text(),
+                ],
+              ),
+            ),
+            SizedBox(width: 260, child: CSkeleton.card()),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _Upload extends StatefulWidget {
+  const new();
+
+  @override
+  State<_Upload> createState() => _UploadState();
+}
+
+class _UploadState extends State<_Upload> {
+  Timer? _timer;
+
+  void _set({required bool uploading}) => setState(() {
+    _timer?.cancel();
+    _timer = uploading
+        ? Timer(const Duration(seconds: 4), () => _set(uploading: false))
+        : null;
+  });
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CLoadingOverlay(
+    loading: _timer != null,
+    delay: const Duration(milliseconds: 200),
+    radius: .lg,
+    indicator: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12,
+      children: [
+        const CSpinner(variant: .bars, color: .accent),
+        CButton(
+          'Cancel',
+          size: .sm,
+          variant: .soft,
+          onPressed: () => _set(uploading: false),
+        ),
+      ],
+    ),
+    child: CCard(
+      title: 'Holiday photos',
+      description: '48 photos, 212 MB',
+      actions: [CButton('Upload', onPressed: () => _set(uploading: true))],
+    ),
+  );
+}

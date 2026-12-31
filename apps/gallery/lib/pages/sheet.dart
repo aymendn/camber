@@ -4,12 +4,15 @@ import 'dart:math' as math;
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/overlays.dart';
 import 'package:flutter/widgets.dart';
 
 const sheetPage = GalleryPage(
   id: 'sheet',
   title: 'Bottom sheet',
   summary: 'Brings content up from the bottom, within reach of the thumb.',
+  keywords: 'bottom modal detents',
+  playground: sheetPlayground,
   builder: _sheet,
 );
 
@@ -417,62 +420,77 @@ void _steps(BuildContext context) => unawaited(
     context,
     builder: (context) => Stateful<int>(
       initial: 0,
-      builder: (step, onChanged) => CSheet(
-        title: const [
-          'Pick a plan',
-          'How do you want to pay?',
-          'All set',
-        ][step],
-        description: 'Step ${step + 1} of 3',
-        actions: [
-          if (step < 2)
-            CButton('Continue', onPressed: () => onChanged(step + 1))
-          else
-            const _Close('Done'),
-          if (step == 1)
-            CButton('Back', onPressed: () => onChanged(0), variant: .soft),
+      builder: (step, onChanged) => CSheet.pages(
+        step: step,
+        pages: [
+          for (var index = 0; index < 3; index++)
+            CSheet(
+              title: const [
+                'Pick a plan',
+                'How do you want to pay?',
+                'All set',
+              ][index],
+              description: 'Step ${index + 1} of 3',
+              actions: [
+                if (index < 2)
+                  CButton('Continue', onPressed: () => onChanged(index + 1))
+                else
+                  const _Close('Done'),
+                if (index == 1)
+                  CButton(
+                    'Back',
+                    onPressed: () => onChanged(0),
+                    variant: .soft,
+                  ),
+              ],
+              child: switch (index) {
+                0 => Stateful<int>(
+                  key: const ValueKey(0),
+                  initial: 1,
+                  builder: (plan, onPlan) => Column(
+                    spacing: 4,
+                    children: [
+                      for (final (index, (name, price)) in const [
+                        ('Free', 'For trying things out'),
+                        ('Pro', '€8 a month'),
+                        ('Team', '€20 a month'),
+                        ('Company', "Let's talk"),
+                      ].indexed)
+                        _Row(
+                          title: name,
+                          subtitle: price,
+                          selected: plan == index,
+                          trailing: plan == index
+                              ? DemoIcon.check.widget
+                              : null,
+                          onPressed: () => onPlan(index),
+                        ),
+                    ],
+                  ),
+                ),
+                1 => Stateful<int>(
+                  key: const ValueKey(1),
+                  initial: 0,
+                  builder: (way, onWay) => Column(
+                    spacing: 4,
+                    children: [
+                      for (final (index, name) in const [
+                        'Card',
+                        'Bank',
+                      ].indexed)
+                        _Row(
+                          title: name,
+                          selected: way == index,
+                          trailing: way == index ? DemoIcon.check.widget : null,
+                          onPressed: () => onWay(index),
+                        ),
+                    ],
+                  ),
+                ),
+                _ => null,
+              },
+            ),
         ],
-        child: switch (step) {
-          0 => Stateful<int>(
-            key: const ValueKey(0),
-            initial: 1,
-            builder: (plan, onPlan) => Column(
-              spacing: 4,
-              children: [
-                for (final (index, (name, price)) in const [
-                  ('Free', 'For trying things out'),
-                  ('Pro', '€8 a month'),
-                  ('Team', '€20 a month'),
-                  ('Company', "Let's talk"),
-                ].indexed)
-                  _Row(
-                    title: name,
-                    subtitle: price,
-                    selected: plan == index,
-                    trailing: plan == index ? DemoIcon.check.widget : null,
-                    onPressed: () => onPlan(index),
-                  ),
-              ],
-            ),
-          ),
-          1 => Stateful<int>(
-            key: const ValueKey(1),
-            initial: 0,
-            builder: (way, onWay) => Column(
-              spacing: 4,
-              children: [
-                for (final (index, name) in const ['Card', 'Bank'].indexed)
-                  _Row(
-                    title: name,
-                    selected: way == index,
-                    trailing: way == index ? DemoIcon.check.widget : null,
-                    onPressed: () => onWay(index),
-                  ),
-              ],
-            ),
-          ),
-          _ => null,
-        },
       ),
     ),
   ),

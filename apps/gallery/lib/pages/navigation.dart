@@ -1,12 +1,16 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/navigation.dart';
+import 'package:camber_gallery/playgrounds/overlays.dart';
+import 'package:camber_gallery/playgrounds/structure.dart';
 import 'package:flutter/widgets.dart';
 
 const tabViewPage = GalleryPage(
   id: 'tab-view',
   title: 'Tab view',
   summary: 'The content of tabs, which can be swiped.',
+  playground: tabViewPlayground,
   builder: _tabView,
 );
 
@@ -14,6 +18,7 @@ const breadcrumbPage = GalleryPage(
   id: 'breadcrumb',
   title: 'Breadcrumb',
   summary: 'Shows where a page is, and the way back up.',
+  playground: breadcrumbPlayground,
   builder: _breadcrumb,
 );
 
@@ -21,6 +26,7 @@ const paginationPage = GalleryPage(
   id: 'pagination',
   title: 'Pagination',
   summary: 'Goes through the pages of a long list.',
+  playground: paginationPlayground,
   builder: _pagination,
 );
 
@@ -28,6 +34,7 @@ const stepperPage = GalleryPage(
   id: 'stepper',
   title: 'Stepper',
   summary: 'Shows how far someone is in a task.',
+  playground: stepperPlayground,
   builder: _stepper,
 );
 
@@ -35,6 +42,8 @@ const drawerPage = GalleryPage(
   id: 'drawer',
   title: 'Drawer',
   summary: 'A panel from the side of the screen.',
+  keywords: 'side panel',
+  playground: drawerPlayground,
   builder: _drawer,
 );
 
@@ -42,6 +51,9 @@ const sidebarPage = GalleryPage(
   id: 'sidebar',
   title: 'Sidebar',
   summary: 'The navigation of an app on large screens.',
+  keywords: 'rail',
+  maxWidth: 920,
+  playground: sidebarPlayground,
   builder: _sidebar,
 );
 
@@ -137,6 +149,24 @@ CBreadcrumb(
       ],
     ),
   ),
+  Demo(
+    title: 'Icons and another separator',
+    code: '''
+CBreadcrumb(
+  separator: const Text('/'),
+  items: [
+    CCrumb('Home', leading: house, onPressed: goHome),
+    const CCrumb('Orders'),
+  ],
+)''',
+    child: CBreadcrumb(
+      separator: const Text('/'),
+      items: [
+        CCrumb('Home', leading: DemoIcon.leaf.widget, onPressed: _noop),
+        const CCrumb('Orders'),
+      ],
+    ),
+  ),
 ]);
 
 Widget _pagination(BuildContext context) => demos([
@@ -152,6 +182,29 @@ CPagination(
       initial: 6,
       builder: (page, change) =>
           CPagination(page: page, pageCount: 20, onChanged: change),
+    ),
+  ),
+  Demo(
+    title: 'To both ends',
+    code: '''
+CPagination(
+  page: page,
+  pageCount: 200,
+  showFirstLast: true,
+  size: .sm,
+  color: .accent,
+  onChanged: (value) => setState(() => page = value),
+)''',
+    child: Stateful<int>(
+      initial: 42,
+      builder: (page, change) => CPagination(
+        page: page,
+        pageCount: 200,
+        showFirstLast: true,
+        size: .sm,
+        color: .accent,
+        onChanged: change,
+      ),
     ),
   ),
 ]);
@@ -265,6 +318,36 @@ CStepper(
       ),
     ),
   ),
+  Demo(
+    title: 'In any order',
+    note: 'Steps can have an icon, an error, or be out of reach.',
+    code: '''
+CStepper(
+  step: step,
+  linear: false,
+  onChanged: (value) => setState(() => step = value),
+  steps: const [
+    CStep('Cart', error: 'One item is gone'),
+    CStep('Gift', icon: heart),
+    CStep('Payment'),
+    CStep('Done', enabled: false),
+  ],
+)''',
+    child: Stateful<int>(
+      initial: 1,
+      builder: (step, change) => CStepper(
+        step: step,
+        linear: false,
+        onChanged: change,
+        steps: [
+          const CStep('Cart', error: 'One item is gone'),
+          CStep('Gift', icon: DemoIcon.heart.widget),
+          const CStep('Payment'),
+          const CStep('Done', enabled: false),
+        ],
+      ),
+    ),
+  ),
 ]);
 
 Widget _drawer(BuildContext context) => demos([
@@ -333,17 +416,63 @@ class _Filters extends StatelessWidget {
   );
 }
 
+List<CSidebarGroup<String>> _shop({bool expandable = false}) => [
+  CSidebarGroup([
+    for (final (name, icon, badge) in const [
+      ('Overview', DemoIcon.bolt, null),
+      ('Orders', DemoIcon.mail, 3),
+      ('Products', DemoIcon.leaf, 0),
+    ])
+      CDestination(name, value: name, icon: icon.widget, badge: badge),
+  ]),
+  CSidebarGroup(
+    [
+      for (final (name, icon) in const [
+        ('Team', DemoIcon.heart),
+        ('Security', DemoIcon.shield),
+      ])
+        CDestination(name, value: name, icon: icon.widget),
+    ],
+    title: 'Settings',
+    expandable: expandable,
+  ),
+];
+
+/// A small window around a sidebar.
+class _Window extends StatelessWidget {
+  const new({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => CCard(
+    style: const CCardStyle(padding: EdgeInsets.zero),
+    child: ClipPath(
+      clipper: ShapeBorderClipper(shape: CShape(CTheme.of(context).radius)),
+      child: SizedBox(
+        height: 420,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ),
+  );
+}
+
 Widget _sidebar(BuildContext context) => demos([
   Demo(
     title: 'A shop',
-    note: 'Collapse it to leave only the icons.',
+    note: 'Drag the edge, or press Collapse to leave only the icons.',
     code: '''
 Row(
   children: [
     CSidebar(
       value: page,
       onChanged: open,
+      resizable: true,
       collapsed: collapsed,
+      onCollapsedChanged: (value) => setState(() => collapsed = value),
       groups: const [
         CSidebarGroup([
           CDestination('Home', value: 'home', icon: homeIcon),
@@ -356,57 +485,158 @@ Row(
 )''',
     child: Stateful<(String, bool)>(
       initial: ('Orders', false),
-      builder: (value, change) => CCard(
-        style: const CCardStyle(padding: EdgeInsets.zero),
-        child: ClipPath(
-          clipper: ShapeBorderClipper(shape: CShape(CTheme.of(context).radius)),
-          child: SizedBox(
-            height: 420,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CSidebar<String>(
-                  value: value.$1,
-                  collapsed: value.$2,
-                  onChanged: (page) => change((page, value.$2)),
-                  groups: [
-                    CSidebarGroup([
-                      for (final (name, icon, badge) in const [
-                        ('Overview', DemoIcon.bolt, null),
-                        ('Orders', DemoIcon.mail, 3),
-                        ('Products', DemoIcon.leaf, null),
-                      ])
-                        CDestination(
-                          name,
-                          value: name,
-                          icon: icon.widget,
-                          badge: badge,
-                        ),
-                    ]),
-                    CSidebarGroup([
-                      for (final (name, icon) in const [
-                        ('Team', DemoIcon.heart),
-                        ('Security', DemoIcon.shield),
-                      ])
-                        CDestination(name, value: name, icon: icon.widget),
-                    ], title: 'Settings'),
-                  ],
-                ),
-                Expanded(
-                  child: Center(
-                    child: CButton(
-                      value.$2 ? 'Expand' : 'Collapse',
-                      variant: .soft,
-                      size: .sm,
-                      onPressed: () => change((value.$1, !value.$2)),
-                    ),
-                  ),
-                ),
-              ],
+      builder: (value, change) => _Window(
+        children: [
+          CSidebar<String>(
+            value: value.$1,
+            onChanged: (page) => change((page, value.$2)),
+            width: 200,
+            style: const .new(minWidth: 160, maxWidth: 260),
+            resizable: true,
+            collapsed: value.$2,
+            onCollapsedChanged: (collapsed) => change((value.$1, collapsed)),
+            groups: _shop(),
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                value.$1,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
-        ),
+        ],
+      ),
+    ),
+  ),
+  const Demo(
+    title: 'Try the sizes',
+    note: 'The icons stay in the middle at any width.',
+    code: '''
+CSidebar(
+  value: page,
+  onChanged: open,
+  collapsed: true,
+  collapsedWidth: 76,
+  side: .end,
+  header: const Text('Camber Coffee'),
+  collapsedHeader: const Logo(),
+  groups: groups,
+)''',
+    child: _SidebarPlayground(),
+  ),
+  Demo(
+    title: 'In a drawer',
+    note: 'The same sidebar on a phone.',
+    code: '''
+CDrawer.show<void>(
+  context,
+  builder: (context) => CSidebar(value: page, onChanged: open, groups: groups),
+)''',
+    child: Stateful<String>(
+      initial: 'Orders',
+      builder: (page, open) => DemoRow(
+        children: [
+          CButton(
+            'Open menu',
+            leading: DemoIcon.menu.widget,
+            variant: .soft,
+            onPressed: () => CDrawer.show<void>(
+              context,
+              builder: (context) => CSidebar(
+                value: page,
+                onChanged: (value) {
+                  open(value);
+                  Navigator.pop(context);
+                },
+                header: const Text('Camber Coffee'),
+                groups: _shop(expandable: true),
+              ),
+            ).ignore(),
+          ),
+          Text(page),
+        ],
       ),
     ),
   ),
 ]);
+
+class _SidebarPlayground extends StatefulWidget {
+  const new();
+
+  @override
+  State<_SidebarPlayground> createState() => _SidebarPlaygroundState();
+}
+
+class _SidebarPlaygroundState extends State<_SidebarPlayground> {
+  String? _page = 'Overview';
+  bool _collapsed = true;
+  double _small = 64;
+  CSide _side = CSide.start;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = CTheme.of(context);
+    final sidebar = CSidebar<String>(
+      value: _page,
+      onChanged: (page) => setState(() => _page = page),
+      side: _side,
+      width: 200,
+      collapsedWidth: _small,
+      collapsed: _collapsed,
+      onCollapsedChanged: (value) => setState(() => _collapsed = value),
+      header: Text(
+        'Camber Coffee',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.text.base.semibold,
+      ),
+      collapsedHeader: IconTheme.merge(
+        data: const IconThemeData(size: 20),
+        child: DemoIcon.leaf.widget,
+      ),
+      groups: _shop(expandable: true),
+    );
+    final page = Expanded(
+      child: Center(
+        child: CButton(
+          'None open',
+          size: .sm,
+          variant: .ghost,
+          onPressed: () => setState(() => _page = null),
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        _Window(
+          children: _side == CSide.start ? [sidebar, page] : [page, sidebar],
+        ),
+        CSlider(
+          label: 'Width while collapsed',
+          value: _small,
+          min: 48,
+          max: 96,
+          divisions: 12,
+          format: (value) => '${value.round()}',
+          onChanged: (value) => setState(() => _small = value),
+        ),
+        DemoRow(
+          children: [
+            CTabs<CSide>(
+              value: _side,
+              onChanged: (value) => setState(() => _side = value),
+              tabs: const [
+                CTab('Start', value: CSide.start),
+                CTab('End', value: CSide.end),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

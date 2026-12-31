@@ -1,16 +1,20 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/navigation.dart';
 import 'package:flutter/widgets.dart';
 
 const transitionsPage = GalleryPage(
   id: 'transitions',
   title: 'Page transitions',
   summary: 'Moves between pages the way each platform does.',
+  keywords: 'route',
+  playground: transitionsPlayground,
   builder: _transitions,
 );
 
 const List<(String, CTransition)> _all = [
+  ('Adaptive', CTransition.adaptive),
   ('Slide', CTransition.slide),
   ('Rise', CTransition.rise),
   ('Fade', CTransition.fade),
@@ -31,11 +35,18 @@ Widget _transitions(BuildContext context) => demos([
     title: 'Try them',
     note:
         'Open a message. With Slide, drag from the left edge to go back, like '
-        'on an iPhone.',
+        'on an iPhone. Adaptive does what this device does.',
     code: '''
 Navigator.push(
   context,
   CPageRoute(builder: (context) => const Details()),
+);
+
+// Comes up from the bottom, for a task of its own.
+CPageRoute(
+  fullscreenDialog: true,
+  transition: .slide,
+  builder: (context) => const Compose(),
 );
 
 // Your own. Use CMotion.page in the theme to change all pages.
@@ -58,61 +69,24 @@ CPageRoute(
             onChanged: onChanged,
             tabs: [for (final (name, value) in _all) CTab(name, value: value)],
           ),
-          _Phone(transition: transition),
+          TransitionPhone(transition: transition),
         ],
       ),
     ),
   ),
 ]);
 
-/// A small app in a frame, with its own pages.
-class _Phone extends StatefulWidget {
-  const new({required this.transition});
+/// An inbox whose messages open with a [transition].
+class TransitionPhone extends StatelessWidget {
+  const new({required this.transition, super.key});
 
   final CTransition transition;
 
   @override
-  State<_Phone> createState() => _PhoneState();
-}
-
-class _PhoneState extends State<_Phone> {
-  final GlobalKey<NavigatorState> _navigator = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    return Container(
-      width: 320,
-      height: 480,
-      decoration: ShapeDecoration(
-        shape: const CShape(36),
-        shadows: theme.shadows.overlay,
-      ),
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(36),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          removeBottom: true,
-          child: _Transition(
-            transition: widget.transition,
-            // Lets the back button of Android go back in here first.
-            child: NavigatorPopHandler<void>(
-              onPopWithResult: (_) => _navigator.currentState!.maybePop(),
-              child: Navigator(
-                key: _navigator,
-                onGenerateRoute: (settings) => CPageRoute<void>(
-                  settings: settings,
-                  transition: CTransition.slide,
-                  builder: (_) => const _Inbox(),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _Transition(
+    transition: transition,
+    child: const Phone(width: 320, height: 480, child: _Inbox()),
+  );
 }
 
 class _Transition extends InheritedWidget {
@@ -143,7 +117,23 @@ class _Inbox extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Inbox', style: theme.text.xl.semibold),
+          Row(
+            children: [
+              Expanded(child: Text('Inbox', style: theme.text.xl.semibold)),
+              CButton.icon(
+                DemoIcon.edit.widget,
+                label: 'New message',
+                onPressed: () => Navigator.push(
+                  context,
+                  CPageRoute<void>(
+                    fullscreenDialog: true,
+                    transition: CTransition.slide,
+                    builder: (_) => const _Compose(),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           for (final (name, text) in _messages)
             CPressable.child(
@@ -186,6 +176,25 @@ class _Inbox extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Compose extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: CTheme.of(context).colors.surface,
+    child: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text('New message', style: CTheme.of(context).text.xl.semibold),
+        const SizedBox(height: 16),
+        const CTextField(label: 'To'),
+        const SizedBox(height: 16),
+        CButton('Close', onPressed: () => Navigator.pop(context)),
+      ],
+    ),
+  );
 }
 
 class _Message extends StatelessWidget {

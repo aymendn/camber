@@ -1,12 +1,15 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/overlays.dart';
 import 'package:flutter/widgets.dart';
 
 const toastPage = GalleryPage(
   id: 'toast',
   title: 'Toast',
   summary: 'A short message on top of everything, for a few seconds.',
+  keywords: 'snackbar notification',
+  playground: toastPlayground,
   builder: _toast,
 );
 

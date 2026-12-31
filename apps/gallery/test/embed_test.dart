@@ -9,6 +9,41 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Blue replaces the Mono theme', () {
+    final settings = GallerySettings()..design = GalleryTheme.mono;
+    addTearDown(settings.dispose);
+    settings.accent = GalleryAccent.blue;
+    expect(settings.design, GalleryTheme.standard);
+    expect(settings.theme.accent, isNull);
+  });
+
+  testWidgets('compact app bar filters mail by subject', (tester) async {
+    await tester.pumpWidget(
+      const GalleryApp(parameters: {'c': 'app-bar', 'embed': '1', 'demo': '2'}),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'COAST');
+    await tester.pumpAndSettle();
+    expect(find.text('Lina Haddad'), findsOneWidget);
+    expect(find.text('Omar Saleh'), findsNothing);
+  });
+
+  testWidgets('selected mail moves to trash', (tester) async {
+    await tester.pumpWidget(
+      const GalleryApp(
+        parameters: {'c': 'scaffold', 'embed': '1', 'demo': '0'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in ['Select', 'Lina Haddad', 'Move to trash (1)']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Lina Haddad'), findsNothing);
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lina Haddad'), findsOneWidget);
+  });
   testWidgets('inbox loads another page and keeps search on an empty result', (
     tester,
   ) async {
@@ -105,6 +140,49 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
+    }
+  });
+
+  testWidgets(
+    'a pending retry cannot replace a manually selected loading state',
+    (tester) async {
+      await tester.pumpWidget(
+        const GalleryApp(
+          parameters: {'c': 'async-view', 'embed': '1', 'demo': '0'},
+        ),
+      );
+      await tester.tap(find.text('Error'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.tap(find.text('Empty'));
+      await tester.pump();
+      await tester.tap(find.text('Loading'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(
+        tester.widget<CAsyncView>(find.byType(CAsyncView)).loading,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('nonzero docs indices still open the intended examples', (
+    tester,
+  ) async {
+    for (final (page, index, type) in [
+      ('loading', 1, CSkeleton),
+      ('loading', 2, CLoadingOverlay),
+      ('switch', 1, CSwitch),
+    ]) {
+      await tester.pumpWidget(
+        GalleryApp(
+          key: ValueKey((page, index)),
+          parameters: {'c': page, 'embed': '1', 'demo': '$index'},
+        ),
+      );
+      expect(find.byType(Demo), findsNothing);
+      expect(find.byType(type), findsWidgets, reason: '$page $index');
     }
   });
 

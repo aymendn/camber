@@ -10,6 +10,8 @@ import 'package:camber_gallery/pages/screens.dart';
 import 'package:camber_gallery/pages/showcase.dart';
 import 'package:camber_gallery/pages/theming.dart';
 import 'package:camber_gallery/theme_panel.dart';
+import 'package:camber_gallery/url_stub.dart'
+    if (dart.library.js_interop) 'package:camber_gallery/url_web.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -45,7 +47,10 @@ class _GalleryShellState extends State<GalleryShell> {
     orElse: () => galleryPages.first,
   );
 
-  void _open(GalleryPage page) => setState(() => _page = page);
+  void _open(GalleryPage page) {
+    setState(() => _page = page);
+    showInUrl(page.id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +279,7 @@ class _BrowserState extends State<_Browser> {
       final pages = [
         for (final id in group.ids)
           if (group.title.toLowerCase().contains(_query) ||
-              _byId[id]!.title.toLowerCase().contains(_query))
+              _byId[id]!.matches(_query))
             _byId[id]!,
       ];
       if (pages.isEmpty) continue;
@@ -398,7 +403,7 @@ class _PageView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 60),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(maxWidth: page.maxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -406,6 +411,10 @@ class _PageView extends StatelessWidget {
               const SizedBox(height: 4),
               Text(page.summary, style: TextStyle(color: theme.colors.muted)),
               const SizedBox(height: 32),
+              if (page.playground case final playground?) ...[
+                playground(context),
+                const SizedBox(height: 40),
+              ],
               page.builder(context),
             ],
           ),

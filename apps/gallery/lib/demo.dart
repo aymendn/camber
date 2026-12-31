@@ -1,4 +1,6 @@
 import 'package:camber/camber.dart';
+import 'package:camber_gallery/code_block.dart';
+import 'package:camber_gallery/playground.dart';
 import 'package:flutter/widgets.dart';
 
 /// A page of the gallery. Open it directly with `?c=<id>` on the web.
@@ -8,12 +10,27 @@ class GalleryPage {
     required this.title,
     required this.summary,
     required this.builder,
+    this.playground,
+    this.maxWidth = 680,
+    this.keywords = '',
   });
 
   final String id;
   final String title;
   final String summary;
   final WidgetBuilder builder;
+
+  /// The component with controls, above the examples. The docs don't show it.
+  final Playground Function(BuildContext context)? playground;
+
+  final double maxWidth;
+
+  /// Other words people search for.
+  final String keywords;
+
+  /// Whether the page has something to do with a lowercase [query].
+  bool matches(String query) =>
+      '$title $summary $keywords'.toLowerCase().contains(query);
 }
 
 /// One example with its title and, optionally, its code.
@@ -47,24 +64,7 @@ class Demo extends StatelessWidget {
             Text(note, style: theme.text.sm.copyWith(color: colors.muted)),
           const SizedBox(height: 12),
           child,
-          if (code != null) ...[
-            const SizedBox(height: 12),
-            CCard(
-              variant: .filled,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Text(
-                  code,
-                  textDirection: TextDirection.ltr,
-                  style: theme.text.xs.copyWith(
-                    fontFamily: 'Roboto Mono',
-                    height: 1.6,
-                    color: colors.foreground,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          if (code != null) ...[const SizedBox(height: 12), CodeBlock(code)],
         ],
       ),
     );
@@ -126,9 +126,17 @@ class _StatefulState<T> extends State<Stateful<T>> {
 
 /// A small app in a frame, with its own pages.
 class Phone extends StatefulWidget {
-  const new({required this.child, this.height = 420, super.key});
+  const new({
+    required this.child,
+    this.height = 420,
+    this.width = 350,
+    super.key,
+  });
 
   final Widget child;
+
+  /// The most it takes. Narrow screens get less.
+  final double width;
   final double height;
 
   @override
@@ -137,36 +145,117 @@ class Phone extends StatefulWidget {
 
 class _PhoneState extends State<Phone> {
   final _navigator = GlobalKey<NavigatorState>();
+  late final ValueNotifier<Widget> _child = ValueNotifier(widget.child);
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      width: 350,
-      height: widget.height,
-      decoration: ShapeDecoration(
-        shape: const CShape(32),
-        shadows: CTheme.of(context).shadows.overlay,
-      ),
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(32),
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            size: Size(350, widget.height),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            viewInsets: EdgeInsets.zero,
+  void didUpdateWidget(Phone oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The page is below this widget, and may not rebuild during its build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _child.value = widget.child;
+    });
+  }
+
+  @override
+  void dispose() {
+    _child.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final size = Size(
+        constraints.constrainWidth(widget.width),
+        widget.height,
+      );
+      return Center(
+        child: Container(
+          width: size.width,
+          height: size.height,
+          decoration: ShapeDecoration(
+            shape: const CShape(32),
+            shadows: CTheme.of(context).shadows.overlay,
           ),
-          child: NavigatorPopHandler<void>(
-            onPopWithResult: (_) => _navigator.currentState!.maybePop(),
-            child: Navigator(
-              key: _navigator,
-              onGenerateRoute: (settings) => CPageRoute<void>(
-                settings: settings,
-                builder: (_) => widget.child,
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(32),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                size: size,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                viewInsets: EdgeInsets.zero,
+              ),
+              child: NavigatorPopHandler<void>(
+                onPopWithResult: (_) => _navigator.currentState!.maybePop(),
+                child: Navigator(
+                  key: _navigator,
+                  onGenerateRoute: (settings) => CPageRoute<void>(
+                    settings: settings,
+                    // A builder, so the page changes with its parent.
+                    builder: (_) => ValueListenableBuilder(
+                      valueListenable: _child,
+                      builder: (_, child, _) => child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// A color to pick. A null [color] stands for no color.
+class Swatch extends StatelessWidget {
+  const new({
+    required this.name,
+    required this.color,
+    required this.selected,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String name;
+  final Color? color;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = CTheme.of(context).colors.muted;
+    final color = this.color;
+    return CPressable(
+      onPressed: onPressed,
+      semanticLabel: name,
+      selected: selected,
+      builder: (context, state) => SizedBox.square(
+        dimension: 44,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 32,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                width: 2,
+                color: selected || state.focus > .5
+                    ? color ?? muted
+                    : const Color(0x00000000),
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color,
+                border: color == null ? Border.all(color: muted) : null,
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

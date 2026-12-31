@@ -35,7 +35,7 @@ enum GalleryTheme {
   };
 }
 
-/// Accents to try on any design.
+/// Accents to choose instead of a design.
 enum GalleryAccent {
   blue('Blue'),
   violet('Violet', .violet),
@@ -60,7 +60,8 @@ enum GalleryAccent {
 enum GalleryMotion {
   calm(.calm),
   standard(.standard),
-  lively(.lively);
+  lively(.lively),
+  none(.none);
 
   new(this.motion);
 
@@ -108,10 +109,13 @@ class GallerySettings extends ChangeNotifier {
 
   /// The design with everything that was changed about it.
   CThemeData get theme {
-    final accent = _custom == null ? _accent?.color : CColor.from(_custom!);
-    final data = _design.data;
     return CThemeData(
-      accent: accent ?? data.accent,
+      accent: switch ((_custom, _accent)) {
+        (final custom?, _) => .from(custom),
+        // Blue has no color of its own, and is still a choice.
+        (_, final accent?) => accent.color,
+        _ => _design.data.accent,
+      },
       radius: _radius,
       density: _density,
       motion: _motion.motion,
@@ -184,6 +188,8 @@ class GallerySettings extends ChangeNotifier {
   GalleryAccent? _accent;
   set accent(GalleryAccent? value) {
     _accent = value;
+    // Mono is only an accent, so nothing is left of it.
+    _design = GalleryTheme.standard;
     _still = false;
     notifyListeners();
   }

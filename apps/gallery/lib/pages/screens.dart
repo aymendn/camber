@@ -234,6 +234,7 @@ Widget _screens(BuildContext context) => demos([
           title: 'Library',
           categories: _categories,
           onLoad: (query, category, page) async {
+            await Future<void>.delayed(const Duration(milliseconds: 450));
             final term = query.trim().toLowerCase();
             final matches = [
               for (final entry in _catalog)

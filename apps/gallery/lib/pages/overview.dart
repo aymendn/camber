@@ -7,6 +7,7 @@ const overviewPage = GalleryPage(
   id: 'overview',
   title: 'Overview',
   summary: 'Components together, the way an app would use them.',
+  maxWidth: 920,
   builder: _build,
 );
 

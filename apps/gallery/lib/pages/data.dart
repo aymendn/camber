@@ -1,12 +1,17 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/display.dart';
+import 'package:camber_gallery/playgrounds/feedback.dart';
 import 'package:flutter/widgets.dart';
 
 const tablePage = GalleryPage(
   id: 'table',
   title: 'Table',
   summary: 'Rows of data to sort, select and open.',
+  keywords: 'data grid sort',
+  maxWidth: 860,
+  playground: tablePlayground,
   builder: _table,
 );
 
@@ -14,6 +19,8 @@ const treePage = GalleryPage(
   id: 'tree',
   title: 'Tree',
   summary: 'Rows inside of rows, such as files in folders.',
+  keywords: 'files folders',
+  playground: treePlayground,
   builder: _tree,
 );
 
@@ -21,6 +28,8 @@ const carouselPage = GalleryPage(
   id: 'carousel',
   title: 'Carousel',
   summary: 'Slides to swipe through.',
+  keywords: 'slides',
+  playground: carouselPlayground,
   builder: _carousel,
 );
 
@@ -28,6 +37,7 @@ const emptyPage = GalleryPage(
   id: 'empty',
   title: 'Empty',
   summary: 'Says why there is nothing here, and what to do about it.',
+  playground: emptyPlayground,
   builder: _empty,
 );
 
@@ -35,6 +45,8 @@ const asyncViewPage = GalleryPage(
   id: 'async-view',
   title: 'Async view',
   summary: 'Switches cleanly between loading, error, empty and content.',
+  keywords: 'error retry',
+  playground: asyncViewPlayground,
   builder: _asyncView,
 );
 
@@ -136,6 +148,12 @@ CTable<Order>(
       ),
     ),
   ),
+  Demo(
+    title: 'Loading',
+    code: '''
+CTable<Order>(rows: const [], loading: true, columns: columns)''',
+    child: CTable<_Order>(rows: const [], loading: true, columns: _columns),
+  ),
 ]);
 
 Widget _tree(BuildContext context) => demos([
@@ -188,7 +206,62 @@ CTree(
       ),
     ),
   ),
+  const Demo(
+    title: 'Open and close from code',
+    code: '''
+// files is a CTreeController.
+Column(
+  children: [
+    CButton('Open all', onPressed: files.expandAll),
+    CTree(controller: files, nodes: nodes),
+  ],
+)''',
+    child: _TreeButtons(),
+  ),
 ]);
+
+class _TreeButtons extends StatefulWidget {
+  const new();
+
+  @override
+  State<_TreeButtons> createState() => _TreeButtonsState();
+}
+
+class _TreeButtonsState extends State<_TreeButtons> {
+  final _files = CTreeController<String>();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      DemoRow(
+        children: [
+          CButton('Open all', variant: .soft, onPressed: _files.expandAll),
+          CButton('Close all', variant: .ghost, onPressed: _files.collapseAll),
+        ],
+      ),
+      CTree<String>(
+        controller: _files,
+        nodes: const [
+          CTreeNode(
+            'Drinks',
+            value: 'drinks',
+            children: [
+              CTreeNode('Coffee', value: 'coffee'),
+              CTreeNode('Tea', value: 'tea'),
+            ],
+          ),
+          CTreeNode(
+            'Food',
+            value: 'food',
+            children: [CTreeNode('Cake', value: 'cake')],
+          ),
+        ],
+      ),
+    ],
+  );
+}
 
 const List<(String, CColor)> _slides = [
   ('Lisbon', CColor.orange),
@@ -257,6 +330,23 @@ CCarousel(
       children: _cards,
     ),
   ),
+  Demo(
+    title: 'Fixed height, with arrows',
+    code: '''
+CCarousel.builder(
+  itemCount: photos.length,
+  itemBuilder: (context, index) => PhotoCard(photos[index]),
+  height: 160,
+  arrows: .always,
+)''',
+    child: CCarousel.builder(
+      semanticLabel: 'Places, one by one',
+      itemCount: _slides.length,
+      itemBuilder: (_, index) => _cards[index],
+      height: 160,
+      arrows: .always,
+    ),
+  ),
 ]);
 
 Widget _empty(BuildContext context) => demos([
@@ -289,6 +379,8 @@ CAsyncView(
   loading: loading,
   error: error,
   onRetry: reload,
+  // Keeps the orders on screen while newer ones load.
+  refreshing: refreshing,
   empty: orders.isEmpty ? const CEmpty('No orders yet') : null,
   skeleton: const OrdersSkeleton(),
   child: OrderList(orders),
@@ -297,7 +389,7 @@ CAsyncView(
   ),
 ]);
 
-enum _DemoState { loading, error, empty, content }
+enum _DemoState { loading, error, empty, content, refreshing }
 
 class _AsyncDemo extends StatefulWidget {
   const new();
@@ -309,10 +401,15 @@ class _AsyncDemo extends StatefulWidget {
 class _AsyncDemoState extends State<_AsyncDemo> {
   _DemoState _state = _DemoState.content;
 
+  int _generation = 0;
   Future<void> _retry() async {
+    final generation = ++_generation;
     setState(() => _state = _DemoState.loading);
     await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (mounted) setState(() => _state = _DemoState.content);
+    // Another state may have been picked in the meantime.
+    if (mounted && generation == _generation) {
+      setState(() => _state = _DemoState.content);
+    }
   }
 
   @override
@@ -321,48 +418,49 @@ class _AsyncDemoState extends State<_AsyncDemo> {
     spacing: 16,
     children: [
       CTabs<_DemoState>(
-        expand: true,
         value: _state,
-        onChanged: (value) => setState(() => _state = value),
+        onChanged: (value) => setState(() {
+          _generation++;
+          _state = value;
+        }),
         tabs: const [
           CTab('Content', value: _DemoState.content),
           CTab('Loading', value: _DemoState.loading),
           CTab('Error', value: _DemoState.error),
           CTab('Empty', value: _DemoState.empty),
+          CTab('Refreshing', value: _DemoState.refreshing),
         ],
       ),
-      CCard(
-        child: CAsyncView(
-          loading: _state == _DemoState.loading,
-          error: _state == _DemoState.error ? "Couldn't load orders" : null,
-          onRetry: _retry,
-          empty: _state == _DemoState.empty
-              ? CEmpty(
-                  'No orders yet',
-                  description:
-                      'New orders show up here as soon as they arrive.',
-                  icon: DemoIcon.mail.widget,
-                )
-              : null,
-          skeleton: const Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              CSkeleton(height: 20),
-              CSkeleton(height: 20),
-              CSkeleton(width: 180, height: 16),
-            ],
-          ),
-          child: CList(
-            children: [
-              for (final order in _orders.take(3))
-                CListItem(
-                  order.customer,
-                  description: '${order.id} · ${order.status}',
-                  trailing: Text('\$${order.total.toStringAsFixed(2)}'),
-                ),
-            ],
-          ),
+      CAsyncView(
+        loading: _state == _DemoState.loading,
+        error: _state == _DemoState.error ? "Couldn't load orders" : null,
+        onRetry: _retry,
+        refreshing: _state == _DemoState.refreshing,
+        empty: _state == _DemoState.empty
+            ? CEmpty(
+                'No orders yet',
+                description: 'New orders show up here as soon as they arrive.',
+                icon: DemoIcon.mail.widget,
+              )
+            : null,
+        skeleton: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            CSkeleton(height: 20),
+            CSkeleton(height: 20),
+            CSkeleton(width: 180, height: 16),
+          ],
+        ),
+        child: CList(
+          children: [
+            for (final order in _orders.take(3))
+              CListItem(
+                order.customer,
+                description: '${order.id} · ${order.status}',
+                trailing: Text('\$${order.total.toStringAsFixed(2)}'),
+              ),
+          ],
         ),
       ),
     ],

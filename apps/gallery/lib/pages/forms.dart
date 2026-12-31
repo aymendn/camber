@@ -1,12 +1,14 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/inputs.dart';
 import 'package:flutter/widgets.dart';
 
 const formPage = GalleryPage(
   id: 'form',
   title: 'Form',
   summary: 'Checks fields together and submits them.',
+  playground: formPlayground,
   builder: _form,
 );
 
@@ -14,6 +16,8 @@ const autocompletePage = GalleryPage(
   id: 'autocomplete',
   title: 'Autocomplete',
   summary: 'Suggests options while people type.',
+  keywords: 'suggestions typeahead',
+  playground: autocompletePlayground,
   builder: _autocomplete,
 );
 
@@ -21,6 +25,8 @@ const timeFieldPage = GalleryPage(
   id: 'time-field',
   title: 'Time field',
   summary: 'Picks a time of the day.',
+  keywords: 'clock picker',
+  playground: timeFieldPlayground,
   builder: _timeField,
 );
 
@@ -28,6 +34,8 @@ const toggleGroupPage = GalleryPage(
   id: 'toggle-group',
   title: 'Toggle group',
   summary: 'Buttons that stay on, in any combination.',
+  keywords: 'toolbar',
+  playground: toggleGroupPlayground,
   builder: _toggleGroup,
 );
 
@@ -51,12 +59,12 @@ CForm(
     children: [
       CTextField(
         label: 'Email',
-        validator: CValidators.email(),
+        validator: CValidators.all([CValidators.required(), CValidators.email()]),
         onChanged: (value) => email = value,
       ),
       CTextField.password(
         label: 'Password',
-        validator: CValidators.minLength(8),
+        validator: CValidators.all([CValidators.required(), CValidators.minLength(8)]),
         onChanged: (value) => password = value,
       ),
       const CButton.submit('Create account'),
@@ -105,12 +113,18 @@ class _SignUpState extends State<_SignUp> {
           label: 'Email',
           placeholder: 'ana@example.com',
           keyboardType: TextInputType.emailAddress,
-          validator: CValidators.email(),
+          validator: CValidators.all([
+            CValidators.required(),
+            CValidators.email(),
+          ]),
           onChanged: (value) => _email = value,
         ),
         CTextField.password(
           description: 'At least 8 characters.',
-          validator: CValidators.minLength(8),
+          validator: CValidators.all([
+            CValidators.required(),
+            CValidators.minLength(8),
+          ]),
         ),
         const CButton.submit('Create account'),
       ],
@@ -207,6 +221,26 @@ CAutocomplete(
         label: 'City',
         placeholder: 'Where to?',
         leading: DemoIcon.search.widget,
+        onSearch: _search,
+        onSelected: (_) {},
+      ),
+    ),
+  ),
+  Demo(
+    title: 'Style',
+    code: '''
+CAutocomplete(
+  style: const .new(field: .new(radius: .full), menu: .new(maxHeight: 160)),
+  onSearch: api.search,
+  onSelected: choose,
+)''',
+    child: _narrow(
+      CAutocomplete<String>(
+        placeholder: 'Where to?',
+        style: const .new(
+          field: .new(radius: .full),
+          menu: .new(maxHeight: 160),
+        ),
         onSearch: _search,
         onSelected: (_) {},
       ),
@@ -347,6 +381,32 @@ CToggleGroup(
           onChanged: change,
           options: _days,
         ),
+      ),
+    ),
+  ),
+  Demo(
+    title: 'At most one',
+    code: '''
+CToggleGroup.single(
+  value: align,
+  onChanged: (value) => setState(() => align = value),
+  variant: .outline,
+  options: const [
+    COption('Left', value: 'left'),
+    COption('Right', value: 'right'),
+  ],
+)''',
+    child: Stateful<String?>(
+      initial: 'left',
+      builder: (value, change) => CToggleGroup<String>.single(
+        value: value,
+        onChanged: change,
+        variant: .outline,
+        options: const [
+          COption('Left', value: 'left'),
+          COption('Center', value: 'center'),
+          COption('Right', value: 'right'),
+        ],
       ),
     ),
   ),

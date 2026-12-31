@@ -1,11 +1,14 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
+import 'package:camber_gallery/playgrounds/inputs.dart';
 import 'package:flutter/widgets.dart';
 
 const calendarPage = GalleryPage(
   id: 'calendar',
   title: 'Calendar',
   summary: 'Picks one day or a range of days.',
+  keywords: 'date picker range',
+  playground: calendarPlayground,
   builder: _calendar,
 );
 
@@ -13,6 +16,8 @@ const dateFieldPage = GalleryPage(
   id: 'date-field',
   title: 'Date field',
   summary: 'Opens a calendar in a sheet or a popover.',
+  keywords: 'picker',
+  playground: dateFieldPlayground,
   builder: _dateField,
 );
 

@@ -1,12 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 const refreshPage = GalleryPage(
   id: 'refresh',
   title: 'Pull to refresh',
   summary: 'Pull down at the top of a list to check for updates.',
+  keywords: 'pull',
+  playground: refreshPlayground,
   builder: _refresh,
 );
 
@@ -14,24 +19,186 @@ const swipeActionsPage = GalleryPage(
   id: 'swipe-actions',
   title: 'Swipe actions',
   summary: 'Slide a row to reach its actions.',
+  playground: swipePlayground,
   builder: _swipe,
 );
 
 Widget _refresh(BuildContext context) => demos([
   const Demo(
     title: 'Check for mail',
-    note: 'Pull until the arc stops growing, then release. Or press Refresh.',
+    note:
+        'Pull until the arc stops growing, then release. A mouse works too, '
+        'or press Refresh.',
     code: '''
 CRefresh(
   controller: inbox,
+  variant: .pill,
   onRefresh: loadMail,
   child: ListView(children: messages),
 )
 
-CButton('Refresh', onPressed: inbox.refresh)''',
+// The list shows that it loads, so the button doesn't have to.
+CButton('Refresh', loading: false, onPressed: inbox.refresh)''',
     child: _Inbox(refresh: true),
   ),
+  const Demo(
+    title: 'Your own indicator',
+    note: 'Built from the phase and how far the list is pulled.',
+    code: '''
+CRefresh(
+  onRefresh: loadMail,
+  indicatorBuilder: (context, phase, progress) => Opacity(
+    opacity: progress,
+    child: Text(phase == .refreshing ? 'Brewing…' : 'Pull for coffee'),
+  ),
+  child: ListView(children: messages),
+)''',
+    child: _Coffee(),
+  ),
+  const Demo(
+    title: 'When it fails',
+    note: 'The first try is offline. The list stays, and you can try again.',
+    code: '''
+Future<void> load() async {
+  try {
+    messages = await api.messages();
+  } on NetworkException {
+    CToast.show(context, 'No connection', color: .danger);
+  }
+}''',
+    child: _Offline(),
+  ),
 ]);
+
+/// A frame for a short list.
+class _Frame extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: CCard(
+        style: const CCardStyle(padding: EdgeInsets.zero),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: CShape(CTheme.of(context).radius)),
+          child: SizedBox(height: 260, child: child),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Coffee extends StatefulWidget {
+  const new();
+
+  @override
+  State<_Coffee> createState() => _CoffeeState();
+}
+
+class _CoffeeState extends State<_Coffee> {
+  int _cups = 3;
+
+  Future<void> _brew() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1400));
+    if (mounted) setState(() => _cups++);
+  }
+
+  @override
+  Widget build(BuildContext context) => _Frame(
+    child: CRefresh(
+      onRefresh: _brew,
+      indicatorBuilder: (context, phase, progress) => Opacity(
+        opacity: progress,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Transform.rotate(
+              angle: (1 - progress) * -math.pi / 2,
+              child: DemoIcon.leaf.widget,
+            ),
+            Text(switch (phase) {
+              .pulling || .settling => 'Pull for coffee',
+              .armed => 'Let go',
+              .refreshing => 'Brewing…',
+            }),
+          ],
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (var i = _cups; i > 0; i--)
+            CListItem('Cup $i', leading: DemoIcon.leaf.widget),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Offline extends StatefulWidget {
+  const new();
+
+  @override
+  State<_Offline> createState() => _OfflineState();
+}
+
+class _OfflineState extends State<_Offline> {
+  final _controller = CRefreshController();
+  bool _failed = false;
+  int _tries = 0;
+
+  Future<void> _load() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
+    setState(() => _failed = (_tries++).isEven);
+  }
+
+  @override
+  Widget build(BuildContext context) => _Frame(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CReveal(
+          visible: _failed,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: CAlert(
+              'No connection',
+              color: .danger,
+              trailing: CButton(
+                'Try again',
+                size: .sm,
+                variant: .soft,
+                color: .danger,
+                loading: false,
+                onPressed: _controller.refresh,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: CRefresh(
+            controller: _controller,
+            variant: .pill,
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                for (final (name, subject, _, _) in _mail.take(6))
+                  CListItem(name, description: subject),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
 Widget _swipe(BuildContext context) => demos([
   const Demo(
@@ -86,6 +253,7 @@ class _InboxState extends State<_Inbox> {
     for (var i = widget.refresh ? 3 : 0; i < _mail.length; i++) i,
   ];
   final _scroll = ScrollController();
+  CRefreshVariant _variant = CRefreshVariant.arc;
 
   @override
   void dispose() {
@@ -94,7 +262,15 @@ class _InboxState extends State<_Inbox> {
   }
 
   Future<void> _load() async {
-    if (_scroll.offset > 0) _scroll.jumpTo(0);
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      _scroll
+          .animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          )
+          .ignore();
+    }
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     setState(() {
@@ -118,7 +294,7 @@ class _InboxState extends State<_Inbox> {
       padding: EdgeInsets.zero,
       children: [for (final id in _ids) _message(context, id)],
     );
-    return Align(
+    final card = Align(
       alignment: AlignmentDirectional.centerStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -138,6 +314,8 @@ class _InboxState extends State<_Inbox> {
                       CButton(
                         widget.refresh ? 'Refresh' : 'Reset',
                         size: .sm,
+                        // The list has an indicator already.
+                        loading: widget.refresh ? false : null,
                         onPressed: widget.refresh
                             ? _controller.refresh
                             : () => setState(() {
@@ -162,6 +340,7 @@ class _InboxState extends State<_Inbox> {
                   child: widget.refresh
                       ? CRefresh(
                           controller: _controller,
+                          variant: _variant,
                           onRefresh: _load,
                           child: list,
                         )
@@ -174,6 +353,22 @@ class _InboxState extends State<_Inbox> {
           ),
         ),
       ),
+    );
+    if (!widget.refresh) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        CTabs<CRefreshVariant>(
+          value: _variant,
+          onChanged: (value) => setState(() => _variant = value),
+          tabs: [
+            for (final variant in CRefreshVariant.values)
+              CTab(titleOf(variant), value: variant),
+          ],
+        ),
+        card,
+      ],
     );
   }
 

@@ -1,27 +1,17 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/playgrounds/display.dart';
+import 'package:camber_gallery/playgrounds/inputs.dart';
+import 'package:camber_gallery/playgrounds/navigation.dart';
+import 'package:camber_gallery/scenes.dart';
 import 'package:flutter/widgets.dart';
-
-final Uint8List _sunset = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAZ0lEQVR42g3JoQFEMQgFwV9nKohCohGp4FUQgUairgB62SYuY+fDFrYxxw4m7GKF/T5iEZtw4hAiLlHECy20kaODhC4q9CIXuUknDynykkW+6EVv2ulDi7500S9mMZtx5jBiLlPM7w8D2mMxuKONQAAAAABJRU5ErkJggg==',
-);
-
-final Uint8List _ocean = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAaklEQVR42g3JIQFFMQhA0R/n6Wk0Gj09vRA0oAENaEADGtwwf8ee3+csRxx1zNnOca7z+4IVSKCBBTs4wY0XyUok0cSSnZzk5otiFVJoYcUuTnHrRbMaabSxZjenuf1iWIMMOtiwhzPc4Q9kGla54kv+vgAAAABJRU5ErkJggg==',
-);
-
-final Uint8List _forest = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAf0lEQVR42g3JoRUAIQgA0NvqotFoNBptUkwkk8lE4N0ATMAETMAEDHP++p+XR+KZGQuvyrvx6UzA3/PKSDKzYJFVZTc5XQjkho6kMysWXVV309OVQG/YSDazYbFVbTc73Qjsho/kMzsWX9V389OdwG/ESDFzYIlVY7c4PQji+wH68krRzlFpUgAAAABJRU5ErkJggg==',
-);
 
 const iconBadgePage = GalleryPage(
   id: 'icon-badge',
   title: 'Icon badge',
   summary: 'A tinted container for an icon, in rows, dialogs and cards.',
+  playground: iconBadgePlayground,
   builder: _iconBadge,
 );
 
@@ -29,6 +19,8 @@ const stepFlowPage = GalleryPage(
   id: 'step-flow',
   title: 'Step flow',
   summary: 'Slides between steps in the reading direction and resizes to fit.',
+  keywords: 'wizard onboarding',
+  playground: stepFlowPlayground,
   builder: _stepFlow,
 );
 
@@ -36,6 +28,7 @@ const chipGroupPage = GalleryPage(
   id: 'chip-group',
   title: 'Chip group',
   summary: 'Chooses one or several chips, wrapped or scrolling.',
+  playground: chipGroupPlayground,
   builder: _chipGroup,
 );
 
@@ -43,6 +36,8 @@ const imagePage = GalleryPage(
   id: 'image',
   title: 'Image',
   summary: 'Rounded images with skeleton loading, fallback and a viewer.',
+  keywords: 'viewer photo zoom gallery',
+  playground: imagePlayground,
   builder: _image,
 );
 
@@ -171,6 +166,52 @@ Column(
       ),
     ),
   ),
+  Demo(
+    title: 'Vertical, and keeps what you typed',
+    code: '''
+CStepFlow(
+  step: step,
+  axis: Axis.vertical,
+  keepAlive: true,
+  style: const .new(offset: .2, spring: .bouncy),
+  children: const [AccountStep(), ProfileStep()],
+)''',
+    child: Stateful<int>(
+      initial: 0,
+      builder: (step, setStep) => CCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 20,
+          children: [
+            CStepFlow(
+              step: step,
+              axis: Axis.vertical,
+              keepAlive: true,
+              style: const .new(offset: .2, spring: .bouncy),
+              children: const [
+                CTextField(
+                  variant: .inset,
+                  label: 'Project',
+                  placeholder: 'Type something, then go on',
+                ),
+                CTextField(
+                  variant: .inset,
+                  label: 'Notes',
+                  placeholder: 'It is still there when you go back',
+                  maxLines: 4,
+                  minLines: 4,
+                ),
+              ],
+            ),
+            CButton(
+              step == 0 ? 'Continue' : 'Back',
+              onPressed: () => setStep(1 - step),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
 ]);
 
 const List<COption<String>> _categories = [
@@ -256,11 +297,7 @@ CChipGroup.multiple(
 ]);
 
 Widget _image(BuildContext context) {
-  final photos = <ImageProvider>[
-    MemoryImage(_sunset),
-    MemoryImage(_ocean),
-    MemoryImage(_forest),
-  ];
+  final photos = Scene.values.map(SceneImage.new).toList();
   const captions = [
     'Warm gradient study',
     'Coastal horizon',

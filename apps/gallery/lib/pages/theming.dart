@@ -9,6 +9,7 @@ const theming = GalleryPage(
   summary:
       'Change one component, a part of the screen, or everything. Switch the '
       'mode while you look: each of these stays in step.',
+  keywords: 'accent dark mode',
   builder: _theming,
 );
 
@@ -255,6 +256,7 @@ const tokensPage = GalleryPage(
   id: 'tokens',
   title: 'Tokens',
   summary: 'What a theme is made of. Shades are derived from one color each.',
+  keywords: 'colors type radius shadows density',
   builder: _tokens,
 );
 
@@ -311,6 +313,75 @@ Widget _tokens(BuildContext context) {
                 ),
             ],
           ),
+        ),
+      ),
+
+      Demo(
+        title: 'Corner radius',
+        child: DemoRow(
+          children: [
+            for (final (name, radius) in [
+              ('none', CRadius.none),
+              ('xs', CRadius.xs),
+              ('sm', CRadius.sm),
+              ('md', CRadius.md),
+              ('lg', CRadius.lg),
+              ('full', CRadius.full),
+            ])
+              CCard(
+                style: CCardStyle(radius: radius),
+                child: Text(name),
+              ),
+          ],
+        ),
+      ),
+      Demo(
+        title: 'Shadows',
+        child: DemoRow(
+          children: [
+            for (final (name, shadow) in [
+              ('none', CShadow.none),
+              ('field', CShadow.field),
+              ('surface', CShadow.surface),
+              ('overlay', CShadow.overlay),
+            ])
+              CCard(
+                style: CCardStyle(shadow: shadow),
+                child: Text(name),
+              ),
+          ],
+        ),
+      ),
+      Demo(
+        title: 'Density',
+        child: DemoRow(
+          children: [
+            for (final density in CDensity.values)
+              CTheme(
+                data: CThemeData(density: density),
+                child: CButton(density.name, onPressed: () {}),
+              ),
+          ],
+        ),
+      ),
+      Demo(
+        title: 'Palette',
+        child: DemoRow(
+          children: [
+            _SwatchBox('black', CColor.black.of(context)),
+            _SwatchBox('white', CColor.white.of(context)),
+            _SwatchBox('gray', CColor.gray.of(context)),
+            _SwatchBox('red', CColor.red.of(context)),
+            _SwatchBox('orange', CColor.orange.of(context)),
+            _SwatchBox('amber', CColor.amber.of(context)),
+            _SwatchBox('yellow', CColor.yellow.of(context)),
+            _SwatchBox('green', CColor.green.of(context)),
+            _SwatchBox('teal', CColor.teal.of(context)),
+            _SwatchBox('blue', CColor.blue.of(context)),
+            _SwatchBox('indigo', CColor.indigo.of(context)),
+            _SwatchBox('violet', CColor.violet.of(context)),
+            _SwatchBox('pink', CColor.pink.of(context)),
+          ],
         ),
       ),
     ],
