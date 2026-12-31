@@ -77,6 +77,30 @@ CNavigationBar(
     child: _choices(context, _folders),
   ),
   Demo(
+    title: 'Floating',
+    note: 'Floats above the bottom edge as a rounded pill.',
+    code: '''
+CNavigationBar(
+  value: folder,
+  variant: .floating,
+  onChanged: select,
+  destinations: folders,
+);''',
+    child: Stateful<String>(
+      initial: _folders.first.value,
+      builder: (value, select) => MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: CNavigationBar(
+          value: value,
+          variant: .floating,
+          onChanged: select,
+          destinations: _folders,
+        ),
+      ),
+    ),
+  ),
+  Demo(
     title: 'Five destinations',
     code: '''
 // In a CScaffold, tapping the current section scrolls it to the top.

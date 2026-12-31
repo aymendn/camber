@@ -824,6 +824,38 @@ Widget _card(BuildContext context) => demos([
 ]);
 
 Widget _alert(BuildContext context) => demos([
+  const Demo(
+    title: 'Variants',
+    note: 'Use soft or outline when an alert sits inside a card.',
+    code: '''
+const CAlert('Storage almost full', color: .warning)
+const CAlert('Storage almost full', variant: .soft, color: .warning)
+const CAlert('Storage almost full', variant: .outline, color: .warning)''',
+    child: CCard(
+      child: Column(
+        spacing: 12,
+        children: [
+          CAlert(
+            'Surface',
+            color: CColor.warning,
+            description: 'Raised on the page background.',
+          ),
+          CAlert(
+            'Soft',
+            variant: .soft,
+            color: CColor.warning,
+            description: 'Tinted fill that stands out on cards.',
+          ),
+          CAlert(
+            'Outline',
+            variant: .outline,
+            color: CColor.danger,
+            description: 'A hairline border without fill.',
+          ),
+        ],
+      ),
+    ),
+  ),
   Demo(
     title: 'Colors',
     child: Column(

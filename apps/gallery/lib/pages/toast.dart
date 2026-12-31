@@ -54,6 +54,28 @@ CToast.show(context, 'Changes saved', color: .success);''',
     ),
   ),
   Demo(
+    title: 'Soft',
+    note: 'Tinted surfaces for stronger status recognition.',
+    code: '''
+CToast.show(context, 'Changes saved', variant: .soft, color: .success);''',
+    child: DemoRow(
+      children: [
+        for (final (name, color, title) in [
+          ('Success', CColor.success, 'Changes saved'),
+          ('Warning', CColor.warning, 'Storage almost full'),
+          ('Danger', CColor.danger, 'Payment failed'),
+        ])
+          CButton(
+            name,
+            onPressed: () =>
+                CToast.show(context, title, variant: .soft, color: color),
+            variant: .soft,
+            color: color,
+          ),
+      ],
+    ),
+  ),
+  Demo(
     title: 'With an action',
     code: '''
 CToast.show(
