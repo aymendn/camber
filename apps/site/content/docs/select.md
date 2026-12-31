@@ -55,6 +55,24 @@ CSelect(
 )
 ```
 
+## Handle loading and errors
+
+If `onSearch` throws, the options panel shows `CLabels.loadFailed` with a retry button instead of an empty result.
+
+When options are loaded outside the select, pass `loading`, `optionsError` and `onRetry`:
+
+```dart
+CSelect(
+  label: 'Country',
+  value: country,
+  options: countries,
+  loading: fetching,
+  optionsError: loadError,
+  onRetry: reloadCountries,
+  onChanged: (value) => setState(() => country = value),
+)
+```
+
 ## Let people clear it
 
 With `onCleared`, there is a button to empty the field. `footer` puts something below the options, such as a button to add one.

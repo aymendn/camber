@@ -50,6 +50,24 @@ CSelect(
 )
 ```
 
+## Handle loading and errors
+
+If `onSearch` throws, the options panel shows `CLabels.loadFailed` with a retry button instead of an empty result.
+
+When options are loaded outside the select, pass `loading`, `optionsError` and `onRetry`:
+
+```dart
+CSelect(
+  label: 'Country',
+  value: country,
+  options: countries,
+  loading: fetching,
+  optionsError: loadError,
+  onRetry: reloadCountries,
+  onChanged: (value) => setState(() => country = value),
+)
+```
+
 ## Let people clear it
 
 With `onCleared`, there is a button to empty the field. `footer` puts something below the options, such as a button to add one.
@@ -74,7 +92,10 @@ Creates a select. It is disabled while `onChanged` is null.
 | `placeholder`<br>`String?` | `null` | Shown while nothing is chosen. |
 | `leading`<br>`Widget?` | `null` | Shown before the text. Replaced by the one of the chosen option, if it has one. |
 | `searchable`<br>`bool` | `false` | Whether to show a search field above the options. |
-| `onSearch`<br>`COptionSearch<T>?` | `null` | Finds options somewhere else, such as on your server. Implies `searchable`.  It waits until the user stops typing, and drops answers that come too late. While nothing is typed, `options` are shown, or what this returns for an empty text if there are none. |
+| `onSearch`<br>`COptionSearch<T>?` | `null` | Finds options somewhere else, such as on your server. Implies `searchable`.  It waits until the user stops typing, and drops answers that come too late. While nothing is typed, `options` are shown, or what this returns for an empty text if there are none. If it throws, the menu shows an error with a retry button. |
+| `loading`<br>`bool` | `false` | Whether `options` are currently loading. Shows a spinner in the field and inside the options panel. |
+| `optionsError`<br>`String?` | `null` | Shown inside the options panel when loading `options` failed. |
+| `onRetry`<br>`FutureOr<void> Function()?` | `null` | Called from the retry button when `optionsError` is shown. |
 | `onCleared`<br>`VoidCallback?` | `null` | Shows a button to choose nothing again, and is called when it is pressed. |
 | `footer`<br>`Widget?` | `null` | Shown below the options, such as a `CMenuItem('Create new…')`. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
@@ -99,7 +120,10 @@ Creates a select where any number of options can be chosen, up to `max`.
 | `placeholder`<br>`String?` | `null` | Shown while nothing is chosen. |
 | `leading`<br>`Widget?` | `null` | Shown before the text. Replaced by the one of the chosen option, if it has one. |
 | `searchable`<br>`bool` | `false` | Whether to show a search field above the options. |
-| `onSearch`<br>`COptionSearch<T>?` | `null` | Finds options somewhere else, such as on your server. Implies `searchable`.  It waits until the user stops typing, and drops answers that come too late. While nothing is typed, `options` are shown, or what this returns for an empty text if there are none. |
+| `onSearch`<br>`COptionSearch<T>?` | `null` | Finds options somewhere else, such as on your server. Implies `searchable`.  It waits until the user stops typing, and drops answers that come too late. While nothing is typed, `options` are shown, or what this returns for an empty text if there are none. If it throws, the menu shows an error with a retry button. |
+| `loading`<br>`bool` | `false` | Whether `options` are currently loading. Shows a spinner in the field and inside the options panel. |
+| `optionsError`<br>`String?` | `null` | Shown inside the options panel when loading `options` failed. |
+| `onRetry`<br>`FutureOr<void> Function()?` | `null` | Called from the retry button when `optionsError` is shown. |
 | `onCleared`<br>`VoidCallback?` | `null` | Shows a button to choose nothing again, and is called when it is pressed. |
 | `footer`<br>`Widget?` | `null` | Shown below the options, such as a `CMenuItem('Create new…')`. |
 | `max`<br>`int?` | `null` | The most options that can be chosen. |

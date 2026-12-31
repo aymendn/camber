@@ -159,6 +159,12 @@ const theme = CThemeData(
 
 Read it with `CTheme.extension<ChartColors>(context).gain.resolve(context.colors)`.
 
+## Haptics
+
+Camber requests haptic feedback in Android and iOS apps by default. Use `CThemeData(haptics: .off)` to silence a screen or the whole app. Use `.on` to request feedback on other platforms too. The device decides whether to play it.
+
+Selection controls request a selection click. Filled and soft buttons use a light impact. Danger buttons use a medium impact. Override one button with `haptic: .none`, `.selection`, `.light` or `.medium`. The theme can silence all four.
+
 ## API
 
 <Api name="CThemeData"/>

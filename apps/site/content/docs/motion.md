@@ -31,10 +31,12 @@ A `CTransition` says what something looks like before it is there. It works the 
 ```dart
 CReveal(
   visible: saved,
-  transition: const CTransition(opacity: 0, scale: .6, spring: .pop),
+  transition: CTransition.reveal,
   child: const Text('Saved'),
 )
 ```
+
+`CReveal` opens and closes space smoothly without overlapping nearby widgets, keeps your theme's spring on enter, and exits crisply without bouncing back into view. Pass `exit:` for a different leaving transition, or `axis: Axis.horizontal` to make room in a row.
 
 For anything else, `CTransition.custom` takes a function that draws every frame.
 
@@ -55,6 +57,10 @@ CSpringBuilder(
 ## Respect reduced motion
 
 All of the above stops moving when the device asks for reduced motion, whatever the theme says. For animations you build without them, read `MediaQuery.disableAnimationsOf(context)`.
+
+## Animate the first appearance
+
+An initially visible `CReveal` appears immediately by default. Set `animateOnMount: true` to play the entrance the first time too. Add `delay: const Duration(milliseconds: 150)` to wait before showing it. Hiding cancels the wait. Reduced motion skips it.
 
 ## API
 

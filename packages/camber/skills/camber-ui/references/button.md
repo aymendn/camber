@@ -64,6 +64,10 @@ CButton(
 
 Put the same style into the [theme](theming.md) to change every button.
 
+## Press feedback
+
+The label fades into a spinner while an action runs. It keeps its width and accessible name. Use `haptic: .none` to silence a button or set the [theme](theming.md) for the whole app.
+
 ## API
 
 ### CButton
@@ -76,6 +80,7 @@ Creates a button. It is disabled while `onPressed` is null.
 | --- | --- | --- |
 | `_label`<br>`String` | **Required** |  |
 | `onPressed`<br>`FutureOr<void> Function()?` | **Required** | Called when pressed. It may be async. |
+| `haptic`<br>`CHaptic?` | `null` | Overrides the feedback chosen from the color and variant. |
 | `variant`<br>`CVariant` | `CVariant.filled` | How much the button stands out. |
 | `color`<br>`CColor?` | `null` | What the button means. The accent for `CVariant.filled` and gray for the others, unless set. |
 | `size`<br>`CSize` | `CSize.md` | 40, 48 or 56 high. |
@@ -98,6 +103,7 @@ Creates a square button with only an icon. The `label` is for screen readers.
 | `icon`<br>`Widget` | **Required** |  |
 | `label`<br>`String` | **Required** | Read by screen readers instead of the label. |
 | `onPressed`<br>`FutureOr<void> Function()?` | **Required** | Called when pressed. It may be async. |
+| `haptic`<br>`CHaptic?` | `null` | Overrides the feedback chosen from the color and variant. |
 | `variant`<br>`CVariant` | `CVariant.ghost` | How much the button stands out. |
 | `color`<br>`CColor?` | `null` | What the button means. The accent for `CVariant.filled` and gray for the others, unless set. |
 | `size`<br>`CSize` | `CSize.md` | 40, 48 or 56 high. |
@@ -114,6 +120,7 @@ Creates the button that submits the `CForm` around it.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `_label`<br>`String` | **Required** |  |
+| `haptic`<br>`CHaptic?` | `null` | Overrides the feedback chosen from the color and variant. |
 | `variant`<br>`CVariant` | `CVariant.filled` | How much the button stands out. |
 | `color`<br>`CColor?` | `null` | What the button means. The accent for `CVariant.filled` and gray for the others, unless set. |
 | `size`<br>`CSize` | `CSize.md` | 40, 48 or 56 high. |
@@ -134,6 +141,7 @@ Creates a button with any content.
 | --- | --- | --- |
 | `_child`<br>`Widget` | **Required** |  |
 | `onPressed`<br>`FutureOr<void> Function()?` | **Required** | Called when pressed. It may be async. |
+| `haptic`<br>`CHaptic?` | `null` | Overrides the feedback chosen from the color and variant. |
 | `variant`<br>`CVariant` | `CVariant.filled` | How much the button stands out. |
 | `color`<br>`CColor?` | `null` | What the button means. The accent for `CVariant.filled` and gray for the others, unless set. |
 | `size`<br>`CSize` | `CSize.md` | 40, 48 or 56 high. |

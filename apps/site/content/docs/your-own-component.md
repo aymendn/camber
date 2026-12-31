@@ -77,6 +77,10 @@ CPressable(
 )
 ```
 
+## Make a child tappable
+
+Use `CPressable.child(onPressed: save, child: const Text('Save'))` for scale, keyboard activation and a light impact. Use the builder when the appearance depends on hover, focus or selection. The builder defaults to silent. Both accept `haptic`.
+
 ## API
 
 <Api name="CSurface"/>

@@ -19,7 +19,20 @@ final delete = await CDialog.confirm(
 );
 ```
 
-The result is `true` only when the user agrees.
+The result is `true` only when the user agrees. Pass `onConfirm` to run async work before closing: while it runs, the confirm button shows a spinner, cancel is disabled and the dialog can't be dismissed. Add `leading` (such as a [CIconBadge](docs/icon-badge/)) and `centered: true` for a centered confirmation.
+
+## Show a status
+
+```dart
+await CDialog.status(
+  context,
+  title: 'Payment sent',
+  description: 'A receipt is on its way.',
+  color: .success,
+);
+```
+
+`CDialog.status` centers a tinted [CIconBadge](docs/icon-badge/) above the title with one action button. Pass `leading` to replace the badge or `onConfirm` to run work before closing.
 
 ## Show anything
 

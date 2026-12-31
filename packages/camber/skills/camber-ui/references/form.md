@@ -54,6 +54,10 @@ Pass a `CFormController` and call `submit`, `validate` or `reset`.
 
 Wrap any widget in a `CFormField`. Its builder receives the error to show.
 
+## Keyboard focus
+
+Tapping outside a text or code field dismisses the keyboard. Wrap custom field actions in Flutter’s `TextFieldTapRegion` to keep focus while using them. A valid submission releases focus inside the form. A failed check focuses the first invalid field. Field messages animate as they appear or disappear.
+
 ## API
 
 ### CForm

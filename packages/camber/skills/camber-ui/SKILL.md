@@ -205,6 +205,7 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Toggle group](references/toggle-group.md): A row of buttons that stay on, in any combination.
 - [Color picker](references/color-picker.md): Choose a color by hue, saturation and brightness, with optional opacity.
 - [Chip input](references/chip-input.md): Turn typed or pasted text into removable tags.
+- [Chip group](references/chip-group.md): Choose one or several options with chips, wrapped or on a scrolling row.
 
 **Dates**
 
@@ -235,6 +236,7 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Pagination](references/pagination.md): Go through the pages of a long list.
 - [Stepper](references/stepper.md): Show how far someone is in a task with a few steps.
 - [Page transitions](references/page-transitions.md): Push a screen with a transition and back gesture suited to the current platform.
+- [Step flow](references/step-flow.md): Slide forward and back between steps while smoothly resizing to fit each view.
 
 **Overlays**
 
@@ -260,6 +262,8 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Carousel](references/carousel.md): Swipe through slides, one at a time.
 - [Timeline](references/timeline.md): Show events in sequence with markers, timestamps and details.
 - [Avatar group](references/avatar-group.md): Show overlapping portraits and a count of the people left out.
+- [Icon badge](references/icon-badge.md): Frame an icon in a tinted squircle for list rows, dialogs, sheets and cards.
+- [Image](references/image.md): Show rounded images with skeleton loading, fallback handling and a full-screen viewer.
 
 **Feedback**
 
@@ -269,6 +273,8 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Spinner](references/spinner.md): Show that work is in progress when the remaining time is unknown.
 - [Progress](references/progress.md): Show how much work is complete as a bar or a ring.
 - [Empty](references/empty.md): Say why there is nothing here, and what to do about it.
+- [Async view](references/async-view.md): Switch cleanly between loading, error, empty and content.
+- [Loading overlay](references/loading-overlay.md): Block interaction with a screen or card while work runs.
 
 **Guides**
 

@@ -35,6 +35,14 @@ CStepper(
 )
 ```
 
+## Compact dots
+
+For onboarding and tight headers where numbered labels won't fit, use `CStepper.dots`. Pair it with [Step flow](docs/step-flow/) to slide between step views.
+
+```dart
+CStepper.dots(step: step, count: 4, onChanged: goToStep)
+```
+
 ## API
 
 <Api name="CStepper"/>

@@ -18,6 +18,30 @@ final saved = await CSheet.show<bool>(
 
 It opens above every other page and follows the theme where you called it. Without a choice, the result is `null`.
 
+## Confirm or show a status
+
+```dart
+final deleted = await CSheet.confirm(
+  context,
+  title: 'Delete this item?',
+  description: 'You can not undo this.',
+  confirm: 'Delete',
+  color: .danger,
+  onConfirm: deleteItem,
+);
+```
+
+While `onConfirm` is running, the confirm button shows a spinner, cancel is disabled and dragging or tapping outside won't close the sheet. For a one-button status sheet with a tinted [CIconBadge](icon-badge.md), use `CSheet.status`:
+
+```dart
+await CSheet.status(
+  context,
+  title: 'Booking confirmed',
+  description: 'We sent a confirmation to your email.',
+  color: .success,
+);
+```
+
 ## Pick resting heights
 
 `detents` are the heights where the sheet can stop, smallest first:

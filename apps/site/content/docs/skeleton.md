@@ -10,20 +10,27 @@ demo: 1
 ## Usage
 
 ```dart
-CSkeleton(
+CSkeletonGroup(
   loading: fetching,
-  child: Text(title),
+  child: Column(
+    children: [
+      CSkeleton(child: Text(title)),
+      CSkeleton(child: Text(subtitle)),
+    ],
+  ),
 )
 ```
 
 ## Keep the layout stable
 
-Wrap a child that already has the final dimensions. Set `loading` to false when the content is ready.
+Wrap a child that already has the final dimensions. Inside a `CSkeletonGroup`, every placeholder shares one shimmer animation, inherits `loading` automatically, and announces loading once for the whole region.
 
 ## Reserve a fixed area
 
-Without a child, provide `width` and `height`. Use `radius` to match the loaded surface and announce loading once for the whole region.
+For a single placeholder outside a group, pass `loading` directly or provide `width` and `height`. Use `radius` to match the loaded surface.
 
 ## API
+
+<Api name="CSkeletonGroup"/>
 
 <Api name="CSkeleton"/>

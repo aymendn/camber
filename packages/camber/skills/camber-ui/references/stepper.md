@@ -30,6 +30,14 @@ CStepper(
 )
 ```
 
+## Compact dots
+
+For onboarding and tight headers where numbered labels won't fit, use `CStepper.dots`. Pair it with [Step flow](step-flow.md) to slide between step views.
+
+```dart
+CStepper.dots(step: step, count: 4, onChanged: goToStep)
+```
+
 ## API
 
 ### CStepper
@@ -41,9 +49,23 @@ Creates the steps.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `step`<br>`int` | **Required** | The current step, starting with 0. Use the number of steps once all are done. |
-| `steps`<br>`List<CStep>` | **Required** | All steps, in order. |
+| `steps`<br>`List<CStep>` | **Required** | All steps, in order. Empty for `CStepper.dots`. |
 | `onChanged`<br>`ValueChanged<int>?` | `null` | Lets the user go back to a step that is done. Without it, the steps only show the progress. |
 | `axis`<br>`Axis` | `Axis.horizontal` | Next to each other, or below each other. |
+| `semanticLabel`<br>`String?` | `null` | Names the stepper for screen readers. |
+| `style`<br>`CStepperStyle?` | `null` | Changes the look of these steps only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CStepper.dots
+
+Creates a compact row of dots where the active step stretches into a pill.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `step`<br>`int` | **Required** | The current step, starting with 0. Use the number of steps once all are done. |
+| `count`<br>`int` | **Required** |  |
+| `onChanged`<br>`ValueChanged<int>?` | `null` | Lets the user go back to a step that is done. Without it, the steps only show the progress. |
+| `semanticLabel`<br>`String?` | `null` | Names the stepper for screen readers. |
 | `style`<br>`CStepperStyle?` | `null` | Changes the look of these steps only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

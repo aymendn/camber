@@ -38,6 +38,44 @@ CScaffold.list(
 )
 ```
 
+## Load more rows
+
+Use `header` for a search field and `listFooter` for a progress indicator or retry action. Both scroll with the rows and stay in the list when it is empty. The separate `footer` stays pinned.
+
+```dart
+CScaffold.list(
+  header: CTextField.search(onChanged: search),
+  itemCount: mail.length,
+  itemBuilder: (context, i) => MessageRow(mail[i]),
+  empty: const Text('No matches'),
+  onLoadMore: loadMore,
+  hasMore: hasMore,
+  listFooter: loading ? const Center(child: CSpinner()) : null,
+)
+```
+
+Camber calls `onLoadMore` within `loadMoreThreshold` logical pixels of the end (240 by default), including on the first layout. Return a future that completes when you have updated the rows. Only one load runs at a time. A short list keeps loading while the count grows. Set `hasMore: false` when you reach the end.
+
+Handle errors in your callback and show a retry action in `listFooter`. If no rows arrived, the list waits until you scroll away and back or switch `hasMore` off and on. For a new search, discard late results from the previous query.
+
+## Scroll inside a pane
+
+Use `CScrollColumn` inside a tab or a pane with a bounded height. It shares the page layout rules for `Spacer`, `Expanded` and `CBleed`. Dragging dismisses the keyboard by default. Give the pane its own height when the surrounding page already scrolls vertically.
+
+```dart
+CScrollColumn(
+  padding: const EdgeInsets.all(16),
+  spacing: 12,
+  children: [
+    CScrollRow(spacing: 8, shadow: true, children: filters),
+    const Spacer(),
+    const Text('All changes saved'),
+  ],
+)
+```
+
+`CScrollRow` also accepts mouse drags. Wrap any single scroll view in `CScrollShadow` to fade only the edges with more content. It follows the axis and reading direction of the scroll view.
+
 ## Add sections with a bottom bar
 
 Put a [navigation bar](docs/navigation-bar/) in a `CScaffold.custom`, and give each section a scaffold of its own. At 720 logical pixels wide the bar moves to the leading edge as a rail. Tapping the current section scrolls it to the top.
@@ -65,6 +103,10 @@ const CThemeData(styles: [CScaffoldStyle(spacing: 12, maxWidth: 800)])
 
 `footer` stays at the bottom and moves up with the keyboard. `floating` hovers above the end of the page. Both animate when you add or remove them. Set `hideBarsOnScroll` to give long pages more room.
 
+## System bars
+
+The scaffold requests transparent system bars and picks icon brightness from its background even without an app bar. An app bar can choose a different status bar brightness over its cover.
+
 ## API
 
 <Api name="CScaffold"/>
@@ -72,3 +114,9 @@ const CThemeData(styles: [CScaffoldStyle(spacing: 12, maxWidth: 800)])
 <Api name="CScaffoldStyle"/>
 
 <Api name="CBleed"/>
+
+<Api name="CScrollColumn"/>
+
+<Api name="CScrollRow"/>
+
+<Api name="CScrollShadow"/>

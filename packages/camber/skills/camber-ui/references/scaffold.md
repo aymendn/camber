@@ -33,6 +33,44 @@ CScaffold.list(
 )
 ```
 
+## Load more rows
+
+Use `header` for a search field and `listFooter` for a progress indicator or retry action. Both scroll with the rows and stay in the list when it is empty. The separate `footer` stays pinned.
+
+```dart
+CScaffold.list(
+  header: CTextField.search(onChanged: search),
+  itemCount: mail.length,
+  itemBuilder: (context, i) => MessageRow(mail[i]),
+  empty: const Text('No matches'),
+  onLoadMore: loadMore,
+  hasMore: hasMore,
+  listFooter: loading ? const Center(child: CSpinner()) : null,
+)
+```
+
+Camber calls `onLoadMore` within `loadMoreThreshold` logical pixels of the end (240 by default), including on the first layout. Return a future that completes when you have updated the rows. Only one load runs at a time. A short list keeps loading while the count grows. Set `hasMore: false` when you reach the end.
+
+Handle errors in your callback and show a retry action in `listFooter`. If no rows arrived, the list waits until you scroll away and back or switch `hasMore` off and on. For a new search, discard late results from the previous query.
+
+## Scroll inside a pane
+
+Use `CScrollColumn` inside a tab or a pane with a bounded height. It shares the page layout rules for `Spacer`, `Expanded` and `CBleed`. Dragging dismisses the keyboard by default. Give the pane its own height when the surrounding page already scrolls vertically.
+
+```dart
+CScrollColumn(
+  padding: const EdgeInsets.all(16),
+  spacing: 12,
+  children: [
+    CScrollRow(spacing: 8, shadow: true, children: filters),
+    const Spacer(),
+    const Text('All changes saved'),
+  ],
+)
+```
+
+`CScrollRow` also accepts mouse drags. Wrap any single scroll view in `CScrollShadow` to fade only the edges with more content. It follows the axis and reading direction of the scroll view.
+
 ## Add sections with a bottom bar
 
 Put a [navigation bar](navigation-bar.md) in a `CScaffold.custom`, and give each section a scaffold of its own. At 720 logical pixels wide the bar moves to the leading edge as a rail. Tapping the current section scrolls it to the top.
@@ -59,6 +97,10 @@ const CThemeData(styles: [CScaffoldStyle(spacing: 12, maxWidth: 800)])
 ## Keep actions in reach
 
 `footer` stays at the bottom and moves up with the keyboard. `floating` hovers above the end of the page. Both animate when you add or remove them. Set `hideBarsOnScroll` to give long pages more room.
+
+## System bars
+
+The scaffold requests transparent system bars and picks icon brightness from its background even without an app bar. An app bar can choose a different status bar brightness over its cover.
 
 ## API
 
@@ -96,6 +138,11 @@ Creates a page with any number of rows. Only visible ones are built.  It shows `
 | `itemCount`<br>`int` | **Required** | The number of rows. |
 | `itemBuilder`<br>`NullableIndexedWidgetBuilder` | **Required** | Builds one row. |
 | `empty`<br>`Widget?` | `null` | Shown when `itemCount` is 0. |
+| `header`<br>`Widget?` | `null` | Scrolls above the first row, even on an empty list. |
+| `listFooter`<br>`Widget?` | `null` | Scrolls after the last row. Use `footer` for an action that stays put. |
+| `onLoadMore`<br>`Future<void> Function()?` | `null` | Fetch the next page and update `itemCount` before completing.  Only one request runs at a time. A short page can trigger another load after new rows arrive. If the count stays the same, leave and re-enter the threshold or toggle `hasMore` off and on to retry. |
+| `hasMore`<br>`bool` | `true` | Whether `onLoadMore` can request another page. |
+| `loadMoreThreshold`<br>`double` | `240` | Request more rows within this many logical pixels of the end. |
 | `title`<br>`String?` | `null` | The title of the page. Short for an `appBar` with only a title, `leading` and `actions`. |
 | `leading`<br>`Widget?` | `null` | Replaces the automatic back button next to `title`. |
 | `actions`<br>`List<Widget>` | `const []` | Controls next to `title`. |
@@ -178,6 +225,55 @@ Creates a full-width child.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `child`<br>`Widget` | **Required** | The widget below this widget in the tree. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+
+
+### CScrollColumn
+
+A scrolling column for a tab or pane with its own viewport.  Children take the full width. With a bounded height, `Spacer` and `Expanded` share any room left over. Longer content scrolls.
+
+Creates a vertical scroll view for a small number of children.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `children`<br>`List<Widget>` | **Required** | The content from top to bottom. |
+| `controller`<br>`ScrollController?` | `null` | Controls the scroll position. |
+| `padding`<br>`EdgeInsetsGeometry` | `EdgeInsets.zero` | Space around the children. |
+| `spacing`<br>`double` | `0` | Space between children. |
+| `align`<br>`MainAxisAlignment` | `MainAxisAlignment.start` | How to distribute free space. |
+| `keyboardDismissBehavior`<br>`ScrollViewKeyboardDismissBehavior` | `ScrollViewKeyboardDismissBehavior.onDrag` | When to close the keyboard. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+
+
+### CScrollRow
+
+A horizontal strip that can be dragged with a finger or mouse.
+
+Creates a horizontal scroll view for a small number of children.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `children`<br>`List<Widget>` | **Required** | The content in reading order. |
+| `controller`<br>`ScrollController?` | `null` | Controls the scroll position. |
+| `padding`<br>`EdgeInsetsGeometry` | `EdgeInsets.zero` | Space at the ends and around the row. |
+| `spacing`<br>`double` | `0` | Space between children. |
+| `shadow`<br>`bool` | `false` | Fade the edges that have more content. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+
+
+### CScrollShadow
+
+Fades the edges of one scroll view wherever more content is out of sight. Follows the scroll direction, including reversed lists and RTL rows.
+
+Wrap a vertical or horizontal scroll view.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `child`<br>`Widget` | **Required** | The scroll view. |
+| `extent`<br>`double` | `24` | How far the fade reaches into the viewport, in logical pixels. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 

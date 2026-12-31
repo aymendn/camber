@@ -69,6 +69,10 @@ CButton(
 
 Put the same style into the [theme](docs/theming/) to change every button.
 
+## Press feedback
+
+The label fades into a spinner while an action runs. It keeps its width and accessible name. Use `haptic: .none` to silence a button or set the [theme](docs/theming/) for the whole app.
+
 ## API
 
 <Api name="CButton"/>

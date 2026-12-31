@@ -74,6 +74,10 @@ CPressable(
 )
 ```
 
+## Make a child tappable
+
+Use `CPressable.child(onPressed: save, child: const Text('Save'))` for scale, keyboard activation and a light impact. Use the builder when the appearance depends on hover, focus or selection. The builder defaults to silent. Both accept `haptic`.
+
 ## API
 
 ### CSurface
@@ -103,6 +107,24 @@ Creates a pressable. It is disabled while `onPressed` is null.
 | --- | --- | --- |
 | `onPressed`<br>`VoidCallback?` | **Required** | Called when pressed, or activated from the keyboard. |
 | `builder`<br>`Widget Function(BuildContext context, CPressState state)` | **Required** | Builds the content for the current state. |
+| `haptic`<br>`CHaptic` | `CHaptic.none` | Feedback on activation, subject to the theme. |
+| `pressedScale`<br>`double` | `.985` | The size while pressed, for something 300 wide. Smaller widgets shrink by more, so that the movement looks the same on all of them. |
+| `selected`<br>`bool?` | `null` | Adds `WidgetState.selected` when true. |
+| `button`<br>`bool` | `true` | Whether screen readers announce a button. Turn it off for controls that describe themselves, such as a switch. |
+| `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
+| `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
+| `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CPressable.child
+
+Press feedback for content that looks the same in every state.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `onPressed`<br>`VoidCallback?` | **Required** | Called when pressed, or activated from the keyboard. |
+| `child`<br>`Widget` | **Required** |  |
+| `haptic`<br>`CHaptic` | `CHaptic.light` | Feedback on activation, subject to the theme. |
 | `pressedScale`<br>`double` | `.985` | The size while pressed, for something 300 wide. Smaller widgets shrink by more, so that the movement looks the same on all of them. |
 | `selected`<br>`bool?` | `null` | Adds `WidgetState.selected` when true. |
 | `button`<br>`bool` | `true` | Whether screen readers announce a button. Turn it off for controls that describe themselves, such as a switch. |

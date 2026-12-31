@@ -26,10 +26,12 @@ A `CTransition` says what something looks like before it is there. It works the 
 ```dart
 CReveal(
   visible: saved,
-  transition: const CTransition(opacity: 0, scale: .6, spring: .pop),
+  transition: CTransition.reveal,
   child: const Text('Saved'),
 )
 ```
+
+`CReveal` opens and closes space smoothly without overlapping nearby widgets, keeps your theme's spring on enter, and exits crisply without bouncing back into view. Pass `exit:` for a different leaving transition, or `axis: Axis.horizontal` to make room in a row.
 
 For anything else, `CTransition.custom` takes a function that draws every frame.
 
@@ -50,6 +52,10 @@ CSpringBuilder(
 ## Respect reduced motion
 
 All of the above stops moving when the device asks for reduced motion, whatever the theme says. For animations you build without them, read `MediaQuery.disableAnimationsOf(context)`.
+
+## Animate the first appearance
+
+An initially visible `CReveal` appears immediately by default. Set `animateOnMount: true` to play the entrance the first time too. Add `delay: const Duration(milliseconds: 150)` to wait before showing it. Hiding cancels the wait. Reduced motion skips it.
 
 ## API
 
@@ -106,6 +112,7 @@ Creates a transition from the look before arriving.
 | `offset`<br>`Offset` | `Offset.zero` | Where it comes from, as a fraction of its own size.  `Offset(1, 0)` is the end side, so it mirrors in right-to-left languages. `Offset(0, 1)` is below. |
 | `turns`<br>`double` | `0` | The rotation before arriving. 1 is a full turn. |
 | `blur`<br>`double` | `0` | The blur before arriving, in logical pixels. |
+| `alignment`<br>`AlignmentGeometry` | `Alignment.center` | Where `scale` and `turns` pivot around. |
 | `spring`<br>`CSpring` | `CSpring.move` | The movement. |
 
 #### CTransition.custom
@@ -129,8 +136,13 @@ Creates a reveal.
 | --- | --- | --- |
 | `visible`<br>`bool` | **Required** | Whether the child is there. |
 | `child`<br>`Widget?` | **Required** | What to show. While it leaves, a null child keeps showing the last one. |
-| `transition`<br>`CTransition` | `CTransition.fade` | How it arrives and leaves. |
+| `transition`<br>`CTransition` | `CTransition.fade` | How it arrives, and how it leaves unless `exit` is set. |
+| `exit`<br>`CTransition?` | `null` | How it leaves. Defaults to a crisp, non-bouncing reverse of `transition`. |
+| `axis`<br>`Axis` | `Axis.vertical` | Which dimension opens and closes when `keepSpace` is false. |
+| `alignment`<br>`AlignmentGeometry?` | `null` | Where the child sits inside the space as it opens and closes.  Defaults to `AlignmentDirectional.topCenter` vertically, and `AlignmentDirectional.centerStart` horizontally. |
 | `keepSpace`<br>`bool` | `false` | Whether the child leaves a gap behind instead of closing it. |
+| `animateOnMount`<br>`bool` | `false` | Animate an initially visible child on its first appearance. |
+| `delay`<br>`Duration` | `Duration.zero` | Wait before showing the child. Hiding is always immediate. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 

@@ -57,6 +57,7 @@ Creates labels. Weekdays start with Monday, regardless of `firstWeekday`.
 | `hidePassword`<br>`String` | `'Hide password'` | Hides a password again. |
 | `increase`<br>`String` | `'Increase'` | Raises a number. |
 | `loading`<br>`String` | `'Loading'` | Something is on its way. |
+| `loadFailed`<br>`String` | `"Couldn't load"` | Loading failed without a more specific message. |
 | `more`<br>`String` | `'More'` | Shows hidden items. |
 | `newItems`<br>`String` | `'new'` | Read after a destination with a dot. |
 | `next`<br>`String` | `'Next'` | Goes forward. |
@@ -66,6 +67,7 @@ Creates labels. Weekdays start with Monday, regardless of `firstWeekday`.
 | `refresh`<br>`String` | `'Refresh'` | Loads new content. |
 | `remove`<br>`String` | `'Remove'` | Takes something away. |
 | `resize`<br>`String` | `'Resize'` | Changes the height of a sheet. |
+| `retry`<br>`String` | `'Retry'` | Tries a failed operation again. |
 | `search`<br>`String` | `'Search'` | Looks for something. |
 | `select`<br>`String` | `'Select'` | Chooses a row. |
 | `selectAll`<br>`String` | `'Select all'` | Chooses every row. |

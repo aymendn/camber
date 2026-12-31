@@ -14,7 +14,20 @@ final delete = await CDialog.confirm(
 );
 ```
 
-The result is `true` only when the user agrees.
+The result is `true` only when the user agrees. Pass `onConfirm` to run async work before closing: while it runs, the confirm button shows a spinner, cancel is disabled and the dialog can't be dismissed. Add `leading` (such as a [CIconBadge](icon-badge.md)) and `centered: true` for a centered confirmation.
+
+## Show a status
+
+```dart
+await CDialog.status(
+  context,
+  title: 'Payment sent',
+  description: 'A receipt is on its way.',
+  color: .success,
+);
+```
+
+`CDialog.status` centers a tinted [CIconBadge](icon-badge.md) above the title with one action button. Pass `leading` to replace the badge or `onConfirm` to run work before closing.
 
 ## Show anything
 
@@ -47,10 +60,12 @@ Creates the content. Open it with `show`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
+| `leading`<br>`Widget?` | `null` | Shown above the title, usually a `CIconBadge`. |
 | `title`<br>`String?` | `null` | What the dialog is about. |
 | `description`<br>`String?` | `null` | More detail. |
 | `child`<br>`Widget?` | `null` | Any other content. It scrolls if it doesn't fit. |
 | `actions`<br>`List<Widget>` | `const []` | Buttons, in reading order. |
+| `centered`<br>`bool` | `false` | Whether to center the icon, title, description and actions. |
 | `style`<br>`CDialogStyle?` | `null` | Changes the look of this dialog only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
