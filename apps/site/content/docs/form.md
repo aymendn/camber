@@ -17,11 +17,17 @@ CForm(
     children: [
       CTextField(
         label: 'Email',
-        validator: CValidators.email(),
+        validator: CValidators.all([
+          CValidators.required(),
+          CValidators.email(),
+        ]),
         onChanged: (value) => email = value,
       ),
       CTextField.password(
-        validator: CValidators.minLength(8),
+        validator: CValidators.all([
+          CValidators.required(),
+          CValidators.minLength(8),
+        ]),
         onChanged: (value) => password = value,
       ),
       const CButton.submit('Create account'),
@@ -34,7 +40,7 @@ Fields say what is wrong after the first try, then keep up while the user types.
 
 ## Check values
 
-`CValidators` has `required`, `email`, `minLength` and `pattern`, each with an optional message. Combine them with `all`. A validator is a function that returns what is wrong, or `null`:
+`CValidators` has `required`, `email`, `minLength`, `maxLength`, `min`, `max`, `match` and `pattern`, each with an optional message. All but `required` accept an empty field, so combine them with `all` when there has to be something. A validator is a function that returns what is wrong, or `null`:
 
 ```dart
 CNumberField(
@@ -53,7 +59,7 @@ Set `error` on the field. It stays until you remove it.
 
 ## Submit from elsewhere
 
-Pass a `CFormController` and call `submit`, `validate` or `reset`.
+Pass a `CFormController` and call `submit`, `validate` or `reset`. `isSubmitting` is true while `onSubmit` runs. Another `submit` in the meantime waits for the same one instead of sending twice.
 
 ## Add your own field
 

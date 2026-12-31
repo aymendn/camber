@@ -34,6 +34,12 @@ A back button appears when there is a page to go back to. Localize it with `sema
 
 Start a `CustomScrollView` with `CAppBar.sliver('Messages')`. Follow it with `SliverSafeArea(top: false, sliver: list)`.
 
+## Say more about the page
+
+`description` adds a short line below the title, such as "Online". `onBack` replaces what the back button does, and shows it even on the first page. `actionsSpacing` puts space between the actions.
+
+A bar also works without a scaffold. It is then as tall as it needs to be, with its `bottom` below it.
+
 ## API
 
 <Api name="CAppBar"/>

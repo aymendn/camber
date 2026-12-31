@@ -39,6 +39,12 @@ CTree(
 
 `onExpand` runs when a `lazy` row is first opened. The row shows progress while it waits.
 
+## Open and close it yourself
+
+A `CTreeController` opens and closes rows from your code, one by one or all at once. To own the open rows, pass `expanded` and change it in `onExpandedChanged`.
+
+The arrow opens a row and the rest of the row selects it. Without `onChanged`, the whole row opens it.
+
 ## API
 
 <Api name="CTree"/>
@@ -46,3 +52,5 @@ CTree(
 <Api name="CTreeNode"/>
 
 <Api name="CTreeStyle"/>
+
+<Api name="CTreeController"/>

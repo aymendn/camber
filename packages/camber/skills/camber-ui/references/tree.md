@@ -34,6 +34,12 @@ CTree(
 
 `onExpand` runs when a `lazy` row is first opened. The row shows progress while it waits.
 
+## Open and close it yourself
+
+A `CTreeController` opens and closes rows from your code, one by one or all at once. To own the open rows, pass `expanded` and change it in `onExpandedChanged`.
+
+The arrow opens a row and the rest of the row selects it. Without `onChanged`, the whole row opens it.
+
 ## API
 
 ### CTree
@@ -48,6 +54,9 @@ Creates a tree.
 | `value`<br>`T?` | `null` | The selected row. |
 | `onChanged`<br>`ValueChanged<T>?` | `null` | Called with the row that was pressed. Without it, pressing a row with others inside only opens it. |
 | `initiallyOpen`<br>`Set<T>` | `const {}` | The rows that start open. |
+| `expanded`<br>`Set<T>?` | `null` | The nodes that are open. With it, the tree no longer decides itself: store what `onExpandedChanged` reports. |
+| `onExpandedChanged`<br>`ValueChanged<Set<T>>?` | `null` | Called with all open nodes when one opens or closes. |
+| `controller`<br>`CTreeController<T>?` | `null` | Opens and closes nodes from your code. |
 | `onExpand`<br>`Future<List<CTreeNode<T>>> Function(T value)?` | `null` | Finds the rows inside of one that is `lazy`, when it is first opened. |
 | `style`<br>`CTreeStyle?` | `null` | Changes the look of this tree only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -81,5 +90,11 @@ Creates a partial style.
 | --- | --- | --- |
 | `item`<br>`CPartStyle?` | `null` | Each row. |
 | `indent`<br>`double?` | `null` | How much further in each level starts. |
+
+
+
+### CTreeController
+
+Opens and closes the nodes of a `CTree` from your code.
 
 

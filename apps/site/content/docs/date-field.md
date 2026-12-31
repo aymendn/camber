@@ -49,6 +49,10 @@ CDateField(
 
 For a time alone, use a [time field](docs/time-field/).
 
+## Write dates your way
+
+`format` turns a date into the text of the field. `minuteStep` limits the minutes when there is a time, and `presentation` picks a menu or a sheet on every device.
+
 ## API
 
 <Api name="CDateField"/>

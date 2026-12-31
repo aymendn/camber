@@ -48,6 +48,10 @@ The default duration is four seconds, and `null` keeps the toast. One with an ac
 
 `CToast.custom` shows any widget.
 
+## Place and clear them
+
+`align` moves a toast to a side on wide screens. `CToast.dismissAll(context)` closes all of them, for example when someone signs out. On touch screens, a tap opens the stack.
+
 ## API
 
 <Api name="CToast"/>

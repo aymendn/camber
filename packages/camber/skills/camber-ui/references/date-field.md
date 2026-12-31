@@ -44,6 +44,10 @@ CDateField(
 
 For a time alone, use a [time field](time-field.md).
 
+## Write dates your way
+
+`format` turns a date into the text of the field. `minuteStep` limits the minutes when there is a time, and `presentation` picks a menu or a sheet on every device.
+
 ## API
 
 ### CDateField
@@ -60,6 +64,7 @@ Picks a day. A null callback disables the field.
 | `lastDate`<br>`DateTime?` | `null` | The latest allowed day, inclusive. |
 | `isUnavailable`<br>`bool Function(DateTime day)?` | `null` | Days that cannot be chosen or crossed. |
 | `time`<br>`bool` | `false` | Whether to pick a time of the day as well. The value then has both. |
+| `minuteStep`<br>`int` | `1` | The minutes between two choices, when there is a `time`. |
 | `label`<br>`String?` | `null` | Shown above the field. |
 | `description`<br>`String?` | `null` | Shown below the field unless there is an error. |
 | `error`<br>`String?` | `null` | Explains the problem and highlights the field. |
@@ -69,6 +74,8 @@ Picks a day. A null callback disables the field.
 | `leading`<br>`Widget?` | `null` | Shown before the date. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls keyboard focus on the field. |
+| `format`<br>`String Function(DateTime day)?` | `null` | Writes a day in the field, in place of `CLabels.date`. With `time`, it writes that too. |
+| `presentation`<br>`CPresentation` | `CPresentation.adaptive` | Whether the calendar opens next to the field or as a sheet. |
 | `style`<br>`CDateFieldStyle?` | `null` | Changes the look of this field only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -92,6 +99,8 @@ Picks both ends of a range before closing the calendar.
 | `leading`<br>`Widget?` | `null` | Shown before the date. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls keyboard focus on the field. |
+| `format`<br>`String Function(DateTime day)?` | `null` | Writes a day in the field, in place of `CLabels.date`. With `time`, it writes that too. |
+| `presentation`<br>`CPresentation` | `CPresentation.adaptive` | Whether the calendar opens next to the field or as a sheet. |
 | `style`<br>`CDateFieldStyle?` | `null` | Changes the look of this field only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -107,5 +116,6 @@ Creates a partial style.
 | --- | --- | --- |
 | `field`<br>`CFieldStyle?` | `null` | The field. Every kind of field follows `CFieldStyle` in the theme. |
 | `calendar`<br>`CCalendarStyle?` | `null` | The calendar that opens. |
+| `timePicker`<br>`CTimePickerStyle?` | `null` | The wheels below it, when there is a time. |
 
 

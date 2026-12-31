@@ -38,6 +38,10 @@ CImage(
 )
 ```
 
+## Load it from anywhere
+
+`CImage.network`, `CImage.asset` and `CImage.memory` make the image for you. Set `gaplessPlayback: true` to keep the old picture until a new one is ready.
+
 ## API
 
 <Api name="CImage"/>

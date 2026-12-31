@@ -25,6 +25,10 @@ COtpField(
 
 Codes can be pasted, or filled in by the system. If verification fails, set `error` and let the user correct the code.
 
+## Fill it in
+
+`initialValue` is there from the start, for example from a link. `semanticLabel` says what the code is for, and `readOnly: true` only shows it.
+
 ## API
 
 <Api name="COtpField"/>

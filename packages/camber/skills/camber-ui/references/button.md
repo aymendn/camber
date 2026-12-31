@@ -68,6 +68,10 @@ Put the same style into the [theme](theming.md) to change every button.
 
 The label fades into a spinner while an action runs. It keeps its width and accessible name. Use `haptic: .none` to silence a button or set the [theme](theming.md) for the whole app.
 
+## Explain a button
+
+`hoverLabel` shows a few more words while a mouse rests on the button. `onLongPress` adds a second action. Since nobody can see that one, offer it somewhere else too.
+
 ## API
 
 ### CButton
@@ -92,6 +96,8 @@ Creates a button. It is disabled while `onPressed` is null.
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers instead of the label. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `onLongPress`<br>`VoidCallback?` | `null` | Called when held down. Offer the same in another place too, because it is hard to find. |
+| `hoverLabel`<br>`String?` | `null` | A short text shown while a mouse is over the button. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 #### CButton.icon
@@ -111,6 +117,8 @@ Creates a square button with only an icon. The `label` is for screen readers.
 | `style`<br>`CButtonStyle?` | `null` | Changes the look of this button only. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `onLongPress`<br>`VoidCallback?` | `null` | Called when held down. Offer the same in another place too, because it is hard to find. |
+| `hoverLabel`<br>`String?` | `null` | A short text shown while a mouse is over the button. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 #### CButton.submit
@@ -131,6 +139,9 @@ Creates the button that submits the `CForm` around it.
 | `style`<br>`CButtonStyle?` | `null` | Changes the look of this button only. |
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers instead of the label. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
+| `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `enabled`<br>`bool` | `true` | Whether `CButton.submit` can be pressed. For the others, leave out `onPressed`. |
+| `hoverLabel`<br>`String?` | `null` | A short text shown while a mouse is over the button. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 #### CButton.custom
@@ -151,6 +162,8 @@ Creates a button with any content.
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers instead of the label. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `onLongPress`<br>`VoidCallback?` | `null` | Called when held down. Offer the same in another place too, because it is hard to find. |
+| `hoverLabel`<br>`String?` | `null` | A short text shown while a mouse is over the button. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 

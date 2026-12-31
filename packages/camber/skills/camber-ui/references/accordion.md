@@ -27,6 +27,10 @@ Set `initiallyOpen: const {0}` to show the first item. Use `multiple: true` to k
 
 `onChanged` reports a set of open indexes. Keep titles meaningful when read alone and set `enabled: false` for unavailable sections.
 
+## Decide what is open
+
+Pass the open rows as `open` and change them in `onChanged` to control the accordion yourself. Set `collapsible: false` to always keep one row open.
+
 ## API
 
 ### CAccordion
@@ -41,6 +45,8 @@ Creates an accordion.
 | `variant`<br>`CAccordionVariant` | `CAccordionVariant.plain` | How the accordion sits on the page. |
 | `multiple`<br>`bool` | `false` | Whether several items can be open at once. Otherwise, opening one closes the other. |
 | `initiallyOpen`<br>`Set<int>` | `const {}` | The indexes of the items that start open. At most one, unless `multiple` is true. |
+| `open`<br>`Set<int>?` | `null` | The indexes of the open items. With it, the accordion no longer decides itself: store what `onChanged` reports. |
+| `collapsible`<br>`bool` | `true` | Whether the last open item can be closed too. |
 | `onChanged`<br>`ValueChanged<Set<int>>?` | `null` | Called with the indexes of the open items whenever that changes. |
 | `style`<br>`CAccordionStyle?` | `null` | Changes the look of this accordion only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -85,5 +91,6 @@ Creates a partial style.
 | `content`<br>`EdgeInsetsGeometry?` | `null` | The space around the content. It lines up with the title by default. |
 | `separator`<br>`CColor?` | `null` | The lines between items. Use `CColor.transparent` to remove them. |
 | `text`<br>`TextStyle?` | `null` | The font of plain text in the content. |
+| `variants`<br>`Map<CAccordionVariant, CAccordionStyle>?` | `null` | More changes for one variant. |
 
 

@@ -38,6 +38,25 @@ For onboarding and tight headers where numbered labels won't fit, use `CStepper.
 CStepper.dots(step: step, count: 4, onChanged: goToStep)
 ```
 
+## Go anywhere
+
+People can go back to a finished step. With `linear: false` they can go to any step, except the ones with `enabled: false`:
+
+```dart
+CStepper(
+  step: step,
+  linear: false,
+  onChanged: (value) => setState(() => step = value),
+  steps: const [
+    CStep('Cart', error: 'One item is gone'),
+    CStep('Payment'),
+    CStep('Done', enabled: false),
+  ],
+)
+```
+
+`icon` replaces the number of a step until it is done.
+
 ## API
 
 ### CStepper
@@ -52,6 +71,7 @@ Creates the steps.
 | `steps`<br>`List<CStep>` | **Required** | All steps, in order. Empty for `CStepper.dots`. |
 | `onChanged`<br>`ValueChanged<int>?` | `null` | Lets the user go back to a step that is done. Without it, the steps only show the progress. |
 | `axis`<br>`Axis` | `Axis.horizontal` | Next to each other, or below each other. |
+| `linear`<br>`bool` | `true` | Whether the steps have to be done in order. Turn it off to let the user go to any step. |
 | `semanticLabel`<br>`String?` | `null` | Names the stepper for screen readers. |
 | `style`<br>`CStepperStyle?` | `null` | Changes the look of these steps only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -65,6 +85,7 @@ Creates a compact row of dots where the active step stretches into a pill.
 | `step`<br>`int` | **Required** | The current step, starting with 0. Use the number of steps once all are done. |
 | `count`<br>`int` | **Required** |  |
 | `onChanged`<br>`ValueChanged<int>?` | `null` | Lets the user go back to a step that is done. Without it, the steps only show the progress. |
+| `linear`<br>`bool` | `true` | Whether the steps have to be done in order. Turn it off to let the user go to any step. |
 | `semanticLabel`<br>`String?` | `null` | Names the stepper for screen readers. |
 | `style`<br>`CStepperStyle?` | `null` | Changes the look of these steps only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -81,6 +102,9 @@ Creates a step.
 | --- | --- | --- |
 | `label`<br>`String` | **Required** | The name of the step. |
 | `description`<br>`String?` | `null` | More about it. |
+| `error`<br>`String?` | `null` | What is wrong in this step. Replaces the `description`. |
+| `icon`<br>`Widget?` | `null` | Replaces the number in the circle, for as long as the step is not done. |
+| `enabled`<br>`bool` | `true` | Whether the user can go to this step. |
 | `child`<br>`Widget?` | `null` | What to do in this step. Only shown for the current step of a vertical `CStepper`. |
 
 

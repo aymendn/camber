@@ -34,6 +34,10 @@ CSlider.range(
 
 Without a `label`, name the control with `semanticLabel`. Move expensive work such as saving to `onChangeEnd`.
 
+## Show the steps
+
+`ticks: true` marks every division. `error` and `validator` work as in any other field. Home, End, Page Up and Page Down move the slider from the keyboard.
+
 ## API
 
 ### CSlider
@@ -49,7 +53,11 @@ Creates a slider. It is disabled while `onChanged` is null.
 | `min`<br>`double` | `0` | The lowest value. |
 | `max`<br>`double` | `1` | The highest value. |
 | `divisions`<br>`int?` | `null` | Limits the slider to this many equal steps. |
+| `ticks`<br>`bool` | `false` | Whether to mark each of the `divisions` on the track. |
+| `onChangeStart`<br>`ValueChanged<double>?` | `null` | Called with the value from before when the user takes hold of a thumb. |
 | `onChangeEnd`<br>`ValueChanged<double>?` | `null` | Called when a drag or tap ends. |
+| `error`<br>`String?` | `null` | What is wrong with the value. Replaces the message of the `validator`. |
+| `validator`<br>`FormFieldValidator<double>?` | `null` | Checks the value when the `CForm` around it is submitted. |
 | `label`<br>`String?` | `null` | Shown above the slider. |
 | `format`<br>`String Function(double value)?` | `null` | Turns a value into text. It is shown next to the `label`, and read by screen readers, which hear a percentage otherwise. |
 | `color`<br>`CColor?` | `null` | The filled part. The accent by default. |
@@ -68,7 +76,11 @@ Creates a slider with two knobs, for the lowest and highest value.
 | `min`<br>`double` | `0` | The lowest value. |
 | `max`<br>`double` | `1` | The highest value. |
 | `divisions`<br>`int?` | `null` | Limits the slider to this many equal steps. |
+| `ticks`<br>`bool` | `false` | Whether to mark each of the `divisions` on the track. |
+| `onChangeStart`<br>`ValueChanged<(double, double)>?` | `null` |  |
 | `onChangeEnd`<br>`ValueChanged<(double, double)>?` | `null` |  |
+| `error`<br>`String?` | `null` | What is wrong with the value. Replaces the message of the `validator`. |
+| `validator`<br>`FormFieldValidator<(double, double)>?` | `null` |  |
 | `label`<br>`String?` | `null` | Shown above the slider. |
 | `format`<br>`String Function(double value)?` | `null` | Turns a value into text. It is shown next to the `label`, and read by screen readers, which hear a percentage otherwise. |
 | `color`<br>`CColor?` | `null` | The filled part. The accent by default. |

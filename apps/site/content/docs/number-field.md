@@ -27,6 +27,21 @@ Use an `int` for whole quantities. For a `double`, set `decimals: 2` and `step: 
 
 `compact: true` hides the visible label. Provide `semanticLabel` so a screen reader can distinguish the quantity controls on different rows.
 
+## Leave it empty
+
+`value` can be null. Then the field shows its `placeholder`, and the buttons start from zero or the smallest number. `prefixText` and `suffixText` stay around the number, such as a currency or a unit:
+
+```dart
+CNumberField<int>(
+  label: 'Weight',
+  value: weight,
+  placeholder: '0',
+  suffixText: 'kg',
+  onCleared: () => setState(() => weight = null),
+  onChanged: (value) => setState(() => weight = value),
+)
+```
+
 ## API
 
 <Api name="CNumberField"/>

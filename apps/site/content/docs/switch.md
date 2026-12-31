@@ -25,6 +25,10 @@ Use the setting name in both states. Tapping the label also toggles the switch. 
 
 Set `onChanged` to `null` while a change is pending. If saving fails, restore the prior value and explain the failure. For choices that wait for a form submission, use a [checkbox](docs/checkbox/).
 
+## Use another label
+
+`CSwitch.custom` takes any widget as its label. `size` changes how large the switch is.
+
 ## API
 
 <Api name="CSwitch"/>

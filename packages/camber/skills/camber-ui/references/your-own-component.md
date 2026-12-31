@@ -125,6 +125,7 @@ Creates a pressable. It is disabled while `onPressed` is null.
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `onLongPress`<br>`VoidCallback?` | `null` | Called when held down. It needs an `onPressed` too. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 #### CPressable.child
@@ -144,6 +145,7 @@ Press feedback for content that looks the same in every state.
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `onLongPress`<br>`VoidCallback?` | `null` | Called when held down. It needs an `onPressed` too. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 

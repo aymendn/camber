@@ -38,6 +38,10 @@ Use distinct values and make sure the current one exists. `onChanged` also fires
 
 Use `badge: 0` for a dot, a positive count for a number or `null` to hide it. `semanticLabel` replaces both the spoken title and count.
 
+## Show fewer labels
+
+`labelVisibility: .selected` shows only the label of the current section, and `.never` makes the bar lower. Screen readers read all of them either way.
+
 ## API
 
 ### CNavigationBar
@@ -52,6 +56,7 @@ Creates a bottom bar. A wide `CScaffold` shows it as a rail.
 | `onChanged`<br>`ValueChanged<T>` | **Required** | Also called on reselect. A `CScaffold` then scrolls its page to the top by itself. |
 | `destinations`<br>`List<CDestination<T>>` | **Required** | The sections in reading order, each with a distinct value. |
 | `variant`<br>`CNavigationBarVariant` | `CNavigationBarVariant.attached` | Whether the bar rests against the bottom edge or floats as a pill. |
+| `labelVisibility`<br>`CLabelVisibility` | `CLabelVisibility.always` | Which destinations show their label. |
 | `style`<br>`CNavigationBarStyle?` | `null` | Changes the look of this bar only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -98,5 +103,17 @@ Creates a partial style.
 | `badge`<br>`CBadgeStyle?` | `null` | Dots and counts. |
 | `margin`<br>`EdgeInsetsGeometry?` | `null` | The space around a `CNavigationBarVariant.floating` bar. |
 | `maxWidth`<br>`double?` | `null` | The width of a `CNavigationBarVariant.floating` bar on wide screens. |
+| `variants`<br>`Map<CNavigationBarVariant, CNavigationBarStyle>?` | `null` | More changes for one variant. |
 
+
+
+### CLabelVisibility
+
+Which destinations of a `CNavigationBar` show their label. Screen readers always read it.
+
+| Value | Meaning |
+| --- | --- |
+| `always` | All of them. |
+| `selected` | Only the selected one. |
+| `never` | None, so that the bar is lower. |
 

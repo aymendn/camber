@@ -55,6 +55,10 @@ CTimePicker(
 )
 ```
 
+## Pick a clock
+
+It follows the device. `use24HourFormat` decides for everyone.
+
 ## API
 
 <Api name="CTimeField"/>

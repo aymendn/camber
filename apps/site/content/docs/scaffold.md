@@ -107,6 +107,14 @@ const CThemeData(styles: [CScaffoldStyle(spacing: 12, maxWidth: 800)])
 
 The scaffold requests transparent system bars and picks icon brightness from its background even without an app bar. An app bar can choose a different status bar brightness over its cover.
 
+## Refresh from code
+
+`onRefresh` adds pull to refresh. A `refreshController` starts the same thing from a button. See [pull to refresh](docs/pull-to-refresh/).
+
+## Let the keyboard cover the page
+
+The page gets shorter for the keyboard. Set `resizeToAvoidBottomInset: false` when it should stay, for example behind a map.
+
 ## API
 
 <Api name="CScaffold"/>

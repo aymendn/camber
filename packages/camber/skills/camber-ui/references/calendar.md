@@ -38,6 +38,10 @@ const CThemeData(
 
 Move with the arrow keys and select with Enter or Space. Page Up and Page Down change months. Hold Shift to change years. Alt+Up opens the month or year chooser.
 
+## Draw your own days
+
+`dayBuilder` gets each day and its number, for example to put a price below it. `displayedMonth` and `onMonthChanged` control which month is shown.
+
 ## API
 
 ### CCalendar
@@ -53,6 +57,9 @@ Picks one day. A null callback disables selection.
 | `firstDate`<br>`DateTime?` | `null` | The earliest allowed day, inclusive. |
 | `lastDate`<br>`DateTime?` | `null` | The latest allowed day, inclusive. |
 | `isUnavailable`<br>`bool Function(DateTime day)?` | `null` | Days that cannot be chosen or crossed. A tap past one starts a new range. |
+| `displayedMonth`<br>`DateTime?` | `null` | Any day of the month to show. By default, it starts with the one of the value. Changing it turns the page. |
+| `onMonthChanged`<br>`ValueChanged<DateTime>?` | `null` | Called with the first day of the month that came into view. |
+| `dayBuilder`<br>`Widget Function(BuildContext context, DateTime day, Widget number)?` | `null` | Builds the content of a day around its number, for example to add a dot. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls keyboard focus for the whole grid. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
 | `style`<br>`CCalendarStyle?` | `null` | Changes the look of this calendar only. |
@@ -69,6 +76,9 @@ Picks both ends in either order. Reports only complete ranges.
 | `firstDate`<br>`DateTime?` | `null` | The earliest allowed day, inclusive. |
 | `lastDate`<br>`DateTime?` | `null` | The latest allowed day, inclusive. |
 | `isUnavailable`<br>`bool Function(DateTime day)?` | `null` | Days that cannot be chosen or crossed. A tap past one starts a new range. |
+| `displayedMonth`<br>`DateTime?` | `null` | Any day of the month to show. By default, it starts with the one of the value. Changing it turns the page. |
+| `onMonthChanged`<br>`ValueChanged<DateTime>?` | `null` | Called with the first day of the month that came into view. |
+| `dayBuilder`<br>`Widget Function(BuildContext context, DateTime day, Widget number)?` | `null` | Builds the content of a day around its number, for example to add a dot. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls keyboard focus for the whole grid. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
 | `style`<br>`CCalendarStyle?` | `null` | Changes the look of this calendar only. |
@@ -111,7 +121,10 @@ Creates labels. Weekdays start with Monday, regardless of `firstWeekday`.
 | `noResults`<br>`String` | `'No results'` | A search found nothing. |
 | `ok`<br>`String` | `'OK'` | Agrees in a dialog. |
 | `previous`<br>`String` | `'Previous'` | Goes back. |
+| `pullToRefresh`<br>`String` | `'Pull to refresh'` | Shown while a list is pulled down, but not far enough yet. |
 | `refresh`<br>`String` | `'Refresh'` | Loads new content. |
+| `refreshing`<br>`String` | `'Refreshing…'` | New content is loading. |
+| `releaseToRefresh`<br>`String` | `'Release to refresh'` | Shown once a list is pulled down far enough. |
 | `remove`<br>`String` | `'Remove'` | Takes something away. |
 | `resize`<br>`String` | `'Resize'` | Changes the height of a sheet. |
 | `retry`<br>`String` | `'Retry'` | Tries a failed operation again. |
@@ -126,7 +139,17 @@ Creates labels. Weekdays start with Monday, regardless of `firstWeekday`.
 | `showPassword`<br>`String` | `'Show password'` | Makes a password readable. |
 | `hour`<br>`String` | `'Hour'` | The hour of a time. |
 | `minute`<br>`String` | `'Minute'` | The minute of a time. |
+| `brightness`<br>`String` | `'Brightness'` | How light a color is. |
+| `hex`<br>`String` | `'Hex'` | The code of a color, such as FF8800. |
+| `hue`<br>`String` | `'Hue'` | Which color of the rainbow it is. |
+| `opacity`<br>`String` | `'Opacity'` | How much a color covers what is behind it. |
+| `saturation`<br>`String` | `'Saturation'` | How strong a color is. |
+| `sortedAscending`<br>`String` | `'Sorted ascending'` | A column with the lowest value first. |
+| `sortedDescending`<br>`String` | `'Sorted descending'` | A column with the highest value first. |
+| `firstPage`<br>`String` | `'First page'` | Goes to the first page of a list. |
+| `lastPage`<br>`String` | `'Last page'` | Goes to the last page of a list. |
 | `formatNumber`<br>`String Function(int value)` | `_decimal` | Writes days and years. |
+| `pageNumber`<br>`String Function(String number)` | `_page` | Names one page of a list for screen readers. Gets its number as text. |
 
 The nearest theme's labels, or English.
 

@@ -20,6 +20,10 @@ Choose a preferred `side` and `align`. It flips when there is no room. Use `gap`
 
 From inside `content`, call `CPopupController.of(context).close()` after a choice. Give longer forms a [bottom sheet](bottom-sheet.md) so there is room for the keyboard.
 
+## Taps outside
+
+A tap outside only closes the panel. Set `consumeOutsideTaps: false` to let it reach what is below as well. For a list that scrolls by itself, set `childScrolls: true`.
+
 ## API
 
 ### CPopover
@@ -37,6 +41,10 @@ Creates a popover.
 | `align`<br>`CAlign` | `CAlign.center` | How the popover lines up with the button. |
 | `gap`<br>`double` | `8` | The space between the button and the popover. |
 | `takesFocus`<br>`bool` | `true` | Move keyboard focus into the panel when opened. |
+| `consumeOutsideTaps`<br>`bool` | `true` | Whether a tap elsewhere only closes the panel. Otherwise it also reaches what is there. |
+| `childScrolls`<br>`bool` | `false` | Whether the content scrolls by itself, like a list. It then has no padding around it. |
+| `onOpen`<br>`VoidCallback?` | `null` | Called when it opens. |
+| `onClose`<br>`VoidCallback?` | `null` | Called when it starts to close. |
 | `style`<br>`CPopoverStyle?` | `null` | Changes the look of this popover only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

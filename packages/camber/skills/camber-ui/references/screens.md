@@ -59,7 +59,10 @@ class _SignInScreenState extends State<SignInScreen> {
           keyboardType: TextInputType.emailAddress,
           textInputAction: .next,
           autofillHints: const [AutofillHints.email],
-          validator: CValidators.email(),
+          validator: CValidators.all([
+            CValidators.required(),
+            CValidators.email(),
+          ]),
           onChanged: (value) => _email = value,
         ),
         CTextField.password(

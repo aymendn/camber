@@ -20,6 +20,18 @@ The last item is the current page, so it needs no `onPressed`.
 
 With more than `maxVisible` items, the ones in the middle move into a menu.
 
+## Icons and separators
+
+```dart
+CBreadcrumb(
+  separator: const Text('/'),
+  items: [
+    CCrumb('Home', leading: const Icon(houseIcon), onPressed: goHome),
+    const CCrumb('Orders'),
+  ],
+)
+```
+
 ## API
 
 ### CBreadcrumb
@@ -32,6 +44,7 @@ Creates a path.
 | --- | --- | --- |
 | `items`<br>`List<CCrumb>` | **Required** | The steps, from the top to the current page. |
 | `maxVisible`<br>`int` | `4` | How many steps to show at most. |
+| `separator`<br>`Widget?` | `null` | Between two steps, instead of the arrow, such as `Text('/')`. |
 | `style`<br>`CBreadcrumbStyle?` | `null` | Changes the look of this path only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -46,6 +59,7 @@ Creates a step.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `label`<br>`String` | **Required** | The name of the page. |
+| `leading`<br>`Widget?` | `null` | An icon before the label, such as a house. |
 | `onPressed`<br>`VoidCallback?` | `null` | Goes to the page. Leave it out for the current one. |
 
 

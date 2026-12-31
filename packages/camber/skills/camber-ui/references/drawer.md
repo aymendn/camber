@@ -25,6 +25,10 @@ It can be dragged back to its side, and closes with the back button and Escape. 
 
 The content scrolls when it is too tall. Set `childScrolls: true` when `child` is a list that scrolls itself.
 
+## Close it
+
+A drawer has a close button as long as it is `dismissible`. Set `closeButton` to decide for yourself. With `draggable: false`, it does not follow a finger, which helps when something inside is dragged.
+
 ## API
 
 ### CDrawer
@@ -39,7 +43,7 @@ Creates the content. Open it with `show`.
 | `description`<br>`String?` | `null` | More detail. |
 | `child`<br>`Widget?` | `null` | Any other content. It scrolls if it doesn't fit. |
 | `actions`<br>`List<Widget>` | `const []` | Buttons at the bottom, from top to bottom. They fill the width. |
-| `closeButton`<br>`bool` | `true` | Whether to show a button that closes the drawer. |
+| `closeButton`<br>`bool?` | `null` | Whether to show a button that closes the drawer. By default, there is one if the drawer is dismissible. |
 | `childScrolls`<br>`bool` | `false` | Whether `child` scrolls by itself, such as a `ListView`. It then goes up to the edges of the drawer. |
 | `style`<br>`CDrawerStyle?` | `null` | Changes the look of this drawer only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |

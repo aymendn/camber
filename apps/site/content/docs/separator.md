@@ -3,7 +3,7 @@ title: Separator
 group: Display
 order: 5
 description: "Draw a line between neighboring sections of content."
-example: showcase
+example: separator
 demo: 0
 ---
 

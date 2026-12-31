@@ -25,7 +25,7 @@ This shows two [avatars](docs/avatar/) followed by **+2**. The count has its own
 
 ## Fit the available space
 
-`extent` sets the diameter including the ring. `overlap` sets how much neighboring portraits share. The group scales down to fit narrow spaces. Set `ring` to match the surface behind the group, such as `.surface` on a card.
+`size` makes the group 32, 40 or 52 high. `extent` sets any other diameter including the ring. `overlap` sets how much neighboring portraits share. The group scales down to fit narrow spaces. Set `ring` to match the surface behind the group, such as `.surface` on a card. Portraits and their initials scale to fit, and the ring follows their corners. Set `reverse: true` to put the first portrait in front.
 
 ## Customize the count
 
@@ -38,6 +38,20 @@ CAvatarGroup(
 
 The builder receives the number of hidden people. Its result is clipped to the same circle as a portrait.
 
+## Show everybody
+
+```dart
+CAvatarGroup(
+  semanticLabel: 'Members',
+  onOverflowPressed: showMembers,
+  children: members,
+)
+```
+
+`onOverflowPressed` makes the count a button. `semanticLabel` tells screen readers who these people are.
+
 ## API
 
 <Api name="CAvatarGroup"/>
+
+<Api name="CAvatarGroupStyle"/>

@@ -50,6 +50,10 @@ CContextMenu(
 
 Nobody sees that it is there, so offer the same actions somewhere else too.
 
+## Shortcuts and submenus
+
+`shortcut` shows keys next to an item, such as `Ctrl C`. It is only a hint, so listen for the keys yourself. Use `exclusive: true` when only one of several `selected` items can be on. `onOpen` and `onClose` tell you about the menu.
+
 ## API
 
 <Api name="CMenu"/>

@@ -34,8 +34,27 @@ CCarousel(
 
 It pauses while someone touches it or points at it, and does not start when the device asks for less motion.
 
+## Many slides
+
+`CCarousel.builder` builds slides when they are needed. `height` replaces `aspectRatio`, and `arrows: .always` keeps the arrows visible for everyone:
+
+```dart
+CCarousel.builder(
+  itemCount: photos.length,
+  itemBuilder: (context, index) => PhotoCard(photos[index]),
+  height: 200,
+  arrows: .always,
+)
+```
+
+A `CCarouselController` moves it from your code.
+
 ## API
 
 <Api name="CCarousel"/>
 
 <Api name="CCarouselStyle"/>
+
+<Api name="CCarouselController"/>
+
+<Api name="CCarouselArrows"/>

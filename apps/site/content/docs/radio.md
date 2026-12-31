@@ -47,6 +47,10 @@ CRadioGroup.custom(
 
 Tab into the group, then use the arrow keys to move between options. Disable one choice with `enabled: false` or the group with `onChanged: null`.
 
+## Next to each other
+
+`axis: .horizontal` puts short options on one line, and wraps them when there is no more room.
+
 ## API
 
 <Api name="CRadioGroup"/>

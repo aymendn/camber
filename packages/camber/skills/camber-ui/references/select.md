@@ -72,6 +72,10 @@ CSelect(
 
 With `onCleared`, there is a button to empty the field. `footer` puts something below the options, such as a button to add one.
 
+## Build your own options
+
+`optionBuilder` draws an option in the list, and `selectedBuilder` what the field shows. `searchFilter` decides what fits a search, and `searchDebounce` how long to wait before `onSearch`. With many choices, `maxVisibleTags` shows the first ones and counts the rest.
+
 ## API
 
 ### CSelect
@@ -93,6 +97,10 @@ Creates a select. It is disabled while `onChanged` is null.
 | `leading`<br>`Widget?` | `null` | Shown before the text. Replaced by the one of the chosen option, if it has one. |
 | `searchable`<br>`bool` | `false` | Whether to show a search field above the options. |
 | `onSearch`<br>`COptionSearch<T>?` | `null` | Finds options somewhere else, such as on your server. Implies `searchable`.  It waits until the user stops typing, and drops answers that come too late. While nothing is typed, `options` are shown, or what this returns for an empty text if there are none. If it throws, the menu shows an error with a retry button. |
+| `searchFilter`<br>`bool Function(COption<T> option, String query)?` | `null` | Whether an option matches what was typed, when `searchable`. By default, its label has to contain it. |
+| `searchDebounce`<br>`Duration` | `const Duration(milliseconds: 250)` | How long to wait for the next letter before calling `onSearch`. |
+| `optionBuilder`<br>`Widget Function(BuildContext context, COption<T> option)?` | `null` | Builds an option in the list, in place of its label and description. Screen readers still say those. |
+| `selectedBuilder`<br>`Widget Function(BuildContext context, List<COption<T>> selected)?` | `null` | Builds what the field shows for the selected options. |
 | `loading`<br>`bool` | `false` | Whether `options` are currently loading. Shows a spinner in the field and inside the options panel. |
 | `optionsError`<br>`String?` | `null` | Shown inside the options panel when loading `options` failed. |
 | `onRetry`<br>`FutureOr<void> Function()?` | `null` | Called from the retry button when `optionsError` is shown. |
@@ -121,12 +129,17 @@ Creates a select where any number of options can be chosen, up to `max`.
 | `leading`<br>`Widget?` | `null` | Shown before the text. Replaced by the one of the chosen option, if it has one. |
 | `searchable`<br>`bool` | `false` | Whether to show a search field above the options. |
 | `onSearch`<br>`COptionSearch<T>?` | `null` | Finds options somewhere else, such as on your server. Implies `searchable`.  It waits until the user stops typing, and drops answers that come too late. While nothing is typed, `options` are shown, or what this returns for an empty text if there are none. If it throws, the menu shows an error with a retry button. |
+| `searchFilter`<br>`bool Function(COption<T> option, String query)?` | `null` | Whether an option matches what was typed, when `searchable`. By default, its label has to contain it. |
+| `searchDebounce`<br>`Duration` | `const Duration(milliseconds: 250)` | How long to wait for the next letter before calling `onSearch`. |
+| `optionBuilder`<br>`Widget Function(BuildContext context, COption<T> option)?` | `null` | Builds an option in the list, in place of its label and description. Screen readers still say those. |
+| `selectedBuilder`<br>`Widget Function(BuildContext context, List<COption<T>> selected)?` | `null` | Builds what the field shows for the selected options. |
 | `loading`<br>`bool` | `false` | Whether `options` are currently loading. Shows a spinner in the field and inside the options panel. |
 | `optionsError`<br>`String?` | `null` | Shown inside the options panel when loading `options` failed. |
 | `onRetry`<br>`FutureOr<void> Function()?` | `null` | Called from the retry button when `optionsError` is shown. |
 | `onCleared`<br>`VoidCallback?` | `null` | Shows a button to choose nothing again, and is called when it is pressed. |
 | `footer`<br>`Widget?` | `null` | Shown below the options, such as a `CMenuItem('Create new…')`. |
 | `max`<br>`int?` | `null` | The most options that can be chosen. |
+| `maxVisibleTags`<br>`int?` | `null` | How many selected options to show. The rest becomes a number. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
 | `presentation`<br>`CPresentation` | `CPresentation.adaptive` | Where the options show up. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
@@ -173,5 +186,7 @@ Creates a partial style.
 | `field`<br>`CFieldStyle?` | `null` | The field that opens the options. |
 | `menu`<br>`CMenuStyle?` | `null` | The options. |
 | `tag`<br>`CPartStyle?` | `null` | Each choice in the field of a `CSelect.multiple`. |
+| `sheet`<br>`CSheetStyle?` | `null` | The sheet with the options, on a phone. |
+| `searchField`<br>`CFieldStyle?` | `null` | The field to search in. |
 
 

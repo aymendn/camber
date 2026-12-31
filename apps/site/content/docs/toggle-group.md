@@ -43,8 +43,28 @@ The labels become tooltips, and screen readers still read them.
 
 For exactly one choice, use [tabs](docs/tabs/) or a [radio group](docs/radio/).
 
+## Allow at most one
+
+`CToggleGroup.single` has one value or null. Pressing the one that is on turns it off:
+
+```dart
+CToggleGroup.single(
+  value: align,
+  onChanged: (value) => setState(() => align = value),
+  variant: .outline,
+  options: const [
+    COption('Left', value: 'left'),
+    COption('Right', value: 'right'),
+  ],
+)
+```
+
+`variant` is `.ghost`, `.soft` or `.outline`, and `axis: .vertical` puts the buttons below each other.
+
 ## API
 
 <Api name="CToggleGroup"/>
 
 <Api name="CToggleGroupStyle"/>
+
+<Api name="CToggleGroupVariant"/>

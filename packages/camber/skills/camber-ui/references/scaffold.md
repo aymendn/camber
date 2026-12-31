@@ -102,6 +102,14 @@ const CThemeData(styles: [CScaffoldStyle(spacing: 12, maxWidth: 800)])
 
 The scaffold requests transparent system bars and picks icon brightness from its background even without an app bar. An app bar can choose a different status bar brightness over its cover.
 
+## Refresh from code
+
+`onRefresh` adds pull to refresh. A `refreshController` starts the same thing from a button. See [pull to refresh](pull-to-refresh.md).
+
+## Let the keyboard cover the page
+
+The page gets shorter for the keyboard. Set `resizeToAvoidBottomInset: false` when it should stay, for example behind a map.
+
 ## API
 
 ### CScaffold
@@ -121,11 +129,13 @@ Creates a page from a few `children`, below each other.  The page scrolls when t
 | `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
 | `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
 | `onRefresh`<br>`Future<void> Function()?` | `null` | Adds pull to refresh. |
+| `refreshController`<br>`CRefreshController?` | `null` | Refreshes from code, such as a button. Needs `onRefresh`. |
 | `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the page. |
 | `align`<br>`MainAxisAlignment` | `MainAxisAlignment.start` | Where the content goes on a page it doesn't fill. |
 | `padding`<br>`EdgeInsetsGeometry?` | `null` | Replaces the padding of `style`. |
 | `spacing`<br>`double?` | `null` | Replaces the spacing of `style`. |
 | `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `resizeToAvoidBottomInset`<br>`bool` | `true` | Whether the page gets shorter to make room for the keyboard. Otherwise, the keyboard covers the end of it. |
 | `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -151,10 +161,12 @@ Creates a page with any number of rows. Only visible ones are built.  It shows `
 | `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
 | `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
 | `onRefresh`<br>`Future<void> Function()?` | `null` | Adds pull to refresh. |
+| `refreshController`<br>`CRefreshController?` | `null` | Refreshes from code, such as a button. Needs `onRefresh`. |
 | `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the page. |
 | `padding`<br>`EdgeInsetsGeometry?` | `null` | Replaces the padding of `style`. |
 | `spacing`<br>`double?` | `null` | Replaces the spacing of `style`. |
 | `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `resizeToAvoidBottomInset`<br>`bool` | `true` | Whether the page gets shorter to make room for the keyboard. Otherwise, the keyboard covers the end of it. |
 | `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -173,10 +185,12 @@ Creates a page from `slivers`.  They get the same padding and spacing as other p
 | `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
 | `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
 | `onRefresh`<br>`Future<void> Function()?` | `null` | Adds pull to refresh. |
+| `refreshController`<br>`CRefreshController?` | `null` | Refreshes from code, such as a button. Needs `onRefresh`. |
 | `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the page. |
 | `padding`<br>`EdgeInsetsGeometry?` | `null` | Replaces the padding of `style`. |
 | `spacing`<br>`double?` | `null` | Replaces the spacing of `style`. |
 | `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `resizeToAvoidBottomInset`<br>`bool` | `true` | Whether the page gets shorter to make room for the keyboard. Otherwise, the keyboard covers the end of it. |
 | `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -195,6 +209,7 @@ Creates a page around any `child`, without scrolling or padding.  The child fill
 | `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
 | `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
 | `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `resizeToAvoidBottomInset`<br>`bool` | `true` | Whether the page gets shorter to make room for the keyboard. Otherwise, the keyboard covers the end of it. |
 | `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

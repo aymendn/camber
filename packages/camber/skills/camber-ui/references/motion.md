@@ -17,7 +17,7 @@ const CThemeData(
 )
 ```
 
-`press` is for presses and toggles, `move` for sheets, bars and other large things, and `pop` for badges and indicators. `page`, `dialog` and `menu` decide how those arrive.
+`press` is for presses and toggles, `move` for sheets, bars and other large things, and `pop` for badges and indicators. `page`, `dialog` and `menu` decide how those arrive. Dialogs, drawers and sheets use the theme around the context that opens them. `speed` changes these movements, but not things that loop, such as a spinner.
 
 ## Describe how something arrives
 

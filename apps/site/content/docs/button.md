@@ -73,6 +73,10 @@ Put the same style into the [theme](docs/theming/) to change every button.
 
 The label fades into a spinner while an action runs. It keeps its width and accessible name. Use `haptic: .none` to silence a button or set the [theme](docs/theming/) for the whole app.
 
+## Explain a button
+
+`hoverLabel` shows a few more words while a mouse rests on the button. `onLongPress` adds a second action. Since nobody can see that one, offer it somewhere else too.
+
 ## API
 
 <Api name="CButton"/>

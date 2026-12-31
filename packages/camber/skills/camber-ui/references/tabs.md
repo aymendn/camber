@@ -35,6 +35,14 @@ CTabView(
 
 Use `expand: true` to fill available width. Keep labels short and test the longest translation with enlarged text. Set `enabled: false` on a tab that cannot be opened.
 
+## Use the keyboard
+
+The row is one stop for the Tab key. The arrow keys, Home and End select another tab.
+
+## Change the size or color
+
+`size` is `.sm`, `.md` or `.lg`. `color` fills the segment, or colors the line of `.underline`. In the theme, `CTabsStyle.variants` and `CTabsStyle.sizes` change only some of them.
+
 ## API
 
 ### CTabs
@@ -49,6 +57,8 @@ Creates a row of tabs.
 | `onChanged`<br>`ValueChanged<T>` | **Required** | Called with the newly selected tab. |
 | `tabs`<br>`List<CTab<T>>` | **Required** | The tabs, in reading order. |
 | `variant`<br>`CTabsVariant` | `CTabsVariant.segmented` | How the selected tab is marked. |
+| `size`<br>`CSize` | `CSize.md` | How large the tabs are. |
+| `color`<br>`CColor?` | `null` | The color of the segment, or of the line under the selected tab. |
 | `expand`<br>`bool` | `false` | Whether to fill the available width with equally wide tabs. Otherwise the row scrolls when it doesn't fit. |
 | `style`<br>`CTabsStyle?` | `null` | Changes the look of these tabs only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -104,5 +114,7 @@ Creates a partial style.
 | `track`<br>`CPartStyle?` | `null` | The box around the tabs. For `CTabsVariant.underline`, its background is the line below them. |
 | `tab`<br>`CPartStyle?` | `null` | The label of each tab. |
 | `indicator`<br>`CPartStyle?` | `null` | The segment, or the line under the selected tab. |
+| `sizes`<br>`Map<CSize, CTabsStyle>?` | `null` | More changes for one size. |
+| `variants`<br>`Map<CTabsVariant, CTabsStyle>?` | `null` | More changes for one variant. |
 
 

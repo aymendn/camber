@@ -20,6 +20,10 @@ COtpField(
 
 Codes can be pasted, or filled in by the system. If verification fails, set `error` and let the user correct the code.
 
+## Fill it in
+
+`initialValue` is there from the start, for example from a link. `semanticLabel` says what the code is for, and `readOnly: true` only shows it.
+
 ## API
 
 ### COtpField
@@ -33,13 +37,16 @@ Creates a code field.
 | `length`<br>`int` | `6` | How many characters the code has. |
 | `groupLength`<br>`int?` | `null` | How many characters to show before a dash, such as 3 for `123-456`. Null for no dashes. |
 | `controller`<br>`TextEditingController?` | `null` | Holds the code. The field makes its own if there is none. |
+| `initialValue`<br>`String?` | `null` | The code to start with, without a `controller`. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
 | `label`<br>`String?` | `null` | Shown above the field. |
 | `description`<br>`String?` | `null` | Shown below the field, unless there is an `error`. |
 | `error`<br>`String?` | `null` | What is wrong with the code. Also highlights the field. |
 | `validator`<br>`FormFieldValidator<String>?` | `null` | Returns what is wrong with the code, or null. See `CValidators`. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
+| `semanticLabel`<br>`String?` | `null` | Names the field for screen readers. By default, they read the `label`. |
 | `enabled`<br>`bool` | `true` | Whether the field can be used. |
+| `readOnly`<br>`bool` | `false` | Whether the code can only be read and copied. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
 | `obscureText`<br>`bool` | `false` | Whether to hide the code, for PINs. |
 | `digitsOnly`<br>`bool` | `true` | Whether to accept only 0 to 9, or any letter as well. |

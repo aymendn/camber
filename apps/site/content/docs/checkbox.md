@@ -36,8 +36,31 @@ CCheckbox(
 
 Use `CCheckbox.custom` for a label with links. A null `onChanged` disables the control.
 
+## Ask for several things
+
+A `CCheckboxGroup` has one label, one error and one value for all of its boxes:
+
+```dart
+CCheckboxGroup(
+  label: 'Notify me about',
+  value: topics,
+  validator: CValidators.required('Pick at least one'),
+  onChanged: (value) => setState(() => topics = value),
+  options: const [
+    COption('Comments', value: 'comments'),
+    COption('Mentions', value: 'mentions'),
+  ],
+)
+```
+
+`controlLast: true` puts the boxes at the end of the line, as in a list of settings.
+
 ## API
 
 <Api name="CCheckbox"/>
 
 <Api name="CCheckboxStyle"/>
+
+<Api name="CCheckboxGroup"/>
+
+<Api name="CCheckboxGroupStyle"/>

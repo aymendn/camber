@@ -45,6 +45,10 @@ CContextMenu(
 
 Nobody sees that it is there, so offer the same actions somewhere else too.
 
+## Shortcuts and submenus
+
+`shortcut` shows keys next to an item, such as `Ctrl C`. It is only a hint, so listen for the keys yourself. Use `exclusive: true` when only one of several `selected` items can be on. `onOpen` and `onClose` tell you about the menu.
+
 ## API
 
 ### CMenu
@@ -61,6 +65,8 @@ Creates a menu.
 | `side`<br>`CSide` | `CSide.bottom` | Which side to open on, if there is room. |
 | `align`<br>`CAlign` | `CAlign.start` | How the menu lines up with the button. |
 | `gap`<br>`double` | `6` | The space between the button and the menu. |
+| `onOpen`<br>`VoidCallback?` | `null` | Called when the menu opens. |
+| `onClose`<br>`VoidCallback?` | `null` | Called when the menu starts to close. |
 | `style`<br>`CMenuStyle?` | `null` | Changes the look of this menu only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -78,6 +84,8 @@ Adds a menu to `child`.
 | `child`<br>`Widget` | **Required** | What the menu is about. |
 | `controller`<br>`CPopupController?` | `null` | Opens and closes the menu from elsewhere. |
 | `enabled`<br>`bool` | `true` | Whether the menu opens. |
+| `onOpen`<br>`VoidCallback?` | `null` | Called when the menu opens. |
+| `onClose`<br>`VoidCallback?` | `null` | Called when the menu starts to close. |
 | `style`<br>`CMenuStyle?` | `null` | Changes the look of this menu only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -96,7 +104,9 @@ Creates an item. It is disabled while `onPressed` is null.
 | `leading`<br>`Widget?` | `null` | Shown before the label, usually an icon. |
 | `description`<br>`String?` | `null` | Shown below the label. |
 | `trailing`<br>`Widget?` | `null` | Shown at the end, such as a keyboard shortcut. |
+| `shortcut`<br>`String?` | `null` | The keys that do the same, like `⌘C`. Shown at the end, but not listened to. |
 | `selected`<br>`bool?` | `null` | Whether to show a check mark. Null for items that can't be checked. |
+| `exclusive`<br>`bool` | `false` | Whether selecting this one deselects the others, as screen readers say. |
 | `color`<br>`CColor?` | `null` | What the action means, such as `CColor.danger` for a destructive one. |
 | `closeOnPress`<br>`bool` | `true` | Whether the menu closes when this is pressed. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -128,6 +138,8 @@ Creates a submenu.
 | `label`<br>`String` | **Required** | What the items have in common. |
 | `items`<br>`List<Widget>` | **Required** | The items inside. |
 | `leading`<br>`Widget?` | `null` | Shown before the label, usually an icon. |
+| `enabled`<br>`bool` | `true` | Whether it can be opened. |
+| `open`<br>`bool` | `false` | Whether the items are visible at first. Changing it opens or closes them. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 

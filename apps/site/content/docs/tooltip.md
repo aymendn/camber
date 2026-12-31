@@ -25,6 +25,10 @@ Here the button already announces “Archive”. Leave `excludeFromSemantics` of
 
 Set `delay` for the hover wait and `side` for preferred placement. Keep required instructions visible. Use a [popover](docs/popover/) for interactive content.
 
+## Show a shortcut
+
+`shortcut` adds keys after the text. `CTooltip.rich` takes a `TextSpan` for text with several styles. Escape hides a tooltip, and `enabled: false` turns it off.
+
 ## API
 
 <Api name="CTooltip"/>

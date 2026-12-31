@@ -29,8 +29,29 @@ Wrap a child that already has the final dimensions. Inside a `CSkeletonGroup`, e
 
 For a single placeholder outside a group, pass `loading` directly or provide `width` and `height`. Use `radius` to match the loaded surface.
 
+## Start from a shape
+
+```dart
+const CSkeletonGroup(
+  child: Column(
+    children: [
+      CSkeleton.listTile(action: true),
+      CSkeleton.text(lines: 3),
+      CSkeleton.card(),
+      CSkeleton.circle(diameter: 48),
+    ],
+  ),
+)
+```
+
+## Change the movement
+
+`CSkeletonStyle(effect: .pulse)` fades instead of shimmering, and `.none` stands still. Pass it as `style` to a group or a single placeholder, or set it in the theme. With reduced motion, nothing moves.
+
 ## API
 
 <Api name="CSkeletonGroup"/>
 
 <Api name="CSkeleton"/>
+
+<Api name="CSkeletonStyle"/>

@@ -40,6 +40,14 @@ CTabView(
 
 Use `expand: true` to fill available width. Keep labels short and test the longest translation with enlarged text. Set `enabled: false` on a tab that cannot be opened.
 
+## Use the keyboard
+
+The row is one stop for the Tab key. The arrow keys, Home and End select another tab.
+
+## Change the size or color
+
+`size` is `.sm`, `.md` or `.lg`. `color` fills the segment, or colors the line of `.underline`. In the theme, `CTabsStyle.variants` and `CTabsStyle.sizes` change only some of them.
+
 ## API
 
 <Api name="CTabs"/>

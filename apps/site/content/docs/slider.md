@@ -39,6 +39,10 @@ CSlider.range(
 
 Without a `label`, name the control with `semanticLabel`. Move expensive work such as saving to `onChangeEnd`.
 
+## Show the steps
+
+`ticks: true` marks every division. `error` and `validator` work as in any other field. Home, End, Page Up and Page Down move the slider from the keyboard.
+
 ## API
 
 <Api name="CSlider"/>

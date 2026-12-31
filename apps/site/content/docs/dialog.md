@@ -55,6 +55,12 @@ Closing it without a choice returns `null`. With `dismissible: false`, only your
 
 Set `transition` for one dialog, or `CMotion.dialog` in the [theme](docs/motion/) for all of them.
 
+## Close it
+
+`closeButton: true` adds a button in the corner. A dialog that is not `dismissible` stays when the user taps outside of it, presses Escape or goes back. For a list that scrolls by itself, set `childScrolls: true`.
+
+Pass `useRootNavigator: false` to keep the dialog inside of a nested navigator.
+
 ## API
 
 <Api name="CDialog"/>

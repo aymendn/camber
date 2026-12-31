@@ -42,6 +42,10 @@ CRadioGroup.custom(
 
 Tab into the group, then use the arrow keys to move between options. Disable one choice with `enabled: false` or the group with `onChanged: null`.
 
+## Next to each other
+
+`axis: .horizontal` puts short options on one line, and wraps them when there is no more room.
+
 ## API
 
 ### CRadioGroup
@@ -60,6 +64,7 @@ Creates a group. All options are disabled while `onChanged` is null.
 | `error`<br>`String?` | `null` | What is wrong with the current choice. |
 | `validator`<br>`FormFieldValidator<T>?` | `null` | Returns what is wrong with the choice, or null. See `CValidators`. |
 | `color`<br>`CColor?` | `null` | The circle of the chosen option. The accent by default. |
+| `axis`<br>`Axis` | `Axis.vertical` | Whether the options are below or next to each other. Next to each other, they go on in the next line when there is no more room. |
 | `style`<br>`CRadioGroupStyle?` | `null` | Changes the look of this group only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -107,6 +112,7 @@ Creates an option.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `value`<br>`T` | **Required** | What this option stands for. |
+| `leading`<br>`Widget?` | `null` | An icon or avatar before the label. |
 | `label`<br>`String?` | `null` | Shown next to the circle. Pressing it also selects the option. |
 | `description`<br>`String?` | `null` | Shown below the `label`. |
 | `enabled`<br>`bool` | `true` | Whether this option can be selected. |

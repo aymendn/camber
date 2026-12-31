@@ -26,6 +26,10 @@ CChip('ana@example.com', onRemoved: removeAna)
 
 Use a `Wrap` with spacing so they can flow to another line. Choose `size: .sm` for a dense row and keep the meaning in the text.
 
+## Turn it off
+
+`enabled: false` fades a chip and ignores presses. `semanticLabel` replaces what screen readers say when the label alone is too short.
+
 ## API
 
 ### CChip
@@ -45,6 +49,9 @@ Creates a chip. It can be pressed if `onPressed` is given.
 | `onPressed`<br>`VoidCallback?` | `null` | Called when pressed. |
 | `onRemoved`<br>`VoidCallback?` | `null` | Shows a button to remove the chip, and is called when it is pressed. |
 | `selected`<br>`bool?` | `null` | Whether it is chosen. Null for chips that can't be. |
+| `enabled`<br>`bool` | `true` | Whether it can be used. It fades otherwise. |
+| `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
+| `semanticLabel`<br>`String?` | `null` | Read by screen readers instead of the `label`. |
 | `style`<br>`CChipStyle?` | `null` | Changes the look of this chip only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

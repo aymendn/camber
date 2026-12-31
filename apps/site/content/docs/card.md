@@ -28,6 +28,10 @@ Set `onPressed` when the card opens one destination. Leave it out for a card wit
 
 `.elevated` has a shadow, `.filled` is a quiet background for cards inside of cards, and `.outlined` has a line around it.
 
+## Pick a card
+
+`selected` marks a card in a group of choices, and `enabled: false` fades it. `media` goes to the edges above the title, such as a photo. Set `clip: true` when the content itself reaches the corners.
+
 ## API
 
 <Api name="CCard"/>

@@ -12,6 +12,8 @@ const CProgress(value: .6, label: 'Uploading', valueText: '3 of 5 files')
 
 Use a fraction from zero to one. Pass `null` while the total is unknown and switch to a fraction once you can measure it.
 
+A bar fills the width it is given, and is 200 wide where there is no limit, such as in a `Row`.
+
 ## Use a ring
 
 `CProgress.circle` accepts a central `child`. Give it a `semanticLabel` that identifies the task even when there is no visible label.
@@ -29,7 +31,7 @@ Creates a horizontal bar.
 | `value`<br>`double?` | **Required** | The fraction complete, or null while unknown. |
 | `label`<br>`String?` | `null` | Shown above the start of the bar. |
 | `valueText`<br>`String?` | `null` | Shown above the end and announced alongside the label. |
-| `color`<br>`CColor?` | `null` | The color of the fill. The accent by default. |
+| `color`<br>`CColor?` | `null` | The color of the fill. The accent by default. `CColor.neutral` uses the text color, because the track is gray already. |
 | `size`<br>`CSize` | `CSize.md` | Sets the thickness and circle diameter. |
 | `style`<br>`CProgressStyle?` | `null` | Changes the look of this indicator. |
 | `semanticLabel`<br>`String?` | `null` | Read in place of `label` by screen readers. |
@@ -43,7 +45,7 @@ Creates a ring with an optional centered `child`.
 | --- | --- | --- |
 | `value`<br>`double?` | **Required** | The fraction complete, or null while unknown. |
 | `child`<br>`Widget?` | `null` | An icon or short text inside the ring. |
-| `color`<br>`CColor?` | `null` | The color of the fill. The accent by default. |
+| `color`<br>`CColor?` | `null` | The color of the fill. The accent by default. `CColor.neutral` uses the text color, because the track is gray already. |
 | `size`<br>`CSize` | `CSize.md` | Sets the thickness and circle diameter. |
 | `style`<br>`CProgressStyle?` | `null` | Changes the look of this indicator. |
 | `semanticLabel`<br>`String?` | `null` | Read in place of `label` by screen readers. |
@@ -63,5 +65,6 @@ Creates a partial style.
 | `fill`<br>`CPartStyle?` | `null` | The completed part. |
 | `thickness`<br>`double?` | `null` | The bar height or ring width. |
 | `diameter`<br>`double?` | `null` | The outer diameter of a circle. |
+| `sizes`<br>`Map<CSize, CProgressStyle>?` | `null` | More changes for one size. |
 
 

@@ -50,6 +50,12 @@ Closing it without a choice returns `null`. With `dismissible: false`, only your
 
 Set `transition` for one dialog, or `CMotion.dialog` in the [theme](motion.md) for all of them.
 
+## Close it
+
+`closeButton: true` adds a button in the corner. A dialog that is not `dismissible` stays when the user taps outside of it, presses Escape or goes back. For a list that scrolls by itself, set `childScrolls: true`.
+
+Pass `useRootNavigator: false` to keep the dialog inside of a nested navigator.
+
 ## API
 
 ### CDialog
@@ -66,6 +72,8 @@ Creates the content. Open it with `show`.
 | `child`<br>`Widget?` | `null` | Any other content. It scrolls if it doesn't fit. |
 | `actions`<br>`List<Widget>` | `const []` | Buttons, in reading order. |
 | `centered`<br>`bool` | `false` | Whether to center the icon, title, description and actions. |
+| `closeButton`<br>`bool` | `false` | Whether there is a close button in the corner. |
+| `childScrolls`<br>`bool` | `false` | Whether `child` scrolls by itself, like a list. It has to shrink to what it needs, or have a height. |
 | `style`<br>`CDialogStyle?` | `null` | Changes the look of this dialog only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

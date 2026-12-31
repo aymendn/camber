@@ -77,6 +77,10 @@ CSelect(
 
 With `onCleared`, there is a button to empty the field. `footer` puts something below the options, such as a button to add one.
 
+## Build your own options
+
+`optionBuilder` draws an option in the list, and `selectedBuilder` what the field shows. `searchFilter` decides what fits a search, and `searchDebounce` how long to wait before `onSearch`. With many choices, `maxVisibleTags` shows the first ones and counts the rest.
+
 ## API
 
 <Api name="CSelect"/>

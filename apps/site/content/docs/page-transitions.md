@@ -29,6 +29,8 @@ CPageRoute<void>(
 )
 ```
 
+For a task of its own, such as writing a message, pass `fullscreenDialog: true`. With `.slide`, it comes up from the bottom. The page below only moves aside for a page that slides in from the side.
+
 To change every page, set `CMotion.page` in the [theme](docs/motion/).
 
 ## Named routes and routers

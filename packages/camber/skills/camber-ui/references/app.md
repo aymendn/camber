@@ -42,17 +42,31 @@ Changes fade by default. `transition: .reveal` grows from the last touch, and `.
 
 `CApp.router` takes the `routerConfig` of a package such as [go_router](go-router.md).
 
+## Name your pages
+
+`home` can be left out when `routes` has a page for `'/'`:
+
+```dart
+CApp(
+  routes: {'/': (_) => const HomePage(), '/orders': (_) => const OrdersPage()},
+  initialRoute: '/orders',
+  onUnknownRoute: (_) => CPageRoute(builder: (_) => const NotFoundPage()),
+)
+```
+
+`scrollBehavior` and `restorationScopeId` do the same as in Flutter's own apps. A `Hero` flies between pages without any setup.
+
 ## API
 
 ### CApp
 
 The start of an app: a theme, pages, and everything Flutter needs around them.
 
-Creates an app with a first page.
+Creates an app. Give its first page as `home`, or as `'/'` in `routes`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `home`<br>`Widget` | **Required** | The first page. |
+| `home`<br>`Widget?` | `null` | The first page. |
 | `theme`<br>`CThemeData?` | `null` | Your design. Null is Camber's default. |
 | `mode`<br>`CThemeMode` | `CThemeMode.system` | The mode to start with, such as the one you saved last time. |
 | `onModeChanged`<br>`ValueChanged<CThemeMode>?` | `null` | Called when something in the app sets `context.themeMode`. Save it here. |
@@ -62,6 +76,10 @@ Creates an app with a first page.
 | `navigatorObservers`<br>`List<NavigatorObserver>` | `const []` | Told about every page that opens and closes, such as for analytics. |
 | `routes`<br>`Map<String, WidgetBuilder>` | `const {}` | Pages by name, for `Navigator.pushNamed`. |
 | `onGenerateRoute`<br>`RouteFactory?` | `null` | Makes the page for a name that is not in `routes`. |
+| `onUnknownRoute`<br>`RouteFactory?` | `null` | Makes the page for a name that nothing else knows, such as "not found". |
+| `initialRoute`<br>`String?` | `null` | The name of the first page. The one the device asks for, or `'/'`, if you leave it out. |
+| `restorationScopeId`<br>`String?` | `null` | Turns on restoring the state of the app after the device closed it. |
+| `scrollBehavior`<br>`ScrollBehavior?` | `null` | How everything in the app scrolls, such as which devices can drag. |
 | `builder`<br>`TransitionBuilder?` | `null` | Wraps every page. It is inside of the theme. |
 | `locale`<br>`Locale?` | `null` | The language, instead of the one of the device. |
 | `supportedLocales`<br>`Iterable<Locale>` | `const [Locale('en', 'US')]` | The languages your app has. |
@@ -81,6 +99,8 @@ Creates an app for a router package, such as go_router.  Use `CPage` for its pag
 | `onModeChanged`<br>`ValueChanged<CThemeMode>?` | `null` | Called when something in the app sets `context.themeMode`. Save it here. |
 | `transition`<br>`CThemeTransition` | `CThemeTransition.fade` | How a change of theme is animated. |
 | `title`<br>`String` | `''` | The name of the app, for the device. |
+| `restorationScopeId`<br>`String?` | `null` | Turns on restoring the state of the app after the device closed it. |
+| `scrollBehavior`<br>`ScrollBehavior?` | `null` | How everything in the app scrolls, such as which devices can drag. |
 | `builder`<br>`TransitionBuilder?` | `null` | Wraps every page. It is inside of the theme. |
 | `locale`<br>`Locale?` | `null` | The language, instead of the one of the device. |
 | `supportedLocales`<br>`Iterable<Locale>` | `const [Locale('en', 'US')]` | The languages your app has. |

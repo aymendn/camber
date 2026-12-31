@@ -44,6 +44,10 @@ In a [form](form.md), set `validator`. Elsewhere, set `error` to explain how to 
 
 Start with `initialValue`. Pass a `TextEditingController` only when you need to change the text from outside.
 
+## Add a unit
+
+`prefixText` and `suffixText` stay around the text, such as `https://` or `per month`. They are not part of the value. `size` changes the height, and `onCleared` is called by the button of a `clearable` field.
+
 ## API
 
 ### CTextField
@@ -65,6 +69,7 @@ Creates a text field.
 | `trailing`<br>`Widget?` | `null` | Shown after the text, such as an icon or a small button. |
 | `clearable`<br>`bool` | `false` | Whether to show a button that empties the field. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
+| `size`<br>`CSize` | `CSize.md` | How large the field is. |
 | `enabled`<br>`bool` | `true` | Whether the field can be used. |
 | `readOnly`<br>`bool` | `false` | Whether the text can be selected but not changed. |
 | `obscureText`<br>`bool` | `false` | Whether to hide the text, for passwords. |
@@ -79,6 +84,13 @@ Creates a text field.
 | `inputFormatters`<br>`List<TextInputFormatter>?` | `null` | Restricts or formats what is typed. |
 | `onChanged`<br>`ValueChanged<String>?` | `null` | Called on every edit. |
 | `onSubmitted`<br>`ValueChanged<String>?` | `null` | Called when the user is done typing. |
+| `onCleared`<br>`VoidCallback?` | `null` | Called when the clear button was pressed, after `onChanged`. |
+| `onTapOutside`<br>`TapRegionCallback?` | `null` | Called for a tap next to the field, in place of taking the focus away. |
+| `autocorrect`<br>`bool` | `true` | Whether the device may correct what is typed. Never for hidden text. |
+| `textAlign`<br>`TextAlign` | `TextAlign.start` | How the text lines up in the field. |
+| `textDirection`<br>`TextDirection?` | `null` | The direction of the text, if it is not that of the page. Phone numbers and links read from left to right everywhere. |
+| `prefixText`<br>`String?` | `null` | Text in front of what is typed, such as `https://`. Not a part of it. |
+| `suffixText`<br>`String?` | `null` | Text behind what is typed, such as `kg`. Not a part of it. |
 | `validator`<br>`FormFieldValidator<String>?` | `null` | Returns what is wrong with the text, or null. See `CValidators`.  It runs when the `CForm` around the field is submitted. |
 | `style`<br>`CFieldStyle?` | `null` | Changes the look of this field only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -98,12 +110,14 @@ Creates a field that hides what is typed, with a button to show it.
 | `placeholder`<br>`String?` | `null` | Shown while the field is empty. "Search" for a search field, unless set. |
 | `leading`<br>`Widget?` | `null` | Shown before the text, usually an icon. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
+| `size`<br>`CSize` | `CSize.md` | How large the field is. |
 | `enabled`<br>`bool` | `true` | Whether the field can be used. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
 | `textInputAction`<br>`TextInputAction?` | `null` | The action button on the keyboard. |
 | `autofillHints`<br>`Iterable<String>?` | `const [AutofillHints.password]` | What the system can fill in, such as `AutofillHints.email`. |
 | `onChanged`<br>`ValueChanged<String>?` | `null` | Called on every edit. |
 | `onSubmitted`<br>`ValueChanged<String>?` | `null` | Called when the user is done typing. |
+| `onTapOutside`<br>`TapRegionCallback?` | `null` | Called for a tap next to the field, in place of taking the focus away. |
 | `validator`<br>`FormFieldValidator<String>?` | `null` | Returns what is wrong with the text, or null. See `CValidators`.  It runs when the `CForm` around the field is submitted. |
 | `style`<br>`CFieldStyle?` | `null` | Changes the look of this field only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -121,10 +135,13 @@ Creates a field with a search icon and a button to clear it.
 | `placeholder`<br>`String?` | `null` | Shown while the field is empty. "Search" for a search field, unless set. |
 | `trailing`<br>`Widget?` | `null` | Shown after the text, such as an icon or a small button. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.inset` | How the field sits on the page. |
+| `size`<br>`CSize` | `CSize.md` | How large the field is. |
 | `enabled`<br>`bool` | `true` | Whether the field can be used. |
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
 | `onChanged`<br>`ValueChanged<String>?` | `null` | Called on every edit. |
 | `onSubmitted`<br>`ValueChanged<String>?` | `null` | Called when the user is done typing. |
+| `onCleared`<br>`VoidCallback?` | `null` | Called when the clear button was pressed, after `onChanged`. |
+| `onTapOutside`<br>`TapRegionCallback?` | `null` | Called for a tap next to the field, in place of taking the focus away. |
 | `style`<br>`CFieldStyle?` | `null` | Changes the look of this field only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -163,6 +180,8 @@ Creates a partial style.
 | `focused`<br>`CStateStyle?` | `null` | While it is being filled in. A border here replaces the focus ring. |
 | `disabled`<br>`CStateStyle?` | `null` | While it can't be used. |
 | `error`<br>`CStateStyle?` | `null` | While something is wrong with the value. |
+| `readOnly`<br>`CStateStyle?` | `null` | Changes for a field that only shows its text. |
+| `sizes`<br>`Map<CSize, CFieldStyle>?` | `null` | More changes for one size. |
 | `variants`<br>`Map<CFieldVariant, CFieldStyle>?` | `null` | More changes for one variant. |
 
 

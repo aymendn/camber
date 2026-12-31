@@ -24,6 +24,10 @@ CAsyncView(
 
 States resolve in order: `loading`, then `error`, then `empty`, then `child`. Outgoing states stop catching taps, focus and screen reader traversal while transitioning out.
 
+## Keep old content while refreshing
+
+Pass `refreshing: true` to leave `child` on screen and usable, with a thin bar above it, while newer content loads. Use `childBuilder` instead of `child` when the content can only be built once it is there.
+
 ## Loading and errors
 
 Pass `skeleton` to wrap your placeholders in a [skeleton group](docs/skeleton/), or omit it for a centered [spinner](docs/spinner/).
@@ -33,3 +37,5 @@ When `error` is non-null, `CAsyncView` renders a [CEmpty](docs/empty/) with an a
 ## API
 
 <Api name="CAsyncView"/>
+
+<Api name="CAsyncViewStyle"/>

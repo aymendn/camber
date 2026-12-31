@@ -29,6 +29,12 @@ A back button appears when there is a page to go back to. Localize it with `sema
 
 Start a `CustomScrollView` with `CAppBar.sliver('Messages')`. Follow it with `SliverSafeArea(top: false, sliver: list)`.
 
+## Say more about the page
+
+`description` adds a short line below the title, such as "Online". `onBack` replaces what the back button does, and shows it even on the first page. `actionsSpacing` puts space between the actions.
+
+A bar also works without a scaffold. It is then as tall as it needs to be, with its `bottom` below it.
+
 ## API
 
 ### CAppBar
@@ -40,8 +46,11 @@ Creates a bar.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `title`<br>`String` | **Required** | The title of the page. |
+| `description`<br>`String?` | `null` | A short line below the title. |
 | `leading`<br>`Widget?` | `null` | Replaces the automatic back button. Use `SizedBox.shrink` to hide it. |
+| `onBack`<br>`VoidCallback?` | `null` | Called by the back button instead of closing the page. The button is there even if there is no page to go back to. |
 | `actions`<br>`List<Widget>` | `const []` | Controls at the end of the bar. |
+| `actionsSpacing`<br>`double` | `0` | The space between `actions`. |
 | `size`<br>`CTitleSize` | `CTitleSize.auto` | How large the title starts out. |
 | `bottom`<br>`Widget?` | `null` | Stays under the title while scrolling, such as a search field or tabs. |
 | `cover`<br>`Widget?` | `null` | Fills the open bar behind the title, usually an image. It fades out while scrolling. |
@@ -56,8 +65,11 @@ Creates a bar with any widget as the title, such as a logo.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `child`<br>`Widget` | **Required** | Replaces `title` with any widget. |
+| `description`<br>`String?` | `null` | A short line below the title. |
 | `leading`<br>`Widget?` | `null` | Replaces the automatic back button. Use `SizedBox.shrink` to hide it. |
+| `onBack`<br>`VoidCallback?` | `null` | Called by the back button instead of closing the page. The button is there even if there is no page to go back to. |
 | `actions`<br>`List<Widget>` | `const []` | Controls at the end of the bar. |
+| `actionsSpacing`<br>`double` | `0` | The space between `actions`. |
 | `size`<br>`CTitleSize` | `CTitleSize.compact` | How large the title starts out. |
 | `bottom`<br>`Widget?` | `null` | Stays under the title while scrolling, such as a search field or tabs. |
 | `cover`<br>`Widget?` | `null` | Fills the open bar behind the title, usually an image. It fades out while scrolling. |
@@ -72,8 +84,11 @@ Creates a folding bar for your own `CustomScrollView`.  Inside of a `CScaffold`,
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `title`<br>`String` | **Required** | The title of the page. |
+| `description`<br>`String?` | `null` | A short line below the title. |
 | `leading`<br>`Widget?` | `null` | Replaces the automatic back button. Use `SizedBox.shrink` to hide it. |
+| `onBack`<br>`VoidCallback?` | `null` | Called by the back button instead of closing the page. The button is there even if there is no page to go back to. |
 | `actions`<br>`List<Widget>` | `const []` | Controls at the end of the bar. |
+| `actionsSpacing`<br>`double` | `0` | The space between `actions`. |
 | `cover`<br>`Widget?` | `null` | Fills the open bar behind the title, usually an image. It fades out while scrolling. |
 | `coverHeight`<br>`double` | `280` | The height of the open bar when it has a `cover`. |
 | `style`<br>`CAppBarStyle?` | `null` | Changes the look of this bar only. |
@@ -93,6 +108,7 @@ Creates a partial style.
 | `foreground`<br>`CColor?` | `null` | The color of the title and icons. |
 | `title`<br>`TextStyle?` | `null` | The font of the centered title. |
 | `largeTitle`<br>`TextStyle?` | `null` | The font of the open title. |
+| `description`<br>`TextStyle?` | `null` | The font of the line below the title. |
 
 
 

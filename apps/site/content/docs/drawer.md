@@ -30,6 +30,10 @@ It can be dragged back to its side, and closes with the back button and Escape. 
 
 The content scrolls when it is too tall. Set `childScrolls: true` when `child` is a list that scrolls itself.
 
+## Close it
+
+A drawer has a close button as long as it is `dismissible`. Set `closeButton` to decide for yourself. With `draggable: false`, it does not follow a finger, which helps when something inside is dragged.
+
 ## API
 
 <Api name="CDrawer"/>

@@ -43,6 +43,10 @@ const CThemeData(
 
 Move with the arrow keys and select with Enter or Space. Page Up and Page Down change months. Hold Shift to change years. Alt+Up opens the month or year chooser.
 
+## Draw your own days
+
+`dayBuilder` gets each day and its number, for example to put a price below it. `displayedMonth` and `onMonthChanged` control which month is shown.
+
 ## API
 
 <Api name="CCalendar"/>

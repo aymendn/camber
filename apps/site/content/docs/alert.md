@@ -34,6 +34,10 @@ Name the problem in the title and put the next step in `description`. `color` pi
 
 Pass a button to `trailing` for an immediate remedy. Remove the alert when the underlying condition clears.
 
+## Let people act on it
+
+Put buttons in `actions`. With `onDismissed`, a close button appears, and removing the alert is up to you. Set `liveRegion: true` for one that shows up later, so that screen readers read it at once. `showIcon: false` leaves out the icon.
+
 ## API
 
 <Api name="CAlert"/>

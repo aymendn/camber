@@ -107,7 +107,10 @@ CForm(
     children: [
       CTextField(
         label: 'Email',
-        validator: CValidators.email(),
+        validator: CValidators.all([
+          CValidators.required(),
+          CValidators.email(),
+        ]),
         onChanged: (value) => email = value,
       ),
       const CButton.submit('Create account'),

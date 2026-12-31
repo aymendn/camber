@@ -17,6 +17,8 @@ const CProgress(value: .6, label: 'Uploading', valueText: '3 of 5 files')
 
 Use a fraction from zero to one. Pass `null` while the total is unknown and switch to a fraction once you can measure it.
 
+A bar fills the width it is given, and is 200 wide where there is no limit, such as in a `Row`.
+
 ## Use a ring
 
 `CProgress.circle` accepts a central `child`. Give it a `semanticLabel` that identifies the task even when there is no visible label.

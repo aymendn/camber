@@ -32,6 +32,10 @@ Set `initiallyOpen: const {0}` to show the first item. Use `multiple: true` to k
 
 `onChanged` reports a set of open indexes. Keep titles meaningful when read alone and set `enabled: false` for unavailable sections.
 
+## Decide what is open
+
+Pass the open rows as `open` and change them in `onChanged` to control the accordion yourself. Set `collapsible: false` to always keep one row open.
+
 ## API
 
 <Api name="CAccordion"/>

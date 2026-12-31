@@ -43,6 +43,25 @@ For onboarding and tight headers where numbered labels won't fit, use `CStepper.
 CStepper.dots(step: step, count: 4, onChanged: goToStep)
 ```
 
+## Go anywhere
+
+People can go back to a finished step. With `linear: false` they can go to any step, except the ones with `enabled: false`:
+
+```dart
+CStepper(
+  step: step,
+  linear: false,
+  onChanged: (value) => setState(() => step = value),
+  steps: const [
+    CStep('Cart', error: 'One item is gone'),
+    CStep('Payment'),
+    CStep('Done', enabled: false),
+  ],
+)
+```
+
+`icon` replaces the number of a step until it is done.
+
 ## API
 
 <Api name="CStepper"/>

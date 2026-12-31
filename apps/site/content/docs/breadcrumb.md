@@ -25,6 +25,18 @@ The last item is the current page, so it needs no `onPressed`.
 
 With more than `maxVisible` items, the ones in the middle move into a menu.
 
+## Icons and separators
+
+```dart
+CBreadcrumb(
+  separator: const Text('/'),
+  items: [
+    CCrumb('Home', leading: const Icon(houseIcon), onPressed: goHome),
+    const CCrumb('Orders'),
+  ],
+)
+```
+
 ## API
 
 <Api name="CBreadcrumb"/>

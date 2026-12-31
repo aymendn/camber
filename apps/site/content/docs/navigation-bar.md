@@ -43,6 +43,10 @@ Use distinct values and make sure the current one exists. `onChanged` also fires
 
 Use `badge: 0` for a dot, a positive count for a number or `null` to hide it. `semanticLabel` replaces both the spoken title and count.
 
+## Show fewer labels
+
+`labelVisibility: .selected` shows only the label of the current section, and `.never` makes the bar lower. Screen readers read all of them either way.
+
 ## API
 
 <Api name="CNavigationBar"/>
@@ -52,3 +56,5 @@ Use `badge: 0` for a dot, a positive count for a number or `null` to hide it. `s
 <Api name="CDestination"/>
 
 <Api name="CNavigationBarStyle"/>
+
+<Api name="CLabelVisibility"/>

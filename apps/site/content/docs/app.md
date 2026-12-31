@@ -47,6 +47,20 @@ Changes fade by default. `transition: .reveal` grows from the last touch, and `.
 
 `CApp.router` takes the `routerConfig` of a package such as [go_router](docs/go-router/).
 
+## Name your pages
+
+`home` can be left out when `routes` has a page for `'/'`:
+
+```dart
+CApp(
+  routes: {'/': (_) => const HomePage(), '/orders': (_) => const OrdersPage()},
+  initialRoute: '/orders',
+  onUnknownRoute: (_) => CPageRoute(builder: (_) => const NotFoundPage()),
+)
+```
+
+`scrollBehavior` and `restorationScopeId` do the same as in Flutter's own apps. A `Hero` flies between pages without any setup.
+
 ## API
 
 <Api name="CApp"/>

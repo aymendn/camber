@@ -23,7 +23,19 @@ While `loading` is true, `CLoadingOverlay` ignores taps on `child`, removes keyb
 
 ## Customize the indicator
 
-Pass `indicator` to replace the default spinner and label, or `style` to change the barrier tint, panel or blur.
+Pass `indicator` to replace the default spinner and label, or `style` to change the barrier tint, panel or blur. An indicator can have buttons of its own:
+
+```dart
+CLoadingOverlay(
+  loading: uploading,
+  delay: const Duration(milliseconds: 200),
+  radius: .lg,
+  indicator: CButton('Cancel', onPressed: cancel),
+  child: card,
+)
+```
+
+`radius` cuts the tint and blur to the corners of what is behind. `delay` waits before showing the overlay, so that fast work doesn't flicker.
 
 ## API
 

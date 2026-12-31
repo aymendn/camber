@@ -33,6 +33,10 @@ CImage(
 )
 ```
 
+## Load it from anywhere
+
+`CImage.network`, `CImage.asset` and `CImage.memory` make the image for you. Set `gaplessPlayback: true` to keep the old picture until a new one is ready.
+
 ## API
 
 ### CImage
@@ -48,6 +52,75 @@ Creates an image. If `image` is null, `fallback` is shown.
 | `height`<br>`double?` | `null` | Fixed height, in logical pixels. |
 | `aspectRatio`<br>`double?` | `null` | Width divided by height. |
 | `fit`<br>`BoxFit` | `BoxFit.cover` | How the picture fills its box. |
+| `gaplessPlayback`<br>`bool` | `false` | Whether to keep the old picture until a new one is there. |
+| `radius`<br>`CRadius?` | `null` | Overrides the corners in `style`. |
+| `heroTag`<br>`Object?` | `null` | Connects this image to a `CImageViewer` with the same tag. |
+| `onPressed`<br>`VoidCallback?` | `null` | Called when the image is tapped. |
+| `skeleton`<br>`Widget?` | `null` | Shown while the image is loading. A shimmering `CSkeleton` by default. |
+| `fallback`<br>`Widget?` | `null` | Shown when `image` is null or fails to load. |
+| `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
+| `style`<br>`CImageStyle?` | `null` | Changes the look of this image only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CImage.network
+
+A picture from the internet.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `url`<br>`String` | **Required** |  |
+| `headers`<br>`Map<String, String>?` | `null` |  |
+| `scale`<br>`double` | `1` |  |
+| `width`<br>`double?` | `null` | Fixed width, in logical pixels. |
+| `height`<br>`double?` | `null` | Fixed height, in logical pixels. |
+| `aspectRatio`<br>`double?` | `null` | Width divided by height. |
+| `fit`<br>`BoxFit` | `BoxFit.cover` | How the picture fills its box. |
+| `gaplessPlayback`<br>`bool` | `false` | Whether to keep the old picture until a new one is there. |
+| `radius`<br>`CRadius?` | `null` | Overrides the corners in `style`. |
+| `heroTag`<br>`Object?` | `null` | Connects this image to a `CImageViewer` with the same tag. |
+| `onPressed`<br>`VoidCallback?` | `null` | Called when the image is tapped. |
+| `skeleton`<br>`Widget?` | `null` | Shown while the image is loading. A shimmering `CSkeleton` by default. |
+| `fallback`<br>`Widget?` | `null` | Shown when `image` is null or fails to load. |
+| `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
+| `style`<br>`CImageStyle?` | `null` | Changes the look of this image only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CImage.asset
+
+A picture that comes with the app.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `name`<br>`String` | **Required** |  |
+| `bundle`<br>`AssetBundle?` | `null` |  |
+| `package`<br>`String?` | `null` |  |
+| `width`<br>`double?` | `null` | Fixed width, in logical pixels. |
+| `height`<br>`double?` | `null` | Fixed height, in logical pixels. |
+| `aspectRatio`<br>`double?` | `null` | Width divided by height. |
+| `fit`<br>`BoxFit` | `BoxFit.cover` | How the picture fills its box. |
+| `gaplessPlayback`<br>`bool` | `false` | Whether to keep the old picture until a new one is there. |
+| `radius`<br>`CRadius?` | `null` | Overrides the corners in `style`. |
+| `heroTag`<br>`Object?` | `null` | Connects this image to a `CImageViewer` with the same tag. |
+| `onPressed`<br>`VoidCallback?` | `null` | Called when the image is tapped. |
+| `skeleton`<br>`Widget?` | `null` | Shown while the image is loading. A shimmering `CSkeleton` by default. |
+| `fallback`<br>`Widget?` | `null` | Shown when `image` is null or fails to load. |
+| `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
+| `style`<br>`CImageStyle?` | `null` | Changes the look of this image only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CImage.memory
+
+A picture from bytes, such as one that was just taken.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `bytes`<br>`Uint8List` | **Required** |  |
+| `scale`<br>`double` | `1` |  |
+| `width`<br>`double?` | `null` | Fixed width, in logical pixels. |
+| `height`<br>`double?` | `null` | Fixed height, in logical pixels. |
+| `aspectRatio`<br>`double?` | `null` | Width divided by height. |
+| `fit`<br>`BoxFit` | `BoxFit.cover` | How the picture fills its box. |
+| `gaplessPlayback`<br>`bool` | `false` | Whether to keep the old picture until a new one is there. |
 | `radius`<br>`CRadius?` | `null` | Overrides the corners in `style`. |
 | `heroTag`<br>`Object?` | `null` | Connects this image to a `CImageViewer` with the same tag. |
 | `onPressed`<br>`VoidCallback?` | `null` | Called when the image is tapped. |

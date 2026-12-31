@@ -64,7 +64,10 @@ Creates labels. Weekdays start with Monday, regardless of `firstWeekday`.
 | `noResults`<br>`String` | `'No results'` | A search found nothing. |
 | `ok`<br>`String` | `'OK'` | Agrees in a dialog. |
 | `previous`<br>`String` | `'Previous'` | Goes back. |
+| `pullToRefresh`<br>`String` | `'Pull to refresh'` | Shown while a list is pulled down, but not far enough yet. |
 | `refresh`<br>`String` | `'Refresh'` | Loads new content. |
+| `refreshing`<br>`String` | `'Refreshing…'` | New content is loading. |
+| `releaseToRefresh`<br>`String` | `'Release to refresh'` | Shown once a list is pulled down far enough. |
 | `remove`<br>`String` | `'Remove'` | Takes something away. |
 | `resize`<br>`String` | `'Resize'` | Changes the height of a sheet. |
 | `retry`<br>`String` | `'Retry'` | Tries a failed operation again. |
@@ -79,7 +82,17 @@ Creates labels. Weekdays start with Monday, regardless of `firstWeekday`.
 | `showPassword`<br>`String` | `'Show password'` | Makes a password readable. |
 | `hour`<br>`String` | `'Hour'` | The hour of a time. |
 | `minute`<br>`String` | `'Minute'` | The minute of a time. |
+| `brightness`<br>`String` | `'Brightness'` | How light a color is. |
+| `hex`<br>`String` | `'Hex'` | The code of a color, such as FF8800. |
+| `hue`<br>`String` | `'Hue'` | Which color of the rainbow it is. |
+| `opacity`<br>`String` | `'Opacity'` | How much a color covers what is behind it. |
+| `saturation`<br>`String` | `'Saturation'` | How strong a color is. |
+| `sortedAscending`<br>`String` | `'Sorted ascending'` | A column with the lowest value first. |
+| `sortedDescending`<br>`String` | `'Sorted descending'` | A column with the highest value first. |
+| `firstPage`<br>`String` | `'First page'` | Goes to the first page of a list. |
+| `lastPage`<br>`String` | `'Last page'` | Goes to the last page of a list. |
 | `formatNumber`<br>`String Function(int value)` | `_decimal` | Writes days and years. |
+| `pageNumber`<br>`String Function(String number)` | `_page` | Names one page of a list for screen readers. Gets its number as text. |
 
 The nearest theme's labels, or English.
 

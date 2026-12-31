@@ -32,6 +32,10 @@ CHoverCard(
 
 Keep the content supplementary. Use a [popover](popover.md) for a panel of controls or a [tooltip](tooltip.md) for a short label.
 
+## Follow it
+
+`onOpenChanged` tells you when the preview comes and goes, for example to load it. `enabled: false` turns it off without changing the layout.
+
 ## API
 
 ### CHoverCard
@@ -48,21 +52,26 @@ Opens on hover, keyboard focus or long press.
 | `closeDelay`<br>`Duration` | `const Duration(milliseconds: 200)` | Grace period to cross the gap. |
 | `side`<br>`CSide` | `CSide.bottom` | Preferred side of the trigger. |
 | `align`<br>`CAlign` | `CAlign.center` | Alignment along the trigger. |
-| `style`<br>`CPopoverStyle?` | `null` | Appearance of the popover. |
+| `gap`<br>`double?` | `null` | The space between the child and the card. Wins over the style. |
+| `enabled`<br>`bool` | `true` | Whether the card can open. |
+| `controller`<br>`CPopupController?` | `null` | Opens and closes the card from your code. |
+| `onOpenChanged`<br>`ValueChanged<bool>?` | `null` | Called when the card opens or starts to close. |
+| `style`<br>`CHoverCardStyle?` | `null` | Changes the look of this preview only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
 
 
-### CPopoverStyle
+### CHoverCardStyle
 
-The look of a `CPopover`.
+The look of a `CHoverCard`.
 
 Creates a partial style.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `panel`<br>`CPartStyle?` | `null` | The box around the content. |
-| `maxWidth`<br>`double?` | `null` | The largest width. |
-| `maxHeight`<br>`double?` | `null` | The largest height. The content scrolls when it doesn't fit. |
+| `panel`<br>`CPartStyle?` | `null` | The preview itself. |
+| `maxWidth`<br>`double?` | `null` | The preview is never wider. |
+| `maxHeight`<br>`double?` | `null` | Higher previews scroll. |
+| `gap`<br>`double?` | `null` | The space between the preview and its trigger. |
 
 

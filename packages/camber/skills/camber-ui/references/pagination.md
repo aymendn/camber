@@ -20,6 +20,10 @@ The first page is 1. The row keeps its width, so the arrows stay under the point
 
 On phones, a list that loads more while scrolling is usually easier. See the [scaffold](scaffold.md).
 
+## Jump to an end
+
+`showFirstLast: true` adds arrows for the first and the last page. `boundaries` is how many numbers stay visible at each end. Translate what screen readers say with `CLabels.pageNumber`.
+
 ## API
 
 ### CPagination
@@ -34,6 +38,10 @@ Creates a row of pages. It is disabled while `onChanged` is null.
 | `pageCount`<br>`int` | **Required** | How many pages there are. |
 | `onChanged`<br>`ValueChanged<int>?` | **Required** | Called with the page to go to. |
 | `siblings`<br>`int` | `1` | How many numbers to show on each side of the current page. |
+| `boundaries`<br>`int` | `1` | How many numbers to show at the start and at the end. |
+| `showFirstLast`<br>`bool` | `false` | Whether to add arrows that go to the first and the last page. |
+| `size`<br>`CSize` | `CSize.md` | How large it is. |
+| `color`<br>`CColor?` | `null` | The color of the current page. A quiet gray unless set. |
 | `style`<br>`CPaginationStyle?` | `null` | Changes the look of this row only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

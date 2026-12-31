@@ -31,6 +31,10 @@ CChip('ana@example.com', onRemoved: removeAna)
 
 Use a `Wrap` with spacing so they can flow to another line. Choose `size: .sm` for a dense row and keep the meaning in the text.
 
+## Turn it off
+
+`enabled: false` fades a chip and ignores presses. `semanticLabel` replaces what screen readers say when the label alone is too short.
+
 ## API
 
 <Api name="CChip"/>

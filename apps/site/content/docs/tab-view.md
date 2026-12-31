@@ -30,7 +30,11 @@ The view fills the height it gets. Put it in an `Expanded` or a `SizedBox` when 
 
 ## Turn off swiping
 
-Set `swipeable: false` for content that is dragged itself, such as a map.
+Set `swipeable: false` for content that is dragged itself, such as a map. `onChanged` is not needed then.
+
+## Change the tabs
+
+Views can come and go. The visible one stays where it is, with its state.
 
 ## API
 

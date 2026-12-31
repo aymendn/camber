@@ -25,6 +25,10 @@ The first page is 1. The row keeps its width, so the arrows stay under the point
 
 On phones, a list that loads more while scrolling is usually easier. See the [scaffold](docs/scaffold/).
 
+## Jump to an end
+
+`showFirstLast: true` adds arrows for the first and the last page. `boundaries` is how many numbers stay visible at each end. Translate what screen readers say with `CLabels.pageNumber`.
+
 ## API
 
 <Api name="CPagination"/>

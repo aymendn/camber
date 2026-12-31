@@ -50,6 +50,10 @@ CTimePicker(
 )
 ```
 
+## Pick a clock
+
+It follows the device. `use24HourFormat` decides for everyone.
+
 ## API
 
 ### CTimeField
@@ -74,6 +78,8 @@ Creates a field. It is disabled while `onChanged` is null.
 | `leading`<br>`Widget?` | `null` | Shown before the time. |
 | `variant`<br>`CFieldVariant` | `CFieldVariant.surface` | How the field sits on the page. |
 | `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
+| `use24HourFormat`<br>`bool?` | `null` | Whether to count 24 hours. By default, it follows the device. |
+| `presentation`<br>`CPresentation` | `CPresentation.adaptive` | Whether the picker opens next to the field or as a sheet. |
 | `style`<br>`CTimeFieldStyle?` | `null` | Changes the look of this field only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
@@ -94,6 +100,7 @@ Creates a picker. It is disabled while `onChanged` is null.
 | `minuteStep`<br>`int` | `1` | The minutes between two choices, such as 5 or 15. |
 | `rows`<br>`int` | `5` | How many numbers are visible in each wheel. An odd number. |
 | `autofocus`<br>`bool` | `false` | Whether to take the keyboard focus when first shown. |
+| `use24HourFormat`<br>`bool?` | `null` | Whether to count 24 hours. By default, it follows the device. |
 | `style`<br>`CTimePickerStyle?` | `null` | Changes the look of this picker only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 

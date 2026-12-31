@@ -24,7 +24,7 @@ Write the type of a row, as in `CTable<Order>`, so that Dart knows it in the col
 
 ## Sort
 
-A column with `sortBy` can be sorted by pressing its header. To sort on your server, take over with `sort` and `onSort`:
+A column with `sortBy` can be sorted by pressing its header: up, then down, then back to the order of `rows`. To sort on your server, take over with `sort` and `onSort`, which gets null for no order:
 
 ```dart
 CTable<Order>(
@@ -54,6 +54,14 @@ In an `Expanded` or another limited height, the rows scroll below the header and
 
 Pass a [CEmpty](empty.md) as `empty`.
 
+## Show that rows are coming
+
+While `loading` is true and there are no rows yet, the table shows their outlines.
+
+## Change a header
+
+`headerBuilder` replaces the label of a column, for example to add an icon. `maxLines` lets its cells wrap.
+
 ## API
 
 ### CTable
@@ -70,8 +78,9 @@ Creates a table.
 | `selected`<br>`Set<T>?` | `null` | The chosen rows. |
 | `onSelected`<br>`ValueChanged<Set<T>>?` | `null` | Adds checkboxes, and is called with all chosen rows. |
 | `sort`<br>`CSort?` | `null` | How the rows are sorted at first. With `onSort`, how they are now. |
-| `onSort`<br>`ValueChanged<CSort>?` | `null` | Called when the user wants another order, if you sort the rows yourself, for example on a server. By default the table sorts them. |
+| `onSort`<br>`ValueChanged<CSort?>?` | `null` | Called when the user wants another order, if you sort the rows yourself, for example on a server. By default the table sorts them. |
 | `empty`<br>`Widget?` | `null` | Shown when there are no rows, usually a `CEmpty`. |
+| `loading`<br>`bool` | `false` | Whether the rows are on their way. Shows their outlines if there are none yet. |
 | `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the rows. |
 | `style`<br>`CTableStyle?` | `null` | Changes the look of this table only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
@@ -93,6 +102,8 @@ Creates a column.
 | `flex`<br>`int` | `1` | The share of the room this column gets. |
 | `minWidth`<br>`double` | `96` | The least width when sharing. Where that is too much for all columns, the table scrolls sideways. |
 | `align`<br>`CAlign` | `CAlign.start` | Where the content sits in the column. |
+| `maxLines`<br>`int?` | `1` | How many lines a text can have before it is cut off. Null for all. |
+| `headerBuilder`<br>`WidgetBuilder?` | `null` | Replaces the `label` in the header, for example with an icon. Give what has no text a label for screen readers. |
 
 
 

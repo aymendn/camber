@@ -37,8 +37,12 @@ CHoverCard(
 
 Keep the content supplementary. Use a [popover](docs/popover/) for a panel of controls or a [tooltip](docs/tooltip/) for a short label.
 
+## Follow it
+
+`onOpenChanged` tells you when the preview comes and goes, for example to load it. `enabled: false` turns it off without changing the layout.
+
 ## API
 
 <Api name="CHoverCard"/>
 
-<Api name="CPopoverStyle"/>
+<Api name="CHoverCardStyle"/>

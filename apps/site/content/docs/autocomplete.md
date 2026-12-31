@@ -29,6 +29,12 @@ CAutocomplete(
 
 Suggestions start with the first letter. Raise `minLength` when short texts match too much.
 
+## Control the search
+
+`debounce` is how long it waits after the last key. When nothing fits, it says so, and a failed search can be tried again. `clearable: true` adds a button that empties the field.
+
 ## API
 
 <Api name="CAutocomplete"/>
+
+<Api name="CAutocompleteStyle"/>

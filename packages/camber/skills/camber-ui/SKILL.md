@@ -220,7 +220,7 @@ Read the page of a component before you use it for the first time. Each has samp
 - [App bar](references/app-bar.md): Give a page a title, a way back and a place for common actions.
 - [Navigation bar](references/navigation-bar.md): Switch between two to five top-level sections of an app.
 - [Sidebar](references/sidebar.md): The navigation of an app on large screens.
-- [Resizable panels](references/resizable-panels.md): Let people divide space between two panes by dragging a divider.
+- [Resizable panels](references/resizable-panels.md): Let people divide space between panels by dragging the dividers between them.
 
 **Gestures**
 
