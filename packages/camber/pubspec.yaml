@@ -3,9 +3,9 @@ description: >-
   A premium Flutter UI kit with polished, native-feeling components and fluid
   animations.
 version: 0.0.1
-# Remove when the first component is ready to ship.
-publish_to: none
+homepage: https://aymendn.github.io/camber/
 repository: https://github.com/aymendn/camber
+documentation: https://aymendn.github.io/camber/docs/
 topics: [ui, widgets, design-system, components]
 resolution: workspace
 
