@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
@@ -16,11 +16,11 @@ class CProgressStyle extends CStyle<CProgressStyle> {
   /// Creates a partial style.
   const new({this.track, this.fill, this.thickness, this.diameter});
 
-  /// The empty part of the track.
-  final Color? track;
+  /// The empty part.
+  final CPartStyle? track;
 
-  /// The completed part of the track.
-  final Color? fill;
+  /// The completed part.
+  final CPartStyle? fill;
 
   /// The bar height or ring width.
   final double? thickness;
@@ -29,14 +29,12 @@ class CProgressStyle extends CStyle<CProgressStyle> {
   final double? diameter;
 
   @override
-  CProgressStyle merge(CProgressStyle? other) => other == null
-      ? this
-      : CProgressStyle(
-          track: other.track ?? track,
-          fill: other.fill ?? fill,
-          thickness: other.thickness ?? thickness,
-          diameter: other.diameter ?? diameter,
-        );
+  CProgressStyle merge(CProgressStyle closer) => CProgressStyle(
+    track: CPartStyle.merge(track, closer.track),
+    fill: CPartStyle.merge(fill, closer.fill),
+    thickness: closer.thickness ?? thickness,
+    diameter: closer.diameter ?? diameter,
+  );
 
   @override
   List<Object?> get props => [track, fill, thickness, diameter];
@@ -54,7 +52,7 @@ class CProgress extends StatefulWidget {
     required this.value,
     this.label,
     this.valueText,
-    this.color = CColor.accent,
+    this.color,
     this.size = CSize.md,
     this.style,
     this.semanticLabel,
@@ -70,7 +68,7 @@ class CProgress extends StatefulWidget {
   const new circle({
     required this.value,
     this.child,
-    this.color = CColor.accent,
+    this.color,
     this.size = CSize.md,
     this.style,
     this.semanticLabel,
@@ -95,8 +93,8 @@ class CProgress extends StatefulWidget {
   /// An icon or short text inside the ring.
   final Widget? child;
 
-  /// The color of the fill.
-  final CColor color;
+  /// The color of the fill. The accent by default.
+  final CColor? color;
 
   /// Sets the thickness and circle diameter.
   final CSize size;
@@ -146,7 +144,7 @@ class _ProgressState extends State<CProgress>
       if (!_still) _loop();
     } else {
       if (oldWidget.value == null) _motion.value = 0;
-      _motion.springTo(context, value, spring: CSprings.smooth);
+      _motion.springTo(context, value, spring: CSpring.move);
     }
   }
 
@@ -165,17 +163,19 @@ class _ProgressState extends State<CProgress>
       CSize.md => (6.0, 52.0),
       CSize.lg => (8.0, 80.0),
     };
-    final style = theme.resolveStyle(
+    final color = widget.color == CColor.neutral
+        ? CColor.foreground
+        : widget.color;
+    final style = theme.style(
       CProgressStyle(
-        track: colors.surfaceTertiary,
-        fill: widget.color == CColor.neutral
-            ? colors.foreground
-            : colors.tone(widget.color).solid,
+        track: .new(background: .from(colors.surfaceTertiary), radius: .full),
+        fill: const .new(background: .accent),
         thickness: thickness,
         diameter: diameter,
       ),
-      when: [widget.size, widget.color],
-      style: widget.style,
+      widget.style,
+      const [],
+      color == null ? null : CProgressStyle(fill: .new(background: color)),
     );
     final value = widget.value;
     final circle = widget._circle;
@@ -183,7 +183,10 @@ class _ProgressState extends State<CProgress>
       child: CustomPaint(
         painter: _ProgressPainter(
           _motion,
-          style,
+          track: style.track!.background!.of(context),
+          fill: style.fill!.background!.of(context),
+          thickness: style.thickness!,
+          corner: theme.corner(style.track!.radius!),
           circle: circle,
           unknown: value == null,
           rtl: Directionality.of(context) == TextDirection.rtl,
@@ -218,7 +221,7 @@ class _ProgressState extends State<CProgress>
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: DefaultTextStyle(
-                          style: theme.typography.sm.semibold.copyWith(
+                          style: theme.text.sm.semibold.copyWith(
                             color: colors.foreground,
                           ),
                           child: child,
@@ -240,14 +243,14 @@ class _ProgressState extends State<CProgress>
                     children: [
                       Text(
                         widget.label ?? '',
-                        style: theme.typography.sm.medium.copyWith(
+                        style: theme.text.sm.medium.copyWith(
                           color: colors.foreground,
                         ),
                       ),
                       if (widget.valueText case final text?)
                         Text(
                           text,
-                          style: theme.typography.sm.copyWith(
+                          style: theme.text.sm.copyWith(
                             color: colors.muted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -263,15 +266,21 @@ class _ProgressState extends State<CProgress>
 
 class _ProgressPainter extends CustomPainter {
   new(
-    this.motion,
-    this.style, {
+    this.motion, {
+    required this.track,
+    required this.fill,
+    required this.thickness,
+    required this.corner,
     required this.circle,
     required this.unknown,
     required this.rtl,
   }) : super(repaint: motion);
 
   final Animation<double> motion;
-  final CProgressStyle style;
+  final Color track;
+  final Color fill;
+  final double thickness;
+  final double corner;
   final bool circle;
   final bool unknown;
   final bool rtl;
@@ -280,10 +289,10 @@ class _ProgressPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final t = motion.value.clamp(0.0, 1.0);
-    final paint = Paint()..color = style.track!;
+    final paint = Paint()..color = track;
     if (circle) {
       const turn = 2 * math.pi;
-      final width = math.min(style.thickness!, size.shortestSide / 2);
+      final width = math.min(thickness, size.shortestSide / 2);
       final rect = Rect.fromCircle(
         center: size.center(Offset.zero),
         radius: (size.shortestSide - width) / 2,
@@ -300,19 +309,19 @@ class _ProgressPainter extends CustomPainter {
         turn * ((unknown ? t : 0) - .25),
         turn * length,
         false,
-        paint..color = style.fill!,
+        paint..color = fill,
       );
     } else {
       final rect = Offset.zero & size;
-      final radius = Radius.circular(size.height / 2);
-      final track = RRect.fromRectAndRadius(rect, radius);
-      canvas.drawRRect(track, paint);
+      final radius = Radius.circular(math.min(corner, size.height / 2));
+      final bar = RRect.fromRectAndRadius(rect, radius);
+      canvas.drawRRect(bar, paint);
       if (!unknown && t == 0) return;
       final start = unknown ? 1.4 * t - .4 : 0.0;
       final end = unknown ? start + .4 : t;
       canvas
         ..save()
-        ..clipRRect(track)
+        ..clipRRect(bar)
         ..drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTRB(
@@ -323,7 +332,7 @@ class _ProgressPainter extends CustomPainter {
             ),
             radius,
           ),
-          paint..color = style.fill!,
+          paint..color = fill,
         )
         ..restore();
     }
@@ -331,7 +340,10 @@ class _ProgressPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ProgressPainter oldDelegate) =>
-      oldDelegate.style != style ||
+      oldDelegate.track != track ||
+      oldDelegate.fill != fill ||
+      oldDelegate.thickness != thickness ||
+      oldDelegate.corner != corner ||
       oldDelegate.circle != circle ||
       oldDelegate.unknown != unknown ||
       oldDelegate.rtl != rtl ||

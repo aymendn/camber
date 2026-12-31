@@ -3,123 +3,174 @@ import 'dart:math' as math;
 
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/spinner.dart';
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/glyph.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/popup.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/primitives/toast_stack.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
-/// Which edge toasts come from.
-enum CToastPosition {
-  /// Below the status bar.
-  top,
-
-  /// Above the home indicator or keyboard.
-  bottom,
-}
-
 /// The look of a [CToast].
 @immutable
 class CToastStyle extends CStyle<CToastStyle> {
   /// Creates a partial style.
   const new({
-    this.background,
-    this.foreground,
-    this.radius,
-    this.padding,
-    this.shadows,
+    this.panel,
+    this.title,
+    this.description,
+    this.action,
+    this.maxWidth,
   });
 
-  /// The fill.
-  final Color? background;
+  /// The toast itself. Its foreground is the color of the icon and title.
+  final CPartStyle? panel;
 
-  /// The icon and title.
-  final Color? foreground;
+  /// The font of the title.
+  final TextStyle? title;
 
-  /// The corner radius.
-  final double? radius;
+  /// The font of the description.
+  final TextStyle? description;
 
-  /// The space around the content.
-  final EdgeInsetsGeometry? padding;
+  /// The button.
+  final CButtonStyle? action;
 
-  /// The elevation.
-  final List<BoxShadow>? shadows;
-
-  @override
-  CToastStyle merge(CToastStyle? other) => other == null
-      ? this
-      : CToastStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          shadows: other.shadows ?? shadows,
-        );
+  /// The width on large screens.
+  final double? maxWidth;
 
   @override
-  List<Object?> get props => [
-    background,
-    foreground,
-    radius,
-    padding,
-    ...?shadows,
-  ];
+  CToastStyle merge(CToastStyle closer) => CToastStyle(
+    panel: CPartStyle.merge(panel, closer.panel),
+    title: title?.merge(closer.title) ?? closer.title,
+    description: description?.merge(closer.description) ?? closer.description,
+    action: closer.action == null
+        ? action
+        : action?.merge(closer.action!) ?? closer.action,
+    maxWidth: closer.maxWidth ?? maxWidth,
+  );
+
+  @override
+  List<Object?> get props => [panel, title, description, action, maxWidth];
 }
 
-/// Shows a short message on top of everything, for a few seconds.
+/// The button of a [CToast]. Pressing it also closes the toast.
+@immutable
+class CToastAction {
+  /// Creates an action.
+  const new(this.label, {required this.onPressed});
+
+  /// What it does, in a word.
+  final String label;
+
+  /// Called when pressed.
+  final VoidCallback onPressed;
+}
+
+/// A short message on top of everything, for a few seconds.
+///
+/// ```dart
+/// CToast.show(context, 'Link copied');
+/// CToast.show(context, 'Saved', color: .success);
+/// CToast.show(context, 'Deleted', action: .new('Undo', onPressed: restore));
+/// ```
 ///
 /// New toasts stack in front of older ones. They stay when the user goes to
 /// another page, and can be swiped away.
-///
-/// ```dart
-/// showCToast(
-///   context: context,
-///   toast: const CToast(color: .success, title: Text('Link copied')),
-/// );
-/// ```
-///
-/// Keep the result to change or close it later, for example when something has
-/// finished:
-///
-/// ```dart
-/// final toast = showCToast(
-///   context: context,
-///   duration: null,
-///   toast: const CToast(loading: true, title: Text('Uploading…')),
-/// );
-/// await upload();
-/// toast.update(const CToast(color: .success, title: Text('Uploaded')));
-/// ```
-///
-/// Outside of a widget, use the context of your navigator:
-/// `navigatorKey.currentContext!`.
-///
-/// With a [duration] of null, it stays until it is closed. So does one with an
-/// action while a screen reader is on.
-CToastEntry showCToast({
-  required BuildContext context,
-  required Widget toast,
-  Duration? duration = const Duration(seconds: 4),
-  CToastPosition position = CToastPosition.top,
-  bool dismissible = true,
-}) {
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final entry = CToastEntry._(
-    toast,
-    duration,
+abstract final class CToast {
+  /// Shows a toast with a [title] of a few words.
+  ///
+  /// Keep the result to change or close it later, for example when something
+  /// has finished:
+  ///
+  /// ```dart
+  /// final toast = CToast.show(context, 'Uploading…', loading: true);
+  /// await upload();
+  /// toast.update('Uploaded', color: .success);
+  /// ```
+  ///
+  /// Outside of a widget, use the context of your navigator:
+  /// `navigatorKey.currentContext!`.
+  ///
+  /// The [color] is the meaning of the message, and also picks an icon, unless
+  /// there is a [leading] one. The [side] is top or bottom.
+  ///
+  /// With a [duration] of null, it stays until it is closed. The same goes for
+  /// one that is [loading], and for one with an [action] while a screen reader
+  /// is on.
+  static CToastEntry show(
+    BuildContext context,
+    String title, {
+    String? description,
+    CColor? color,
+    Widget? leading,
+    bool loading = false,
+    CToastAction? action,
+    bool closeButton = false,
+    Duration? duration = const Duration(seconds: 4),
+    CSide side = CSide.top,
+    bool dismissible = true,
+    CToastStyle? style,
+  }) => _show(
+    context,
+    _Toast(
+      title: title,
+      description: description,
+      color: color,
+      leading: leading,
+      loading: loading,
+      action: action,
+      closeButton: closeButton,
+      style: style,
+    ),
+    duration: loading ? null : duration,
+    side: side,
     dismissible: dismissible,
-    themes: InheritedTheme.capture(from: context, to: navigator.context),
   );
-  _Toaster.of(navigator.overlay!, position).add(entry);
-  return entry;
+
+  /// Shows any widget as a toast. Close it with `CToastEntry.of(context)`.
+  static CToastEntry custom(
+    BuildContext context, {
+    required Widget child,
+    Duration? duration = const Duration(seconds: 4),
+    CSide side = CSide.top,
+    bool dismissible = true,
+  }) => _show(
+    context,
+    child,
+    duration: duration,
+    side: side,
+    dismissible: dismissible,
+  );
+
+  static CToastEntry _show(
+    BuildContext context,
+    Widget toast, {
+    required Duration? duration,
+    required CSide side,
+    required bool dismissible,
+  }) {
+    assert(
+      side == CSide.top || side == CSide.bottom,
+      'Toasts come from the top or the bottom.',
+    );
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final entry = CToastEntry._(
+      toast,
+      duration,
+      dismissible: dismissible,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+    );
+    _Toaster.of(navigator.overlay!, side).add(entry);
+    return entry;
+  }
 }
 
-/// A toast on screen, from [showCToast].
+/// A toast on screen, from [CToast.show].
 class CToastEntry {
   new _(
     this._toast,
@@ -152,9 +203,27 @@ class CToastEntry {
   Future<void> get closed => _closed.future;
 
   /// Shows something else in the same toast, for another [duration].
-  void update(Widget toast, {Duration? duration = const Duration(seconds: 4)}) {
-    _toast = toast;
-    _duration = duration;
+  void update(
+    String title, {
+    String? description,
+    CColor? color,
+    Widget? leading,
+    bool loading = false,
+    CToastAction? action,
+    Duration? duration = const Duration(seconds: 4),
+  }) {
+    final old = _toast;
+    _toast = _Toast(
+      title: title,
+      description: description,
+      color: color,
+      leading: leading,
+      loading: loading,
+      action: action,
+      closeButton: old is _Toast && old.closeButton,
+      style: old is _Toast ? old.style : null,
+    );
+    _duration = loading ? null : duration;
     _toaster?.changed(this);
   }
 
@@ -181,18 +250,15 @@ class _ToastScope extends InheritedWidget {
 
 /// All toasts at one edge of an overlay.
 class _Toaster {
-  factory of(OverlayState overlay, CToastPosition position) =>
-      (_all[overlay] ??= {}).putIfAbsent(
-        position,
-        () => _Toaster._(overlay, position),
-      );
+  factory of(OverlayState overlay, CSide position) => (_all[overlay] ??= {})
+      .putIfAbsent(position, () => _Toaster._(overlay, position));
 
   new _(this.overlay, this.position);
 
-  static final _all = Expando<Map<CToastPosition, _Toaster>>();
+  static final _all = Expando<Map<CSide, _Toaster>>();
 
   final OverlayState overlay;
-  final CToastPosition position;
+  final CSide position;
 
   /// From the oldest to the newest, without the ones that are closing.
   final List<CToastEntry> entries = [];
@@ -248,7 +314,7 @@ class _ToasterViewState extends State<_ToasterView>
   bool _held = false;
   bool _hovered = false;
 
-  bool get _top => _toaster.position == CToastPosition.top;
+  bool get _top => _toaster.position == CSide.top;
 
   @override
   void initState() {
@@ -324,7 +390,7 @@ class _ToasterViewState extends State<_ToasterView>
     if (duration == null ||
         _held ||
         !entry.isOpen ||
-        toast is CToast &&
+        toast is _Toast &&
             toast.action != null &&
             MediaQuery.accessibleNavigationOf(context)) {
       return;
@@ -419,161 +485,150 @@ class _ToasterViewState extends State<_ToasterView>
   }
 }
 
-/// The content of a toast. Show it with [showCToast].
-class CToast extends StatelessWidget {
-  /// Creates a toast.
+class _Toast extends StatelessWidget {
   const new({
     required this.title,
-    this.description,
-    this.color = CColor.neutral,
-    this.icon,
-    this.loading = false,
-    this.action,
-    this.closeButton = false,
-    this.closeLabel = 'Close',
-    this.style,
-    super.key,
+    required this.description,
+    required this.color,
+    required this.leading,
+    required this.loading,
+    required this.action,
+    required this.closeButton,
+    required this.style,
   });
 
-  /// The main message. A few words are enough.
-  final Widget title;
-
-  /// More detail.
-  final Widget? description;
-
-  /// The meaning of the message.
-  final CColor color;
-
-  /// Replaces the default icon. Neutral toasts have none by default.
-  final Widget? icon;
-
-  /// Whether to show a spinner instead of an icon.
+  final String title;
+  final String? description;
+  final CColor? color;
+  final Widget? leading;
   final bool loading;
-
-  /// Shown at the end, usually a small button.
-  final Widget? action;
-
-  /// Whether to show a button that closes the toast.
+  final CToastAction? action;
   final bool closeButton;
-
-  /// Read by screen readers for the close button.
-  final String closeLabel;
-
-  /// Changes the look of this toast only.
   final CToastStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final style = theme.resolveStyle(
+    final color = this.color;
+    final style = theme.style(
       CToastStyle(
-        background: colors.overlay,
-        foreground: colors.tone(color).softForeground,
-        radius: theme.radii.xl,
-        padding: const EdgeInsets.all(16),
-        shadows: theme.shadows.overlay,
+        panel: .new(
+          background: .overlay,
+          foreground: color == null
+              ? CColor.foreground
+              : .from(colors.tone(color).softForeground),
+          shadow: .overlay,
+          radius: .lg,
+          padding: const .all(16),
+        ),
+        title: theme.text.base.medium,
+        description: theme.text.sm,
+        action: const .new(height: 36),
+        maxWidth: 420,
       ),
-      when: [color],
-      style: this.style,
+      this.style,
     );
     final description = this.description;
     final action = this.action;
-    final radius = math.max<double>(0, style.radius!);
     final icon = loading
         ? const CSpinner(size: CSize.sm)
-        : this.icon ??
+        : leading ??
               switch (color) {
-                CColor.neutral => null,
-                CColor.accent => const GlyphIcon(Glyph.info),
+                null || CColor.neutral => null,
                 CColor.success => const GlyphIcon(Glyph.check),
                 CColor.warning || CColor.danger => const GlyphIcon(Glyph.alert),
+                _ => const GlyphIcon(Glyph.info),
               };
 
-    return DecoratedBox(
-      decoration: boxShape(
-        radius: radius,
-        color: style.background,
-        shadows: style.shadows,
-      ),
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(radius),
-        // Behind another toast, there may be less room than it needs.
-        child: OverflowBox(
-          alignment: Alignment.topCenter,
-          minHeight: 0,
-          maxHeight: double.infinity,
-          fit: OverflowBoxFit.deferToChild,
-          child: ToastContent(
-            child: Padding(
-              padding: style.padding!,
-              child: Row(
-                crossAxisAlignment: description == null
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  if (icon != null)
-                    SizedBox(
-                      height: 24,
-                      width: 20,
-                      child: IconTheme.merge(
-                        data: IconThemeData(color: style.foreground, size: 20),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                                opacity: animation,
-                                child: ScaleTransition(
-                                  scale: Tween<double>(
-                                    begin: .6,
-                                    end: 1,
-                                  ).animate(animation),
-                                  child: child,
+    return Align(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: style.maxWidth!),
+        child: CSurface(
+          style: withoutPadding(style.panel!),
+          clip: true,
+          // Behind another toast, there may be less room than it needs.
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            fit: OverflowBoxFit.deferToChild,
+            child: ToastContent(
+              child: Padding(
+                padding: style.panel!.padding ?? EdgeInsets.zero,
+                child: Row(
+                  crossAxisAlignment: description == null
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    if (icon != null)
+                      SizedBox(
+                        height: 24,
+                        width: 20,
+                        child: IconTheme.merge(
+                          data: const IconThemeData(size: 20),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(
+                                      begin: .6,
+                                      end: 1,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
                                 ),
-                              ),
-                          child: Center(
-                            key: ValueKey((loading, color)),
-                            child: icon,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        DefaultTextStyle(
-                          style: theme.typography.base.medium.copyWith(
-                            color: style.foreground,
-                          ),
-                          child: title,
-                        ),
-                        if (description != null)
-                          DefaultTextStyle(
-                            style: theme.typography.sm.copyWith(
-                              color: colors.muted,
+                            child: Center(
+                              key: ValueKey((loading, color)),
+                              child: icon,
                             ),
-                            child: description,
                           ),
-                      ],
-                    ),
-                  ),
-                  ?action,
-                  if (closeButton)
-                    CButton.icon(
-                      variant: CButtonVariant.ghost,
-                      semanticLabel: closeLabel,
-                      style: CButtonStyle(
-                        height: 32,
-                        radius: 16,
-                        iconSize: 18,
-                        foreground: colors.muted,
+                        ),
                       ),
-                      icon: const GlyphIcon(Glyph.close),
-                      onPressed: () => CToastEntry.of(context).close(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: style.title),
+                          if (description != null)
+                            Text(
+                              description,
+                              style: style.description!.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                ],
+                    if (action != null)
+                      CButton(
+                        action.label,
+                        variant: CVariant.soft,
+                        size: CSize.sm,
+                        style: style.action,
+                        onPressed: () {
+                          CToastEntry.of(context).close();
+                          action.onPressed();
+                        },
+                      ),
+                    if (closeButton)
+                      CButton.icon(
+                        const GlyphIcon(Glyph.close),
+                        label: CLabels.of(context).close,
+                        style: const .new(
+                          height: 32,
+                          radius: .full,
+                          iconSize: 18,
+                          foreground: .muted,
+                        ),
+                        onPressed: () => CToastEntry.of(context).close(),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

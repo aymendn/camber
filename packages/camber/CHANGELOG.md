@@ -10,4 +10,6 @@
 - Calendar and date field for a day or a range of days.
 - Pull to refresh and swipe actions.
 - Magnifier when selecting text on phones.
-- Components: accordion, alert, app bar, avatar, badge, button, calendar, card, checkbox, chip, code field, date field, dialog, list, menu, navigation bar, number field, popover, progress, radio, scaffold, select, separator, sheet, skeleton, slider, spinner, switch, tabs, text field, toast and tooltip.
+- Forms that check their fields, focus the first problem and wait for your server.
+- A skill for coding agents, with every sample checked against the package.
+- Components: accordion, alert, app bar, autocomplete, avatar, badge, breadcrumb, button, calendar, card, carousel, checkbox, chip, code field, context menu, date field, dialog, drawer, empty, form, list, menu, navigation bar, number field, pagination, popover, progress, radio, scaffold, select, separator, sheet, sidebar, skeleton, slider, spinner, stepper, switch, table, tabs, tab view, text field, time field, toast, toggle group, tooltip and tree.

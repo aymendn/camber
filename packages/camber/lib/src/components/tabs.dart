@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/foundation.dart';
@@ -12,83 +16,74 @@ import 'package:flutter/widgets.dart';
 /// How a [CTabs] marks the selected tab.
 enum CTabsVariant {
   /// A raised segment sliding in a track.
-  primary,
+  segmented,
 
   /// A line under the label.
-  secondary,
+  underline,
 }
 
 /// The look of a [CTabs].
 @immutable
 class CTabsStyle extends CStyle<CTabsStyle> {
   /// Creates a partial style.
-  const new({
-    this.track,
-    this.indicator,
-    this.foreground,
-    this.activeForeground,
-    this.radius,
-    this.tabPadding,
-    this.textStyle,
-  });
+  const new({this.track, this.tab, this.indicator});
 
-  /// The track, or the line below the tabs.
-  final Color? track;
+  /// The box around the tabs. For [CTabsVariant.underline], its background is
+  /// the line below them.
+  final CPartStyle? track;
+
+  /// The label of each tab.
+  final CPartStyle? tab;
 
   /// The segment, or the line under the selected tab.
-  final Color? indicator;
-
-  /// The labels.
-  final Color? foreground;
-
-  /// The selected label.
-  final Color? activeForeground;
-
-  /// The corner radius of the track.
-  final double? radius;
-
-  /// The space around each label.
-  final EdgeInsetsGeometry? tabPadding;
-
-  /// The labels. Its color is ignored in favor of [foreground].
-  final TextStyle? textStyle;
+  final CPartStyle? indicator;
 
   @override
-  CTabsStyle merge(CTabsStyle? other) => other == null
-      ? this
-      : CTabsStyle(
-          track: other.track ?? track,
-          indicator: other.indicator ?? indicator,
-          foreground: other.foreground ?? foreground,
-          activeForeground: other.activeForeground ?? activeForeground,
-          radius: other.radius ?? radius,
-          tabPadding: other.tabPadding ?? tabPadding,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-        );
+  CTabsStyle merge(CTabsStyle closer) => CTabsStyle(
+    track: CPartStyle.merge(track, closer.track),
+    tab: CPartStyle.merge(tab, closer.tab),
+    indicator: CPartStyle.merge(indicator, closer.indicator),
+  );
 
   @override
-  List<Object?> get props => [
-    track,
-    indicator,
-    foreground,
-    activeForeground,
-    radius,
-    tabPadding,
-    textStyle,
-  ];
+  List<Object?> get props => [track, tab, indicator];
 }
 
 /// One tab of a [CTabs].
 @immutable
-class CTab<T> {
+class CTab<T extends Object> {
   /// Creates a tab.
-  const new({required this.value, required this.child, this.enabled = true});
+  const new(
+    String this.label, {
+    required this.value,
+    this.leading,
+    this.badge,
+    this.enabled = true,
+  }) : _child = null;
+
+  /// Creates a tab with any content, such as only an icon. The [label] is for
+  /// screen readers.
+  const new custom({
+    required Widget this._child,
+    required String this.label,
+    required this.value,
+    this.badge,
+    this.enabled = true,
+  }) : leading = null;
+
+  final Widget? _child;
 
   /// What this tab stands for.
   final T value;
 
-  /// The label.
-  final Widget child;
+  /// The name of the tab.
+  final String? label;
+
+  /// Shown before the label, usually an icon.
+  final Widget? leading;
+
+  /// A count after the label, or null for none.
+  final int? badge;
 
   /// Whether this tab can be selected.
   final bool enabled;
@@ -96,15 +91,26 @@ class CTab<T> {
 
 /// Switches between views, or between a few options.
 ///
-/// It only shows the tabs. Show the matching content yourself, based on
-/// [value].
-class CTabs<T> extends StatefulWidget {
+/// ```dart
+/// CTabs(
+///   value: period,
+///   onChanged: (value) => setState(() => period = value),
+///   tabs: const [
+///     CTab('Week', value: Period.week),
+///     CTab('Month', value: Period.month),
+///   ],
+/// )
+/// ```
+///
+/// It only shows the tabs. For the content, use a `CTabView` with the same
+/// [value], or build it yourself.
+class CTabs<T extends Object> extends StatefulWidget {
   /// Creates a row of tabs.
   const new({
     required this.value,
     required this.onChanged,
     required this.tabs,
-    this.variant = CTabsVariant.primary,
+    this.variant = CTabsVariant.segmented,
     this.expand = false,
     this.style,
     super.key,
@@ -133,7 +139,7 @@ class CTabs<T> extends StatefulWidget {
   State<CTabs<T>> createState() => _CTabsState<T>();
 }
 
-class _CTabsState<T> extends State<CTabs<T>> {
+class _CTabsState<T extends Object> extends State<CTabs<T>> {
   final Map<T, GlobalKey> _keys = {};
   final _scroll = ScrollController();
 
@@ -178,20 +184,31 @@ class _CTabsState<T> extends State<CTabs<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final primary = widget.variant == CTabsVariant.primary;
-    final style = theme.resolveStyle(
+    final primary = widget.variant == CTabsVariant.segmented;
+    final style = theme.style(
       CTabsStyle(
-        track: primary ? colors.fill : colors.border,
-        indicator: primary ? colors.segment : colors.accent,
-        foreground: colors.muted,
-        activeForeground: colors.foreground,
-        radius: theme.radii.xl,
-        tabPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        textStyle: theme.typography.base.medium,
+        track: primary
+            ? const .new(background: .fill, radius: .lg, padding: .all(3))
+            : const .new(background: .border),
+        tab: .new(
+          foreground: .muted,
+          padding: .symmetric(horizontal: 14, vertical: theme.scaled(7)),
+          text: theme.text.base.medium,
+          selected: const .new(foreground: .foreground),
+        ),
+        indicator: .new(
+          background: primary ? .from(theme.colors.segment) : .accent,
+        ),
       ),
-      when: [widget.variant],
-      style: widget.style,
+      widget.style,
+    );
+    // Follows the corners of the track around it.
+    final corner = math.max<double>(
+      0,
+      theme.corner(
+            style.indicator!.radius ?? style.track!.radius ?? CRadius.none,
+          ) -
+          (style.indicator!.radius == null ? 3 : 0),
     );
     final tabs = widget.tabs;
     final selected = tabs.indexWhere((tab) => tab.value == widget.value);
@@ -199,15 +216,15 @@ class _CTabsState<T> extends State<CTabs<T>> {
       for (final tab in tabs) _keys.putIfAbsent(tab.value, GlobalKey.new),
     ];
 
-    Widget row = SpringBuilder(
+    Widget row = CSpringBuilder(
       target: selected.toDouble(),
       builder: (context, position, _) => CustomPaint(
         painter: _IndicatorPainter(
           position: position.clamp(0, tabs.length - 1),
           visible: selected >= 0,
           keys: keys,
-          color: style.indicator!,
-          radius: style.radius! - 3,
+          color: style.indicator!.background!.of(context),
+          radius: corner,
           underline: !primary,
           direction: Directionality.of(context),
         ),
@@ -220,7 +237,8 @@ class _CTabsState<T> extends State<CTabs<T>> {
                   key: keys[index],
                   child: _TabLabel(
                     tab: tab,
-                    style: style,
+                    style: style.tab!,
+                    corner: corner,
                     selected: index == selected,
                     activeness: 1 - (position - index).abs().clamp(0, 1),
                     onPressed: () => widget.onChanged(tab.value),
@@ -247,13 +265,12 @@ class _CTabsState<T> extends State<CTabs<T>> {
       );
     }
     return primary
-        ? DecoratedBox(
-            decoration: boxShape(radius: style.radius!, color: style.track),
-            child: Padding(padding: const EdgeInsets.all(3), child: row),
-          )
+        ? CSurface(style: style.track!, child: row)
         : DecoratedBox(
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: style.track!)),
+              border: Border(
+                bottom: BorderSide(color: style.track!.background!.of(context)),
+              ),
             ),
             child: row,
           );
@@ -267,13 +284,15 @@ class _TabLabel extends StatelessWidget {
   const new({
     required this.tab,
     required this.style,
+    required this.corner,
     required this.selected,
     required this.activeness,
     required this.onPressed,
   });
 
-  final CTab<dynamic> tab;
-  final CTabsStyle style;
+  final CTab<Object> tab;
+  final CPartStyle style;
+  final double corner;
   final bool selected;
 
   /// How close the indicator is to this tab, from 0 to 1.
@@ -288,31 +307,50 @@ class _TabLabel extends StatelessWidget {
       button: false,
       selected: selected,
       builder: (context, state) {
-        final color = Color.lerp(
-          style.foreground,
-          style.activeForeground,
-          (activeness + state.hover * .6).clamp(0, 1),
-        );
+        final theme = CTheme.of(context);
+        final label = tab._child ?? Text(tab.label!);
+        // Hovering goes a part of the way to being selected.
+        final progress = (activeness + state.hover * .6).clamp(0.0, 1.0);
         return Semantics(
           role: SemanticsRole.tab,
           selected: selected,
+          label: tab._child == null ? null : tab.label,
           child: FocusRing(
             visible: state.focus,
-            radius: style.radius! - 3,
+            radius: corner,
             gap: 0,
-            child: Padding(
-              padding: style.tabPadding!,
+            child: CSurface(
+              style: style,
+              state: style.hovered == null && style.pressed == null
+                  ? CPressState(selected: progress)
+                  : state.copyWith(selected: activeness),
+              ring: false,
               child: IconTheme.merge(
-                data: IconThemeData(color: color, size: 18),
-                child: DefaultTextStyle(
-                  style: style.textStyle!.copyWith(color: color),
+                data: const IconThemeData(size: 18),
+                child: DefaultTextStyle.merge(
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   child: Center(
                     widthFactor: 1,
                     heightFactor: 1,
-                    child: tab.child,
+                    child: tab.leading == null && tab.badge == null
+                        ? label
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              ?tab.leading,
+                              Flexible(child: label),
+                              if (tab.badge case final count?)
+                                Text(
+                                  '$count',
+                                  style: theme.text.xs.semibold.copyWith(
+                                    color: theme.colors.muted,
+                                  ),
+                                ),
+                            ],
+                          ),
                   ),
                 ),
               ),

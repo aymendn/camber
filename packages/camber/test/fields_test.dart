@@ -20,7 +20,7 @@ void main() {
         items: [
           for (final name in ['A', 'B', 'C'])
             CAccordionItem(
-              title: Text(name),
+              name,
               enabled: name != 'C',
               child: Text('Content $name'),
             ),

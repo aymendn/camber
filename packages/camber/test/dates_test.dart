@@ -67,7 +67,7 @@ void main() {
     await tester.sendKeyEvent(.tab);
     await tester.sendKeyEvent(.arrowDown);
     await tester.pumpAndSettle();
-    final label = '${const CDateLabels().fullDate(today)}, Today';
+    final label = '${const CLabels().fullDate(today)}, Today';
     expect(
       tester.getSemantics(find.bySemanticsLabel(label)),
       isSemantics(label: label, isFocused: true),
@@ -115,13 +115,15 @@ void main() {
       Column(
         children: [
           CCalendar(value: DateTime(2024, 1, 31), onChanged: picks.add),
-          CButton(focusNode: next, onPressed: () {}, child: const Text('Next')),
+          CButton('Next', focusNode: next, onPressed: () {}),
         ],
       ),
       direction: .rtl,
       still: true,
-      theme: CThemeData.light().withExtension(
-        CDateLabels(firstWeekday: DateTime.monday, formatNumber: (n) => '#$n'),
+      theme: CThemeData(
+        extensions: [
+          CLabels(firstWeekday: DateTime.monday, formatNumber: (n) => '#$n'),
+        ],
       ),
     );
     for (final key in <LogicalKeyboardKey>[

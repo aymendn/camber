@@ -1,26 +1,23 @@
 import 'dart:math' as math;
 
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:flutter/widgets.dart';
 
 /// A rotating loading indicator in the ambient icon color.
 class CSpinner extends StatefulWidget {
   /// Creates a spinner.
-  const new({
-    this.size = CSize.md,
-    this.color,
-    this.semanticLabel = 'Loading',
-    super.key,
-  });
+  const new({this.size = CSize.md, this.color, this.semanticLabel, super.key});
 
   /// 16, 24 or 32 across.
   final CSize size;
 
   /// Overrides the ambient icon color.
-  final Color? color;
+  final CColor? color;
 
   /// Read by screen readers.
-  final String semanticLabel;
+  final String? semanticLabel;
 
   @override
   State<CSpinner> createState() => _CSpinnerState();
@@ -44,7 +41,7 @@ class _CSpinnerState extends State<CSpinner>
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: widget.semanticLabel,
+    label: widget.semanticLabel ?? CLabels.of(context).loading,
     child: RotationTransition(
       turns: _turns,
       child: CustomPaint(
@@ -54,7 +51,7 @@ class _CSpinnerState extends State<CSpinner>
           CSize.lg => 32,
         }),
         painter: _SpinnerPainter(
-          widget.color ??
+          widget.color?.of(context) ??
               IconTheme.of(context).color ??
               const Color(0xFF000000),
         ),

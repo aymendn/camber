@@ -1,68 +1,54 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
-import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
-import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CSwitch].
+///
+/// ```dart
+/// CSwitchStyle(
+///   track: .new(selected: .new(background: .success)),
+///   thumb: .new(radius: .sm),
+/// )
+/// ```
 @immutable
 class CSwitchStyle extends CStyle<CSwitchStyle> {
   /// Creates a partial style.
-  const new({
-    this.track,
-    this.activeTrack,
-    this.thumb,
-    this.activeThumb,
-    this.size,
-    this.radius,
-  });
+  const new({this.track, this.thumb, this.label});
 
-  /// The track while off.
-  final Color? track;
+  /// The background. It is `selected` while on.
+  final CPartStyle? track;
 
-  /// The track while on.
-  final Color? activeTrack;
+  /// What moves. Its size and corners follow the [track] unless set.
+  final CPartStyle? thumb;
 
-  /// The thumb while off.
-  final Color? thumb;
-
-  /// The thumb while on.
-  final Color? activeThumb;
-
-  /// The size of the track.
-  final Size? size;
-
-  /// The corner radius of the track. A pill by default.
-  final double? radius;
+  /// The font of the label.
+  final TextStyle? label;
 
   @override
-  CSwitchStyle merge(CSwitchStyle? other) => other == null
-      ? this
-      : CSwitchStyle(
-          track: other.track ?? track,
-          activeTrack: other.activeTrack ?? activeTrack,
-          thumb: other.thumb ?? thumb,
-          activeThumb: other.activeThumb ?? activeThumb,
-          size: other.size ?? size,
-          radius: other.radius ?? radius,
-        );
+  CSwitchStyle merge(CSwitchStyle closer) => CSwitchStyle(
+    track: CPartStyle.merge(track, closer.track),
+    thumb: CPartStyle.merge(thumb, closer.thumb),
+    label: label?.merge(closer.label) ?? closer.label,
+  );
 
   @override
-  List<Object?> get props => [
-    track,
-    activeTrack,
-    thumb,
-    activeThumb,
-    size,
-    radius,
-  ];
+  List<Object?> get props => [track, thumb, label];
 }
 
 /// Turns one setting on or off, effective immediately.
+///
+/// ```dart
+/// CSwitch(
+///   label: 'Notifications',
+///   value: notify,
+///   onChanged: (value) => setState(() => notify = value),
+/// )
+/// ```
 class CSwitch extends StatelessWidget {
   /// Creates a switch. It is disabled while [onChanged] is null.
   const new({
@@ -70,6 +56,7 @@ class CSwitch extends StatelessWidget {
     required this.onChanged,
     this.label,
     this.description,
+    this.color,
     this.semanticLabel,
     this.style,
     this.focusNode,
@@ -84,10 +71,13 @@ class CSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   /// Shown at the start of the row. Pressing it also toggles the switch.
-  final Widget? label;
+  final String? label;
 
   /// Shown below the [label].
-  final Widget? description;
+  final String? description;
+
+  /// The track while on. The accent by default.
+  final CColor? color;
 
   /// Read by screen readers. Give one if there is no [label].
   final String? semanticLabel;
@@ -105,22 +95,63 @@ class CSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final style = theme.resolveStyle(
+    final color = this.color;
+    final style = theme.style(
       CSwitchStyle(
-        track: colors.brightness == Brightness.dark
-            ? colors.surfaceTertiary
-            : const Color(0xFFDCDCDF),
-        activeTrack: colors.accent,
-        thumb: const Color(0xFFFFFFFF),
-        activeThumb: colors.tone(CColor.accent).foreground,
-        size: const Size(48, 24),
-        radius: 12,
+        track: .new(
+          background: .from(
+            colors.brightness == Brightness.dark
+                ? colors.surfaceTertiary
+                : const Color(0xFFDCDCDF),
+          ),
+          radius: .full,
+          size: const Size(48, 24),
+          selected: const .new(background: .accent),
+          // The whole row fades already.
+          disabled: const .new(opacity: 1),
+        ),
+        thumb: const .new(
+          background: .white,
+          shadow: .new([
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ]),
+          disabled: .new(opacity: 1),
+        ),
+        label: theme.text.base.medium,
       ),
-      style: this.style,
+      this.style,
+      const [],
+      color == null
+          ? null
+          : CSwitchStyle(
+              track: .new(selected: .new(background: color)),
+            ),
     );
     final onChanged = this.onChanged;
-    final size = style.size!;
-    final thumb = Size(size.width - 20, size.height - 4);
+    final track = style.track!;
+    final size = track.size!;
+    final corner = theme.corner(track.radius!);
+    // While on, the thumb has the color of text on the track.
+    final thumb = CPartStyle.merge(
+      .new(
+        radius: .all((corner - 2).clamp(0, double.infinity)),
+        size: Size(size.width - 20, size.height - 4),
+        selected: .new(
+          background: .from(
+            CLook.resolve(
+              track,
+              theme,
+              const CPressState(selected: 1),
+            ).foreground,
+          ),
+        ),
+      ),
+      style.thumb,
+    )!;
 
     return Opacity(
       opacity: onChanged == null ? theme.disabledOpacity : 1,
@@ -136,56 +167,27 @@ class CSwitch extends StatelessWidget {
           toggled: value,
           child: ControlRow(
             label: label,
+            labelStyle: style.label,
             description: description,
             controlLast: true,
-            control: FocusRing(
-              visible: state.focus,
-              radius: style.radius!,
-              child: SpringBuilder(
-                target: value ? 1 : 0,
-                builder: (context, on, _) {
-                  final t = on.clamp(0.0, 1.0);
-                  return SizedBox.fromSize(
-                    size: size,
-                    child: DecoratedBox(
-                      decoration: boxShape(
-                        radius: style.radius!,
-                        color: Color.lerp(style.track, style.activeTrack, t),
-                      ),
-                      child: Align(
-                        alignment: AlignmentDirectional(on * 2 - 1, 0),
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: Transform.scale(
-                            // A little squeeze while held.
-                            scaleX: 1 + .06 * state.press,
-                            scaleY: 1 - .06 * state.press,
-                            child: SizedBox.fromSize(
-                              size: thumb,
-                              child: DecoratedBox(
-                                decoration: boxShape(
-                                  radius: style.radius! - 2,
-                                  color: Color.lerp(
-                                    style.thumb,
-                                    style.activeThumb,
-                                    t,
-                                  ),
-                                  shadows: const [
-                                    BoxShadow(
-                                      color: Color(0x1F000000),
-                                      blurRadius: 3,
-                                      offset: Offset(0, 1),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+            control: CSurface(
+              style: track,
+              state: state,
+              child: Align(
+                alignment: AlignmentDirectional(state.selected * 2 - 1, 0),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Transform.scale(
+                    // A little squeeze while held.
+                    scaleX: 1 + .06 * state.press,
+                    scaleY: 1 - .06 * state.press,
+                    child: CSurface(
+                      style: thumb,
+                      ring: false,
+                      state: state.copyWith(hover: 0, press: 0),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ),

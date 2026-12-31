@@ -1,139 +1,248 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/components/form.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/option.dart';
+import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
-import 'package:camber/src/primitives/focus_ring.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/field_frame.dart';
+import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
-/// The look of a [CRadio].
+/// The look of a [CRadioGroup] and the options in it.
 @immutable
-class CRadioStyle extends CStyle<CRadioStyle> {
+class CRadioGroupStyle extends CStyle<CRadioGroupStyle> {
   /// Creates a partial style.
-  const new({
-    this.background,
-    this.activeBackground,
-    this.dotColor,
-    this.border,
-    this.size,
-    this.shadows,
-  });
+  const new({this.circle, this.dot, this.label, this.gap});
 
-  /// The circle while not selected.
-  final Color? background;
+  /// The circle. It is `selected` for the chosen option.
+  final CPartStyle? circle;
 
-  /// The circle while selected.
-  final Color? activeBackground;
+  /// The dot of the chosen option. Readable on the circle by default.
+  final CColor? dot;
 
-  /// The dot while selected.
-  final Color? dotColor;
+  /// The font of the label of each option.
+  final TextStyle? label;
 
-  /// The outline while not selected.
-  final BorderSide? border;
-
-  /// The width and height.
-  final double? size;
-
-  /// The elevation while not selected.
-  final List<BoxShadow>? shadows;
+  /// The space between options.
+  final double? gap;
 
   @override
-  CRadioStyle merge(CRadioStyle? other) => other == null
-      ? this
-      : CRadioStyle(
-          background: other.background ?? background,
-          activeBackground: other.activeBackground ?? activeBackground,
-          dotColor: other.dotColor ?? dotColor,
-          border: other.border ?? border,
-          size: other.size ?? size,
-          shadows: other.shadows ?? shadows,
-        );
+  CRadioGroupStyle merge(CRadioGroupStyle closer) => CRadioGroupStyle(
+    circle: CPartStyle.merge(circle, closer.circle),
+    dot: closer.dot ?? dot,
+    label: label?.merge(closer.label) ?? closer.label,
+    gap: closer.gap ?? gap,
+  );
 
   @override
-  List<Object?> get props => [
-    background,
-    activeBackground,
-    dotColor,
-    border,
-    size,
-    ...?shadows,
-  ];
+  List<Object?> get props => [circle, dot, label, gap];
 }
 
-/// Lets the user pick one of several [CRadio] options.
+/// Lets the user pick one of a few options, all of them visible.
 ///
-/// The options can be laid out in any way inside [child]. Arrow keys move
-/// between them.
-class CRadioGroup<T> extends StatelessWidget {
+/// ```dart
+/// CRadioGroup(
+///   value: plan,
+///   onChanged: (value) => setState(() => plan = value),
+///   options: const [
+///     COption('Monthly', value: Plan.monthly),
+///     COption('Yearly', value: Plan.yearly, description: 'Two months free'),
+///   ],
+/// )
+/// ```
+///
+/// Arrow keys move between the options.
+class CRadioGroup<T extends Object> extends StatelessWidget {
   /// Creates a group. All options are disabled while [onChanged] is null.
   const new({
     required this.value,
     required this.onChanged,
-    required this.child,
+    required this.options,
+    this.label,
+    this.description,
+    this.error,
+    this.validator,
+    this.color,
+    this.style,
     super.key,
-  });
+  }) : _child = null;
 
-  /// The selected option.
+  /// Creates a group with any layout. Put a [CRadio] for each option somewhere
+  /// inside of [_child].
+  const new custom({
+    required Widget this._child,
+    required this.value,
+    required this.onChanged,
+    this.label,
+    this.description,
+    this.error,
+    this.validator,
+    this.color,
+    this.style,
+    super.key,
+  }) : options = const [];
+
+  final Widget? _child;
+
+  /// The selected option, or null for none.
   final T? value;
 
   /// Called with the newly selected option.
   final ValueChanged<T>? onChanged;
 
-  /// Contains the options.
-  final Widget child;
+  /// What to choose from.
+  final List<COption<T>> options;
+
+  /// Shown above the options.
+  final String? label;
+
+  /// Shown below the options, unless there is an [error].
+  final String? description;
+
+  /// What is wrong with the current choice.
+  final String? error;
+
+  /// Returns what is wrong with the choice, or null. See [CValidators].
+  final FormFieldValidator<T>? validator;
+
+  /// The circle of the chosen option. The accent by default.
+  final CColor? color;
+
+  /// Changes the look of this group only.
+  final CRadioGroupStyle? style;
 
   @override
-  Widget build(BuildContext context) => RadioGroup<T>(
-    groupValue: value,
-    onChanged: (value) {
-      if (value != null) onChanged?.call(value);
-    },
-    child: _GroupEnabled(enabled: onChanged != null, child: child),
+  Widget build(BuildContext context) => validated<T>(
+    value: value,
+    validator: validator,
+    error: error,
+    builder: _build,
   );
+
+  Widget _build(BuildContext context, String? error) {
+    final theme = CTheme.of(context);
+    final color = error == null ? this.color : CColor.danger;
+    final style = theme.style(
+      CRadioGroupStyle(
+        circle: .new(
+          background: .field,
+          border: .new(.from(theme.colors.controlBorder)),
+          shadow: .field,
+          radius: .full,
+          size: const .square(24),
+          selected: const .new(
+            background: .accent,
+            border: .none,
+            shadow: .none,
+          ),
+          // The whole row fades already.
+          disabled: const .new(opacity: 1),
+        ),
+        label: theme.text.base.medium,
+        gap: 0,
+      ),
+      this.style,
+      const [],
+      color == null
+          ? null
+          : CRadioGroupStyle(
+              circle: .new(
+                border: error == null ? null : .new(color),
+                selected: .new(color: color, border: .none),
+              ),
+            ),
+    );
+    return RadioGroup<T>(
+      groupValue: value,
+      onChanged: (value) {
+        if (value != null) onChanged?.call(value);
+      },
+      child: _Group(
+        enabled: onChanged != null,
+        style: style,
+        child: Semantics(
+          label: label,
+          explicitChildNodes: true,
+          child: CFieldFrame(
+            label: label,
+            description: description,
+            error: error,
+            child:
+                _child ??
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: style.gap!,
+                  children: [
+                    for (final option in options)
+                      CRadio<T>(
+                        key: ValueKey(option.value),
+                        value: option.value,
+                        label: option.label,
+                        description: option.description,
+                        enabled: option.enabled,
+                      ),
+                  ],
+                ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _GroupEnabled extends InheritedWidget {
-  const new({required this.enabled, required super.child});
+class _Group extends InheritedWidget {
+  const new({required this.enabled, required this.style, required super.child});
 
   final bool enabled;
+  final CRadioGroupStyle style;
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_GroupEnabled>()?.enabled ??
-      false;
+  static _Group? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Group>();
 
   @override
-  bool updateShouldNotify(_GroupEnabled oldWidget) =>
-      enabled != oldWidget.enabled;
+  bool updateShouldNotify(_Group oldWidget) =>
+      enabled != oldWidget.enabled || style != oldWidget.style;
 }
 
-/// One option in a [CRadioGroup].
-class CRadio<T> extends StatefulWidget {
+/// One option in a [CRadioGroup.custom].
+class CRadio<T extends Object> extends StatefulWidget {
   /// Creates an option.
   const new({
     required this.value,
     this.label,
     this.description,
     this.enabled = true,
-    this.style,
     this.focusNode,
     super.key,
-  });
+  }) : _child = null;
+
+  /// Creates an option with any widget as its label.
+  const new custom({
+    required Widget this._child,
+    required this.value,
+    this.enabled = true,
+    this.focusNode,
+    super.key,
+  }) : label = null,
+       description = null;
+
+  final Widget? _child;
 
   /// What this option stands for.
   final T value;
 
   /// Shown next to the circle. Pressing it also selects the option.
-  final Widget? label;
+  final String? label;
 
   /// Shown below the [label].
-  final Widget? description;
+  final String? description;
 
   /// Whether this option can be selected.
   final bool enabled;
-
-  /// Changes the look of this option only.
-  final CRadioStyle? style;
 
   /// Controls the keyboard focus.
   final FocusNode? focusNode;
@@ -142,7 +251,7 @@ class CRadio<T> extends StatefulWidget {
   State<CRadio<T>> createState() => _CRadioState<T>();
 }
 
-class _CRadioState<T> extends State<CRadio<T>> {
+class _CRadioState<T extends Object> extends State<CRadio<T>> {
   FocusNode? _ownNode;
 
   @override
@@ -153,25 +262,17 @@ class _CRadioState<T> extends State<CRadio<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    final tone = theme.colors.tone(CColor.accent);
-    final style = theme.resolveStyle(
-      CRadioStyle(
-        background: theme.colors.field,
-        activeBackground: tone.solid,
-        dotColor: tone.foreground,
-        border: BorderSide(color: theme.colors.controlBorder),
-        size: 24,
-        shadows: theme.shadows.field,
-      ),
-      style: widget.style,
-    );
     final registry = RadioGroup.maybeOf<T>(context);
-    assert(registry != null, 'CRadio<$T> needs a CRadioGroup<$T> above it.');
-    final enabled = widget.enabled && _GroupEnabled.of(context);
+    final group = _Group.of(context);
+    if (registry == null || group == null) {
+      throw FlutterError('CRadio<$T> needs a CRadioGroup<$T> above it.');
+    }
+    final style = group.style;
+    final enabled = widget.enabled && group.enabled;
+    final size = style.circle!.size!.shortestSide;
 
     return Opacity(
-      opacity: enabled ? 1 : theme.disabledOpacity,
+      opacity: enabled ? 1 : CTheme.of(context).disabledOpacity,
       child: MergeSemantics(
         child: RawRadio<T>(
           value: widget.value,
@@ -181,69 +282,83 @@ class _CRadioState<T> extends State<CRadio<T>> {
           autofocus: false,
           groupRegistry: registry,
           enabled: enabled,
-          builder: (context, state) => ControlRow(
-            label: widget.label,
-            description: widget.description,
-            control: SpringBuilder(
-              target: state.downPosition == null ? 0 : 1,
-              builder: (context, press, child) =>
-                  Transform.scale(scale: 1 - .08 * press, child: child),
-              child: SpringBuilder(
-                target: state.states.contains(WidgetState.focused) ? 1 : 0,
-                builder: (context, focus, child) => FocusRing(
-                  visible: focus,
-                  radius: style.size! / 2,
-                  child: child!,
+          builder: (context, state) {
+            double when(WidgetState value) =>
+                state.states.contains(value) ? 1 : 0;
+            return ControlRow(
+              label: widget.label,
+              labelStyle: style.label,
+              description: widget.description,
+              control: _Springs(
+                targets: (
+                  hover: when(WidgetState.hovered),
+                  press: state.downPosition == null ? 0 : 1,
+                  focus: when(WidgetState.focused),
+                  selected: state.value ?? false ? 1 : 0,
                 ),
-                child: _Circle(selected: state.value ?? false, style: style),
+                builder: (context, progress) => Transform.scale(
+                  scale: 1 - .08 * progress.press,
+                  child: CSurface(
+                    style: style.circle!,
+                    state: progress.copyWith(states: state.states),
+                    child: Opacity(
+                      opacity: progress.selected.clamp(0, 1),
+                      child: Transform.scale(
+                        scale: 1.5 - .5 * progress.selected,
+                        child: Builder(
+                          builder: (context) => SizedBox.square(
+                            dimension: size * .42,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color:
+                                    style.dot?.of(context) ??
+                                    IconTheme.of(context).color,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
+              child: widget._child,
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _Circle extends StatelessWidget {
-  const new({required this.selected, required this.style});
+/// Turns states into progress, like a [CPressable] does.
+class _Springs extends StatelessWidget {
+  const new({required this.targets, required this.builder});
 
-  final bool selected;
-  final CRadioStyle style;
+  final ({double hover, double press, double focus, double selected}) targets;
+  final Widget Function(BuildContext context, CPressState progress) builder;
 
   @override
-  Widget build(BuildContext context) => SpringBuilder(
-    target: selected ? 1 : 0,
-    builder: (context, progress, _) {
-      final t = progress.clamp(0.0, 1.0);
-      return SizedBox.square(
-        dimension: style.size,
-        child: DecoratedBox(
-          decoration: boxShape(
-            radius: style.size! / 2,
-            color: Color.lerp(style.background, style.activeBackground, t),
-            border: t < .5 ? style.border : null,
-            shadows: t < 1 ? style.shadows : null,
-          ),
-          child: Center(
-            child: Opacity(
-              opacity: t,
-              child: Transform.scale(
-                scale: 1.5 - .5 * progress,
-                child: SizedBox.square(
-                  dimension: style.size! * .42,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: style.dotColor,
-                    ),
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) => CSpringBuilder(
+    target: targets.hover,
+    builder: (context, hover, _) => CSpringBuilder(
+      target: targets.press,
+      builder: (context, press, _) => CSpringBuilder(
+        target: targets.focus,
+        builder: (context, focus, _) => CSpringBuilder(
+          target: targets.selected,
+          builder: (context, selected, _) => builder(
+            context,
+            CPressState(
+              hover: hover,
+              press: press,
+              focus: focus,
+              selected: selected,
             ),
           ),
         ),
-      );
-    },
+      ),
+    ),
   );
 }

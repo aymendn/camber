@@ -161,7 +161,7 @@ void main() {
           builder: (context, setState) => CList(
             children: [
               CListItem(
-                title: const Text('Alerts'),
+                'Alerts',
                 trailing: CSwitch(
                   value: alerts,
                   onChanged: (v) => setState(() {
@@ -171,7 +171,7 @@ void main() {
                 ),
               ),
               CListItem(
-                title: const Text('Digest'),
+                'Digest',
                 enabled: false,
                 trailing: CCheckbox(value: false, onChanged: (_) => calls++),
               ),
@@ -207,19 +207,19 @@ void main() {
           child: CList(
             children: [
               CListItem(
-                title: const Text('A longer title'),
+                'A longer title',
                 trailing: const Text('On'),
                 onPressed: () {},
               ),
               CSwipeActions(
                 end: [
                   CSwipeAction(
+                    'Delete',
                     icon: const SizedBox(),
-                    label: 'Delete',
                     onPressed: () {},
                   ),
                 ],
-                child: CListItem(title: const Text('Mail'), onPressed: () {}),
+                child: CListItem('Mail', onPressed: () {}),
               ),
             ],
           ),

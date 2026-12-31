@@ -97,21 +97,21 @@ void main() {
     key: ValueKey(label),
     start: [
       CSwipeAction(
+        'Read',
         icon: const SizedBox(),
-        label: 'Read',
         onPressed: () => pressed = 'Read',
       ),
     ],
     end: [
       CSwipeAction(
+        'Delete',
         icon: const SizedBox(),
-        label: 'Delete',
         dismisses: true,
         onPressed: () => pressed = 'Delete',
       ),
       CSwipeAction(
+        'Star',
         icon: const SizedBox(),
-        label: 'Star',
         onPressed: () => pressed = 'Star',
       ),
     ],
@@ -254,10 +254,7 @@ void main() {
       expect(find.text('A'), findsNothing);
       expect(pressed, isEmpty);
       unawaited(
-        showCSheet<void>(
-          context: page,
-          builder: (_) => CSheet(child: row('B')),
-        ),
+        CSheet.show<void>(page, builder: (_) => CSheet(child: row('B'))),
       );
       await tester.pumpAndSettle();
       await tester.drag(find.text('B'), const Offset(80, 0));

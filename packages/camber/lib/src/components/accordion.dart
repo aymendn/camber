@@ -1,10 +1,11 @@
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/expand.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -22,75 +23,49 @@ enum CAccordionVariant {
 @immutable
 class CAccordionStyle extends CStyle<CAccordionStyle> {
   /// Creates a partial style.
-  const new({
-    this.background,
-    this.foreground,
-    this.separator,
-    this.radius,
-    this.padding,
-    this.textStyle,
-    this.shadows,
-  });
+  const new({this.group, this.header, this.content, this.separator, this.text});
 
-  /// The fill.
-  final Color? background;
+  /// The box around all items.
+  final CPartStyle? group;
 
-  /// The titles.
-  final Color? foreground;
+  /// The title of each item.
+  final CPartStyle? header;
 
-  /// The lines between items. Use a transparent color to remove them.
-  final Color? separator;
+  /// The space around the content. It lines up with the title by default.
+  final EdgeInsetsGeometry? content;
 
-  /// The corner radius.
-  final double? radius;
+  /// The lines between items. Use [CColor.transparent] to remove them.
+  final CColor? separator;
 
-  /// The space around each title. The content lines up with it.
-  final EdgeInsetsGeometry? padding;
-
-  /// The titles. Its color is ignored in favor of [foreground].
-  final TextStyle? textStyle;
-
-  /// The elevation.
-  final List<BoxShadow>? shadows;
+  /// The font of plain text in the content.
+  final TextStyle? text;
 
   @override
-  CAccordionStyle merge(CAccordionStyle? other) => other == null
-      ? this
-      : CAccordionStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          separator: other.separator ?? separator,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-          shadows: other.shadows ?? shadows,
-        );
+  CAccordionStyle merge(CAccordionStyle closer) => CAccordionStyle(
+    group: CPartStyle.merge(group, closer.group),
+    header: CPartStyle.merge(header, closer.header),
+    content: closer.content ?? content,
+    separator: closer.separator ?? separator,
+    text: text?.merge(closer.text) ?? closer.text,
+  );
 
   @override
-  List<Object?> get props => [
-    background,
-    foreground,
-    separator,
-    radius,
-    padding,
-    textStyle,
-    ...?shadows,
-  ];
+  List<Object?> get props => [group, header, content, separator, text];
 }
 
 /// One item of a [CAccordion].
 @immutable
 class CAccordionItem {
   /// Creates an item.
-  const new({
-    required this.title,
+  const new(
+    this.title, {
     required this.child,
     this.leading,
     this.enabled = true,
   });
 
   /// Always visible. Pressing it shows or hides [child].
-  final Widget title;
+  final String title;
 
   /// The content.
   final Widget child;
@@ -107,8 +82,8 @@ class CAccordionItem {
 /// ```dart
 /// CAccordion(
 ///   items: const [
-///     CAccordionItem(title: Text('Shipping'), child: Text('Takes two days.')),
-///     CAccordionItem(title: Text('Returns'), child: Text('Within 30 days.')),
+///     CAccordionItem('Shipping', child: Text('Takes two days.')),
+///     CAccordionItem('Returns', child: Text('Within 30 days.')),
 ///   ],
 /// );
 /// ```
@@ -172,32 +147,26 @@ class _CAccordionState extends State<CAccordion> {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final colors = theme.colors;
     final surface = widget.variant == CAccordionVariant.surface;
-    final style = theme.resolveStyle(
+    final style = theme.style(
       CAccordionStyle(
-        background: surface ? colors.surface : const Color(0x00000000),
-        foreground: colors.foreground,
-        separator: colors.separator,
-        radius: surface ? theme.radii.xl : theme.radii.lg,
-        padding: EdgeInsets.symmetric(
-          horizontal: surface ? 20 : 12,
-          vertical: 16,
+        group: surface
+            ? const .new(background: .surface, shadow: .surface, radius: .lg)
+            : const .new(radius: .scaled(.5)),
+        header: .new(
+          foreground: .foreground,
+          padding: .symmetric(horizontal: surface ? 20 : 12, vertical: 16),
+          text: theme.text.base.medium,
         ),
-        textStyle: theme.typography.base.medium,
-        shadows: surface ? theme.shadows.surface : const [],
+        separator: CColor.separator,
+        text: theme.text.base,
       ),
-      when: [widget.variant],
-      style: widget.style,
+      widget.style,
     );
-    final inset = style.padding!.resolve(Directionality.of(context));
+    final inset = style.header!.padding!.resolve(Directionality.of(context));
 
-    return DecoratedBox(
-      decoration: boxShape(
-        radius: style.radius!,
-        color: style.background,
-        shadows: style.shadows,
-      ),
+    return CSurface(
+      style: style.group!,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -209,7 +178,7 @@ class _CAccordionState extends State<CAccordion> {
                   right: surface ? inset.right : 0,
                 ),
                 child: ColoredBox(
-                  color: style.separator!,
+                  color: style.separator!.of(context),
                   child: const SizedBox(height: 1),
                 ),
               ),
@@ -243,7 +212,8 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final padding = style.padding!.resolve(Directionality.of(context));
+    final header = style.header!;
+    final padding = header.padding!.resolve(Directionality.of(context));
     final leading = item.leading;
 
     return Column(
@@ -259,27 +229,25 @@ class _Item extends StatelessWidget {
                 pressedScale: 1,
                 builder: (context, state) => FocusRing(
                   visible: state.focus,
-                  radius: style.radius!,
+                  corners: (header.radius ?? style.group!.radius)?.of(context),
                   gap: -2,
                   child: Opacity(
                     opacity: 1 - .4 * state.press.clamp(0, 1),
-                    child: Padding(
-                      padding: padding,
+                    child: CSurface(
+                      style: header,
+                      ring: false,
+                      // Fading is enough here, unless the style says more.
+                      state: header.hovered == null
+                          ? state.copyWith(hover: 0, press: 0)
+                          : state,
                       child: IconTheme.merge(
                         data: IconThemeData(color: colors.muted, size: 20),
                         child: Row(
                           spacing: 12,
                           children: [
                             ?leading,
-                            Expanded(
-                              child: DefaultTextStyle(
-                                style: style.textStyle!.copyWith(
-                                  color: style.foreground,
-                                ),
-                                child: item.title,
-                              ),
-                            ),
-                            SpringBuilder(
+                            Expanded(child: Text(item.title)),
+                            CSpringBuilder(
                               target: open ? 1 : 0,
                               builder: (context, value, child) =>
                                   Transform.rotate(
@@ -301,10 +269,15 @@ class _Item extends StatelessWidget {
         Expand(
           open: open,
           child: Padding(
-            padding: padding.copyWith(top: 0),
+            padding: style.content ?? padding.copyWith(top: 0),
             child: DefaultTextStyle(
-              style: theme.typography.base.copyWith(color: colors.muted),
-              child: item.child,
+              style: style.text!.copyWith(color: colors.muted),
+              // Starts below the title, however narrow it is.
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                heightFactor: 1,
+                child: item.child,
+              ),
             ),
           ),
         ),

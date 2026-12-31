@@ -1,12 +1,12 @@
 import 'package:camber/src/components/checkbox.dart';
 import 'package:camber/src/components/swipe_actions.dart';
 import 'package:camber/src/components/switch.dart';
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/primitives/title_row.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
@@ -17,67 +17,72 @@ import 'package:flutter/widgets.dart';
 class CListStyle extends CStyle<CListStyle> {
   /// Creates a partial style.
   const new({
-    this.background,
-    this.foreground,
+    this.group,
+    this.item,
     this.separator,
-    this.radius,
-    this.padding,
-    this.shadows,
+    this.title,
+    this.description,
+    this.header,
   });
 
-  /// The surface behind the rows.
-  final Color? background;
+  /// The box around the rows.
+  final CPartStyle? group;
 
-  /// The title color.
-  final Color? foreground;
+  /// Each row.
+  final CPartStyle? item;
 
-  /// The lines between rows.
-  final Color? separator;
+  /// The lines between rows. Use [CColor.transparent] to remove them.
+  final CColor? separator;
 
-  /// The group's corner radius.
-  final double? radius;
+  /// The font of titles.
+  final TextStyle? title;
 
-  /// Space on each side of a row.
-  final double? padding;
+  /// The font of descriptions and trailing text.
+  final TextStyle? description;
 
-  /// Shadows behind the group.
-  final List<BoxShadow>? shadows;
+  /// The font of the heading above the group.
+  final TextStyle? header;
 
   @override
-  CListStyle merge(CListStyle? other) => other == null
-      ? this
-      : CListStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          separator: other.separator ?? separator,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          shadows: other.shadows ?? shadows,
-        );
+  CListStyle merge(CListStyle closer) => CListStyle(
+    group: CPartStyle.merge(group, closer.group),
+    item: CPartStyle.merge(item, closer.item),
+    separator: closer.separator ?? separator,
+    title: title?.merge(closer.title) ?? closer.title,
+    description: description?.merge(closer.description) ?? closer.description,
+    header: header?.merge(closer.header) ?? closer.header,
+  );
 
   @override
   List<Object?> get props => [
-    background,
-    foreground,
+    group,
+    item,
     separator,
-    radius,
-    padding,
-    ...?shadows,
+    title,
+    description,
+    header,
   ];
 }
 
 CListStyle _resolve(BuildContext context, CListStyle? style) {
   final theme = CTheme.of(context);
-  return theme.resolveStyle(
+  return theme.style(
     CListStyle(
-      background: theme.colors.surface,
-      foreground: theme.colors.foreground,
-      separator: theme.colors.separator,
-      radius: theme.radii.xl,
-      padding: 16,
-      shadows: theme.shadows.surface,
+      group: const .new(
+        background: .surface,
+        foreground: .foreground,
+        shadow: .surface,
+        radius: .lg,
+      ),
+      item: .new(
+        padding: .symmetric(horizontal: 16, vertical: theme.scaled(12)),
+      ),
+      separator: CColor.separator,
+      title: theme.text.base,
+      description: theme.text.sm,
+      header: theme.text.sm.medium,
     ),
-    style: style,
+    style,
   );
 }
 
@@ -86,7 +91,7 @@ CListStyle _resolve(BuildContext context, CListStyle? style) {
 ///
 /// ```dart
 /// CList(header: 'Account', children: [
-///   CListItem(title: const Text('Profile'), onPressed: openProfile),
+///   CListItem('Profile', onPressed: openProfile),
 /// ])
 /// ```
 class CList extends StatelessWidget {
@@ -122,8 +127,14 @@ class CList extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final resolved = _resolve(context, style);
-    final caption = theme.typography.sm.copyWith(color: theme.colors.muted);
-    final padding = EdgeInsets.symmetric(horizontal: resolved.padding!);
+    final caption = theme.text.sm.copyWith(color: theme.colors.muted);
+    final inset = (resolved.item!.padding ?? EdgeInsets.zero).resolve(
+      Directionality.of(context),
+    );
+    final padding = EdgeInsets.only(left: inset.left, right: inset.right);
+    final start = Directionality.of(context) == TextDirection.ltr
+        ? inset.left
+        : inset.right;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,39 +145,35 @@ class CList extends StatelessWidget {
             header: true,
             child: Padding(
               padding: padding,
-              child: Text(text, style: caption.medium),
+              child: Text(
+                text,
+                style: resolved.header!.copyWith(color: theme.colors.muted),
+              ),
             ),
           ),
-        DecoratedBox(
-          decoration: boxShape(
-            radius: resolved.radius!,
-            color: resolved.background,
-            shadows: resolved.shadows,
-          ),
-          child: ClipRSuperellipse(
-            borderRadius: BorderRadius.circular(resolved.radius!),
-            child: _Group(
-              style: resolved,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, row) in children.indexed) ...[
-                    if (index > 0)
-                      Padding(
-                        padding: EdgeInsetsDirectional.only(
-                          start:
-                              resolved.padding! + (_hasLeading(row) ? 36 : 0),
-                        ),
-                        child: ColoredBox(
-                          color: resolved.separator!,
-                          child: const SizedBox(height: 1),
-                        ),
+        CSurface(
+          style: resolved.group!,
+          clip: true,
+          child: _Group(
+            style: resolved,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, row) in children.indexed) ...[
+                  if (index > 0)
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: start + (_hasLeading(row) ? 36 : 0),
                       ),
-                    row,
-                  ],
+                      child: ColoredBox(
+                        color: resolved.separator!.of(context),
+                        child: const SizedBox(height: 1),
+                      ),
+                    ),
+                  row,
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -192,13 +199,15 @@ class _Group extends InheritedWidget {
 /// or [CCheckbox] without a label to make the entire row toggle it.
 ///
 /// ```dart
-/// CListItem(title: const Text('Alerts'),
-///   trailing: CSwitch(value: alerts, onChanged: setAlerts))
+/// CListItem(
+///   'Alerts',
+///   trailing: CSwitch(value: alerts, onChanged: setAlerts),
+/// )
 /// ```
 class CListItem extends StatelessWidget {
   /// Creates a row.
-  const new({
-    required this.title,
+  const new(
+    String this.title, {
     this.leading,
     this.description,
     this.trailing,
@@ -206,28 +215,47 @@ class CListItem extends StatelessWidget {
     this.chevron,
     this.enabled = true,
     this.selected = false,
-    this.danger = false,
+    this.color,
     this.focusNode,
     this.style,
     super.key,
-  });
+  }) : _child = null;
+
+  /// Creates a row with any content.
+  const new custom({
+    required Widget this._child,
+    this.leading,
+    this.trailing,
+    this.onPressed,
+    this.chevron,
+    this.enabled = true,
+    this.selected = false,
+    this.color,
+    this.focusNode,
+    this.style,
+    super.key,
+  }) : title = null,
+       description = null;
+
+  final Widget? _child;
 
   /// An icon or avatar before the title.
   final Widget? leading;
 
   /// The main label.
-  final Widget title;
+  final String? title;
 
   /// Supporting text below the title.
-  final Widget? description;
+  final String? description;
 
-  /// A short value, switch or checkbox.
+  /// A short value such as `Text('On')`, a switch or a checkbox.
   final Widget? trailing;
 
   /// Opens the destination. A trailing toggle supplies its own action.
   final VoidCallback? onPressed;
 
-  /// Defaults to true for destinations and false for actions marked [danger].
+  /// Whether to show an arrow. By default, if the row can be pressed and has
+  /// no [color] of its own.
   final bool? chevron;
 
   /// Whether the row accepts input.
@@ -236,8 +264,8 @@ class CListItem extends StatelessWidget {
   /// Whether to highlight this choice.
   final bool selected;
 
-  /// Marks a destructive action.
-  final bool danger;
+  /// What the row means, such as [CColor.danger] for a destructive action.
+  final CColor? color;
 
   /// Controls keyboard focus.
   final FocusNode? focusNode;
@@ -248,7 +276,10 @@ class CListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final group = context.dependOnInheritedWidgetOfExactType<_Group>();
-    final resolved = group?.style.merge(style) ?? _resolve(context, style);
+    final resolved = switch (group?.style) {
+      null => _resolve(context, style),
+      final shared => style == null ? shared : shared.merge(style!),
+    };
     final theme = CTheme.of(context);
     final colors = theme.colors;
     final control = trailing;
@@ -261,33 +292,53 @@ class CListItem extends StatelessWidget {
       _ => onPressed,
     };
     final active = enabled && (!toggle || action != null);
-    final tone = colors.tone(danger ? CColor.danger : CColor.accent);
-    final ink = danger || selected ? tone.softForeground : resolved.foreground!;
-    final showArrow = chevron ?? (!toggle && onPressed != null && !danger);
-    final text = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DefaultTextStyle(
-          style: theme.typography.base.copyWith(color: ink),
-          child: title,
+    final color = this.color;
+    final tone = colors.tone(color ?? CColor.accent);
+    final showArrow =
+        chevron ?? (!toggle && onPressed != null && color == null);
+    final item = CPartStyle.merge(
+      .new(
+        selected: .new(
+          background: .from(tone.soft),
+          foreground: .from(tone.softForeground),
         ),
-        if (description case final description?)
-          DefaultTextStyle(
-            style: theme.typography.sm.copyWith(color: colors.muted),
-            child: description,
-          ),
-      ],
+      ),
+      resolved.item,
+    )!;
+    final inset = (item.padding ?? EdgeInsets.zero).resolve(
+      Directionality.of(context),
     );
+    final look = withoutPadding(
+      color == null
+          ? item
+          : CPartStyle.merge(
+              item,
+              .new(foreground: .from(tone.softForeground)),
+            )!,
+    );
+    final text =
+        _child ??
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title!, style: resolved.title),
+            if (description case final description?)
+              Text(
+                description,
+                style: resolved.description!.copyWith(color: colors.muted),
+              ),
+          ],
+        );
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
+      constraints: BoxConstraints(minHeight: theme.scaled(56)),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: resolved.padding!,
-          vertical: toggle ? 6 : 12,
-        ),
+        // The control is taller than the text already.
+        padding: toggle
+            ? inset.copyWith(top: inset.top / 2, bottom: inset.bottom / 2)
+            : inset,
         child: IconTheme.merge(
-          data: IconThemeData(color: ink, size: 21),
+          data: const IconThemeData(size: 21),
           child: Row(
             spacing: 12,
             children: [
@@ -302,7 +353,7 @@ class CListItem extends StatelessWidget {
                     : TitleRow(
                         title: text,
                         end: DefaultTextStyle(
-                          style: theme.typography.sm.copyWith(
+                          style: resolved.description!.copyWith(
                             color: colors.muted,
                           ),
                           textAlign: TextAlign.end,
@@ -314,23 +365,12 @@ class CListItem extends StatelessWidget {
                 ExcludeFocus(
                   child: IgnorePointer(child: ExcludeSemantics(child: control)),
                 ),
-              if (showArrow)
-                RotatedBox(
-                  quarterTurns: Directionality.of(context) == TextDirection.rtl
-                      ? 1
-                      : 3,
-                  child: GlyphIcon(
-                    Glyph.chevron,
-                    size: 18,
-                    color: colors.muted,
-                  ),
-                ),
+              if (showArrow) SideArrow(size: 18, color: colors.muted),
             ],
           ),
         ),
       ),
     );
-    final base = selected ? tone.soft : const Color(0x00000000);
     final interactive = toggle || onPressed != null;
     return MergeSemantics(
       child: Semantics(
@@ -348,23 +388,24 @@ class CListItem extends StatelessWidget {
                   onPressed: active ? action : null,
                   builder: (context, state) => FocusRing(
                     visible: state.focus,
-                    radius: theme.radii.lg,
+                    radius: theme.radius * .5,
                     gap: -3,
-                    child: ColoredBox(
-                      color: Color.alphaBlend(
-                        ink.withValues(
-                          alpha: (.05 * state.hover + .09 * state.press).clamp(
-                            0,
-                            1,
-                          ),
-                        ),
-                        base,
+                    child: CSurface(
+                      style: look,
+                      ring: false,
+                      state: state.copyWith(
+                        states: const {},
+                        selected: selected ? 1 : 0,
                       ),
                       child: content,
                     ),
                   ),
                 )
-              : ColoredBox(color: base, child: content),
+              : CSurface(
+                  style: look,
+                  state: CPressState(selected: selected ? 1 : 0),
+                  child: content,
+                ),
         ),
       ),
     );

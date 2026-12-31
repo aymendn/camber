@@ -5,30 +5,47 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-const _destinations = <CNavigationDestination<int>>[
-  CNavigationDestination(
-    value: 0,
-    icon: SizedBox(),
-    label: 'Inbox',
-    badge: 104,
-  ),
-  CNavigationDestination(
+const _destinations = <CDestination<int>>[
+  CDestination('Inbox', value: 0, icon: SizedBox(), badge: 104),
+  CDestination(
+    'Saved',
     value: 1,
     icon: SizedBox(),
     selectedIcon: Text('*'),
-    label: 'Saved',
     badge: 0,
   ),
 ];
 
 void main() {
+  testWidgets('a list inside of a page has no second safe area', (
+    tester,
+  ) async {
+    late EdgeInsets padding;
+    await pumpPage(
+      tester,
+      CScaffold(
+        title: 'Home',
+        children: [
+          Builder(
+            builder: (context) {
+              padding = MediaQuery.paddingOf(context);
+              return const Text('Content');
+            },
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 40, 10, 30),
+    );
+    expect(padding, EdgeInsets.zero);
+  });
+
   testWidgets('the route supplies a back button only when it can pop', (
     tester,
   ) async {
-    const bar = CAppBar(title: Text('Mail'), semanticLabel: 'Return');
-    const screen = CScaffold(appBar: bar, body: SizedBox());
+    const bar = CAppBar('Mail');
+    const screen = CScaffold.custom(appBar: bar, child: SizedBox());
     await pumpPage(tester, screen, direction: .rtl);
-    final back = find.bySemanticsLabel('Return');
+    final back = find.bySemanticsLabel('Back');
     expect(back, findsNothing);
     Navigator.push(
       page,
@@ -54,7 +71,7 @@ void main() {
           controller: scroll,
           physics: const BouncingScrollPhysics(),
           slivers: const [
-            CAppBar.sliver(title: Text('Mail')),
+            CAppBar.sliver('Mail'),
             SliverToBoxAdapter(child: SizedBox(height: 1800)),
           ],
         ),
@@ -91,14 +108,14 @@ void main() {
   ) async {
     await pumpPage(
       tester,
-      CScaffold(
-        appBar: const CAppBar(title: Text('Inbox')),
+      CScaffold.custom(
+        appBar: const CAppBar('Inbox'),
         bottomBar: CNavigationBar(
           value: 0,
           destinations: _destinations,
           onChanged: (_) {},
         ),
-        body: ListView.builder(
+        child: ListView.builder(
           itemExtent: 60,
           itemCount: 20,
           itemBuilder: (_, i) => Text('Row $i'),
@@ -136,30 +153,18 @@ void main() {
       tester,
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
-        child: CScaffold(
-          body: const SizedBox(),
+        child: CScaffold.custom(
           bottomBar: CNavigationBar(
             value: 1,
             onChanged: changes.add,
             destinations: const [
               ..._destinations,
-              CNavigationDestination(
-                value: 2,
-                icon: SizedBox(),
-                label: 'Discover',
-              ),
-              CNavigationDestination(
-                value: 3,
-                icon: SizedBox(),
-                label: 'Activity',
-              ),
-              CNavigationDestination(
-                value: 4,
-                icon: SizedBox(),
-                label: 'Settings',
-              ),
+              CDestination('Discover', value: 2, icon: SizedBox()),
+              CDestination('Activity', value: 3, icon: SizedBox()),
+              CDestination('Settings', value: 4, icon: SizedBox()),
             ],
           ),
+          child: const SizedBox(),
         ),
       ),
       size: const Size(320, 568),
@@ -184,13 +189,13 @@ void main() {
   testWidgets('wide pages put the rail on the reading side', (tester) async {
     await pumpPage(
       tester,
-      CScaffold(
+      CScaffold.custom(
         bottomBar: CNavigationBar(
           value: 0,
           destinations: _destinations,
           onChanged: (_) {},
         ),
-        body: const ColoredBox(color: red, key: ValueKey('body')),
+        child: const ColoredBox(color: red, key: ValueKey('body')),
       ),
       size: const Size(900, 600),
       direction: .rtl,

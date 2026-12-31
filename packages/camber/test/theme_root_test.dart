@@ -3,27 +3,35 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  late CThemeController controller;
-  setUp(() => controller = CThemeController(mode: CThemeMode.light));
-  tearDown(() => controller.dispose());
-
+  final light = CThemeValues(Brightness.light);
+  final dark = CThemeValues(Brightness.dark);
   var builds = 0;
-  late CThemeData theme;
-  setUp(() => builds = 0);
+  late CThemeValues theme;
+  late BuildContext page;
+  final saved = <CThemeMode>[];
+  setUp(() {
+    builds = 0;
+    saved.clear();
+  });
 
   Widget app({
     MediaQueryData media = const MediaQueryData(),
     CThemeTransition transition = CThemeTransition.fade,
+    CThemeMode mode = CThemeMode.light,
+    CThemeData? data,
   }) => MediaQuery(
     data: media,
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: CThemeRoot(
-        controller: controller,
+        theme: data,
+        mode: mode,
+        onModeChanged: saved.add,
         transition: transition,
         child: Builder(
           builder: (context) {
             builds++;
+            page = context;
             theme = CTheme.of(context);
             return ColoredBox(
               color: theme.colors.background,
@@ -47,9 +55,10 @@ void main() {
     await tester.pumpWidget(app());
     expect(builds, 1);
 
-    controller.mode = CThemeMode.dark;
+    page.themeMode = CThemeMode.dark;
     await tester.pump();
-    expect(theme, CThemeData.dark());
+    expect(theme, dark);
+    expect(saved, [CThemeMode.dark]);
     expect(transition, findsOneWidget);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -64,7 +73,7 @@ void main() {
   testWidgets('a switch keeps the state below', (tester) async {
     await tester.pumpWidget(app());
     await tester.tap(find.byType(_Counter));
-    controller.mode = CThemeMode.dark;
+    page.themeMode = CThemeMode.dark;
     await tester.pumpAndSettle();
     expect(find.text('1'), findsOneWidget);
   });
@@ -72,73 +81,103 @@ void main() {
   testWidgets('interrupting a transition is fine', (tester) async {
     await tester.pumpWidget(app(transition: CThemeTransition.reveal));
     for (final mode in [CThemeMode.dark, CThemeMode.light, CThemeMode.dark]) {
-      controller.mode = mode;
+      page.themeMode = mode;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
     }
-    expect(theme, CThemeData.dark());
+    expect(theme, dark);
     await tester.pumpAndSettle();
     expect(transition, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('reduced motion and animate: false switch at once', (
+  testWidgets('switches at once with reduced motion or no transition', (
     tester,
   ) async {
     await tester.pumpWidget(
       app(media: const MediaQueryData(disableAnimations: true)),
     );
-    controller.mode = CThemeMode.dark;
+    page.themeMode = CThemeMode.dark;
     await tester.pump();
-    expect(theme, CThemeData.dark());
+    expect(theme, dark);
     expect(transition, findsNothing);
 
-    await tester.pumpWidget(app());
-    controller.update(mode: CThemeMode.light, animate: false);
+    await tester.pumpWidget(app(transition: CThemeTransition.none));
+    page.themeMode = CThemeMode.light;
     await tester.pump();
-    expect(theme, CThemeData.light());
+    expect(theme, light);
     expect(transition, findsNothing);
   });
 
-  testWidgets('follows the device in system mode', (tester) async {
-    controller.mode = CThemeMode.system;
+  testWidgets('the app can be switched from outside as well', (tester) async {
     await tester.pumpWidget(app());
-    expect(theme, CThemeData.light());
+    await tester.pumpWidget(app(mode: CThemeMode.dark));
+    expect(theme, dark);
+    // Nothing to save: it came from there.
+    expect(saved, isEmpty);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('follows the device in system mode', (tester) async {
+    await tester.pumpWidget(app(mode: CThemeMode.system));
+    expect(theme, light);
 
     await tester.pumpWidget(
-      app(media: const MediaQueryData(platformBrightness: Brightness.dark)),
+      app(
+        mode: CThemeMode.system,
+        media: const MediaQueryData(platformBrightness: Brightness.dark),
+      ),
     );
-    expect(theme, CThemeData.dark());
+    expect(theme, dark);
     expect(transition, findsOneWidget);
     await tester.pumpAndSettle();
   });
 
-  testWidgets('uses high contrast themes when asked to', (tester) async {
-    final strong = CThemeData.light(accent: const Color(0xFF000000));
-    controller.theme = CThemeFamily(
-      light: CThemeData.light(),
-      dark: CThemeData.dark(),
-      highContrastLight: strong,
-    );
+  testWidgets('uses the high contrast colors when asked to', (tester) async {
+    const data = CThemeData(highContrast: .new(accent: .black));
+    await tester.pumpWidget(app(data: data));
+    expect(theme.colors.accent, light.colors.accent);
     await tester.pumpWidget(
-      app(media: const MediaQueryData(highContrast: true)),
+      app(data: data, media: const MediaQueryData(highContrast: true)),
     );
-    expect(theme, strong);
-
-    controller.mode = CThemeMode.dark;
+    expect(theme.colors.accent, const Color(0xFF000000));
     await tester.pumpAndSettle();
-    expect(theme, CThemeData.dark());
   });
 
-  test('the controller only notifies about real changes', () {
-    var notified = 0;
-    controller
-      ..addListener(() => notified++)
-      ..mode = CThemeMode.light
-      ..theme = CThemeFamily.accent();
-    expect(notified, 0);
-    controller.mode = CThemeMode.dark;
-    expect(notified, 1);
+  testWidgets('CApp is all an app needs', (tester) async {
+    late BuildContext home;
+    await tester.pumpWidget(
+      CApp(
+        theme: const CThemeData(accent: .green, radius: 12),
+        mode: CThemeMode.light,
+        home: Builder(
+          builder: (context) {
+            home = context;
+            return CScaffold(
+              title: 'Home',
+              children: [CButton('Save', onPressed: () {})],
+            );
+          },
+        ),
+      ),
+    );
+    expect(CTheme.of(home).radius, 12);
+    home.themeMode = CThemeMode.dark;
+    await tester.pumpAndSettle();
+    expect(CTheme.of(home).brightness, Brightness.dark);
+    CToast.show(home, 'Saved');
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    Navigator.push(
+      home,
+      CPageRoute<void>(
+        builder: (_) => const CScaffold(title: 'Next', children: []),
+      ),
+    ).ignore();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Back'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(tester.takeException(), isNull);
   });
 }
 

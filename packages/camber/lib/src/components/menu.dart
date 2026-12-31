@@ -1,4 +1,6 @@
-import 'package:camber/src/foundation/typography.dart';
+import 'dart:async';
+
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/primitives/expand.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/menu_panel.dart';
@@ -6,49 +8,39 @@ import 'package:camber/src/primitives/popup.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CMenu], and of the options of a select.
+///
+/// ```dart
+/// CMenuStyle(
+///   panel: .new(radius: .md),
+///   item: .new(hovered: .new(background: .accent, foreground: .white)),
+/// )
+/// ```
 @immutable
 class CMenuStyle extends CStyle<CMenuStyle> {
   /// Creates a partial style.
   const new({
-    this.background,
-    this.foreground,
-    this.highlight,
-    this.radius,
-    this.padding,
-    this.itemPadding,
-    this.itemRadius,
+    this.panel,
+    this.item,
+    this.section,
     this.minWidth,
     this.maxWidth,
     this.maxHeight,
-    this.textStyle,
-    this.shadows,
   });
 
-  /// The fill.
-  final Color? background;
+  /// The box around the items.
+  final CPartStyle? panel;
 
-  /// Text and icons.
-  final Color? foreground;
+  /// Each item. It is `hovered` with the pointer and with the keyboard.
+  final CPartStyle? item;
 
-  /// The fill of the item under the pointer or keyboard focus.
-  final Color? highlight;
-
-  /// The corner radius.
-  final double? radius;
-
-  /// The space between the edge and the items.
-  final double? padding;
-
-  /// The space around the content of each item.
-  final EdgeInsetsGeometry? itemPadding;
-
-  /// The corner radius of the [highlight].
-  final double? itemRadius;
+  /// The font of a section title.
+  final TextStyle? section;
 
   /// The smallest width.
   final double? minWidth;
@@ -59,44 +51,24 @@ class CMenuStyle extends CStyle<CMenuStyle> {
   /// The largest height. The items scroll when they don't fit.
   final double? maxHeight;
 
-  /// The items. Its color is ignored in favor of [foreground].
-  final TextStyle? textStyle;
-
-  /// The elevation.
-  final List<BoxShadow>? shadows;
-
   @override
-  CMenuStyle merge(CMenuStyle? other) => other == null
-      ? this
-      : CMenuStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          highlight: other.highlight ?? highlight,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          itemPadding: other.itemPadding ?? itemPadding,
-          itemRadius: other.itemRadius ?? itemRadius,
-          minWidth: other.minWidth ?? minWidth,
-          maxWidth: other.maxWidth ?? maxWidth,
-          maxHeight: other.maxHeight ?? maxHeight,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-          shadows: other.shadows ?? shadows,
-        );
+  CMenuStyle merge(CMenuStyle closer) => CMenuStyle(
+    panel: CPartStyle.merge(panel, closer.panel),
+    item: CPartStyle.merge(item, closer.item),
+    section: section?.merge(closer.section) ?? closer.section,
+    minWidth: closer.minWidth ?? minWidth,
+    maxWidth: closer.maxWidth ?? maxWidth,
+    maxHeight: closer.maxHeight ?? maxHeight,
+  );
 
   @override
   List<Object?> get props => [
-    background,
-    foreground,
-    highlight,
-    radius,
-    padding,
-    itemPadding,
-    itemRadius,
+    panel,
+    item,
+    section,
     minWidth,
     maxWidth,
     maxHeight,
-    textStyle,
-    ...?shadows,
   ];
 }
 
@@ -105,24 +77,23 @@ class CMenuStyle extends CStyle<CMenuStyle> {
 /// ```dart
 /// CMenu(
 ///   items: [
-///     CMenuItem(onPressed: rename, child: const Text('Rename')),
-///     CMenuItem(danger: true, onPressed: delete, child: const Text('Delete')),
+///     CMenuItem('Rename', onPressed: rename),
+///     CMenuItem('Delete', onPressed: delete, color: .danger),
 ///   ],
 ///   builder: (context, menu) =>
-///       CButton(onPressed: menu.toggle, child: const Text('Options')),
+///       CButton('Options', onPressed: menu.toggle),
 /// );
 /// ```
 ///
-/// For a context menu, open it under the pointer with
-/// `menu.open(position: details.localPosition)`.
+/// For a menu on right click or long press, use [CContextMenu].
 class CMenu extends StatelessWidget {
   /// Creates a menu.
   const new({
     required this.builder,
     required this.items,
     this.controller,
-    this.side = CPopupSide.bottom,
-    this.align = CPopupAlign.start,
+    this.side = CSide.bottom,
+    this.align = CAlign.start,
     this.gap = 6,
     this.style,
     super.key,
@@ -130,7 +101,7 @@ class CMenu extends StatelessWidget {
 
   /// Builds what opens the menu, usually a button that calls
   /// [CPopupController.toggle].
-  final Widget Function(BuildContext context, CPopupController menu) builder;
+  final CPopupBuilder builder;
 
   /// The content: [CMenuItem], [CMenuSection], [CSubmenu], [CMenuSeparator] or
   /// any other widget.
@@ -140,10 +111,10 @@ class CMenu extends StatelessWidget {
   final CPopupController? controller;
 
   /// Which side to open on, if there is room.
-  final CPopupSide side;
+  final CSide side;
 
   /// How the menu lines up with the button.
-  final CPopupAlign align;
+  final CAlign align;
 
   /// The space between the button and the menu.
   final double gap;
@@ -153,8 +124,8 @@ class CMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = resolveMenuStyle(context, this.style);
-    return Popup(
+    final style = resolveMenuStyle(context, own: this.style);
+    return CPopup(
       controller: controller,
       side: side,
       align: align,
@@ -164,8 +135,9 @@ class CMenu extends StatelessWidget {
       maxHeight: style.maxHeight!,
       bindings: {...menuKeys, ...menuEdgeKeys},
       builder: builder,
-      panel: (context) => _MenuScope(
+      content: (context) => MenuScope(
         style: style,
+        close: CPopupController.of(context).close,
         child: Semantics(
           role: SemanticsRole.menu,
           explicitChildNodes: true,
@@ -176,32 +148,119 @@ class CMenu extends StatelessWidget {
   }
 }
 
-class _MenuScope extends InheritedWidget {
-  const new({required this.style, required super.child});
+/// A menu that opens where the user right-clicks or long-presses.
+///
+/// ```dart
+/// CContextMenu(
+///   items: [
+///     CMenuItem('Copy', onPressed: copy),
+///     CMenuItem('Delete', color: .danger, onPressed: delete),
+///   ],
+///   child: PhotoTile(photo),
+/// )
+/// ```
+///
+/// With the keyboard, the menu key or Shift+F10 opens it for what has the focus
+/// inside. Offer the same actions somewhere else too, because nothing shows
+/// that this menu is there.
+class CContextMenu extends StatefulWidget {
+  /// Adds a menu to [child].
+  const new({
+    required this.items,
+    required this.child,
+    this.controller,
+    this.enabled = true,
+    this.style,
+    super.key,
+  });
 
-  final CMenuStyle style;
+  /// The content, the same as in a [CMenu].
+  final List<Widget> items;
 
-  static CMenuStyle of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<_MenuScope>();
-    if (scope != null) return scope.style;
-    throw FlutterError('There is no CMenu around this item.');
+  /// What the menu is about.
+  final Widget child;
+
+  /// Opens and closes the menu from elsewhere.
+  final CPopupController? controller;
+
+  /// Whether the menu opens.
+  final bool enabled;
+
+  /// Changes the look of this menu only.
+  final CMenuStyle? style;
+
+  @override
+  State<CContextMenu> createState() => _CContextMenuState();
+}
+
+class _CContextMenuState extends State<CContextMenu> {
+  bool _browserMenuOff = false;
+
+  /// The browser would open its own menu on top.
+  void _browserMenu({required bool on}) {
+    if (!kIsWeb || _browserMenuOff != on) return;
+    _browserMenuOff = !on;
+    unawaited(
+      on
+          ? BrowserContextMenu.enableContextMenu()
+          : BrowserContextMenu.disableContextMenu(),
+    );
   }
 
   @override
-  bool updateShouldNotify(_MenuScope oldWidget) => style != oldWidget.style;
+  void dispose() {
+    _browserMenu(on: true);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CMenu(
+    items: widget.items,
+    controller: widget.controller,
+    style: widget.style,
+    builder: (context, menu) {
+      if (!widget.enabled) return widget.child;
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.contextMenu): menu.open,
+          const SingleActivator(LogicalKeyboardKey.f10, shift: true): menu.open,
+        },
+        child: MouseRegion(
+          opaque: false,
+          onEnter: (_) => _browserMenu(on: false),
+          onExit: (_) => _browserMenu(on: true),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTapUp: (details) =>
+                menu.open(position: details.localPosition),
+            onLongPressStart: (details) {
+              unawaited(HapticFeedback.mediumImpact());
+              menu.open(position: details.localPosition);
+            },
+            child: widget.child,
+          ),
+        ),
+      );
+    },
+  );
 }
+
+EdgeInsets _itemPadding(BuildContext context) =>
+    (MenuScope.styleOf(context).item!.padding ?? EdgeInsets.zero).resolve(
+      Directionality.of(context),
+    );
 
 /// One action of a [CMenu].
 class CMenuItem extends StatelessWidget {
   /// Creates an item. It is disabled while [onPressed] is null.
-  const new({
+  const new(
+    this.label, {
     required this.onPressed,
-    required this.child,
     this.leading,
     this.description,
     this.trailing,
     this.selected,
-    this.danger = false,
+    this.color,
     this.closeOnPress = true,
     super.key,
   });
@@ -209,14 +268,14 @@ class CMenuItem extends StatelessWidget {
   /// Called when pressed, after the menu has started to close.
   final VoidCallback? onPressed;
 
-  /// The label, usually a [Text].
-  final Widget child;
+  /// What it does.
+  final String label;
 
   /// Shown before the label, usually an icon.
   final Widget? leading;
 
   /// Shown below the label.
-  final Widget? description;
+  final String? description;
 
   /// Shown at the end, such as a keyboard shortcut.
   final Widget? trailing;
@@ -224,8 +283,8 @@ class CMenuItem extends StatelessWidget {
   /// Whether to show a check mark. Null for items that can't be checked.
   final bool? selected;
 
-  /// Whether this is a destructive action.
-  final bool danger;
+  /// What the action means, such as [CColor.danger] for a destructive one.
+  final CColor? color;
 
   /// Whether the menu closes when this is pressed.
   final bool closeOnPress;
@@ -233,51 +292,53 @@ class CMenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MenuRow(
     role: SemanticsRole.menuItem,
-    style: _MenuScope.of(context),
+    style: MenuScope.styleOf(context),
     enabled: onPressed != null,
-    danger: danger,
+    color: color,
     selected: selected,
     leading: leading,
     description: description,
     trailing: trailing,
     onPressed: () {
       // First, so that a dialog opened by the action keeps the focus.
-      if (closeOnPress) CPopupController.of(context).close();
+      if (closeOnPress) MenuScope.of(context).close();
       onPressed?.call();
     },
-    child: child,
+    label: label,
   );
 }
 
 /// A titled group of items in a [CMenu].
+///
+/// ```dart
+/// CMenuSection('Sort by', [CMenuItem('Name', onPressed: sortByName)])
+/// ```
 class CMenuSection extends StatelessWidget {
   /// Creates a section.
-  const new({required this.title, required this.children, super.key});
+  const new(this.title, this.items, {super.key});
 
   /// What the items have in common.
-  final Widget title;
+  final String title;
 
   /// The items.
-  final List<Widget> children;
+  final List<Widget> items;
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final padding = _MenuScope.of(context).itemPadding!
-        .resolve(Directionality.of(context));
+    final padding = _itemPadding(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: padding.copyWith(bottom: 4),
-          child: DefaultTextStyle(
-            style: theme.typography.sm.medium.copyWith(
-              color: theme.colors.muted,
-            ),
-            child: title,
+          child: Text(
+            title,
+            style: MenuScope.styleOf(context).section!
+                .copyWith(color: theme.colors.muted),
           ),
         ),
-        ...children,
+        ...items,
       ],
     );
   }
@@ -290,8 +351,7 @@ class CMenuSeparator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padding = _MenuScope.of(context).itemPadding!
-        .resolve(Directionality.of(context));
+    final padding = _itemPadding(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(padding.left, 6, padding.right, 6),
       child: ColoredBox(
@@ -305,15 +365,10 @@ class CMenuSeparator extends StatelessWidget {
 /// An item of a [CMenu] that unfolds more items below it.
 class CSubmenu extends StatefulWidget {
   /// Creates a submenu.
-  const new({
-    required this.child,
-    required this.items,
-    this.leading,
-    super.key,
-  });
+  const new(this.label, this.items, {this.leading, super.key});
 
-  /// The label, usually a [Text].
-  final Widget child;
+  /// What the items have in common.
+  final String label;
 
   /// The items inside.
   final List<Widget> items;
@@ -332,7 +387,7 @@ class _CSubmenuState extends State<CSubmenu> {
 
   @override
   Widget build(BuildContext context) {
-    final style = _MenuScope.of(context);
+    final style = MenuScope.styleOf(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final colors = CTheme.of(context).colors;
     SingleActivator key({required bool forward}) => SingleActivator(
@@ -354,7 +409,7 @@ class _CSubmenuState extends State<CSubmenu> {
             style: style,
             leading: widget.leading,
             onPressed: () => _set(open: !_open),
-            trailing: SpringBuilder(
+            trailing: CSpringBuilder(
               target: _open ? 1 : 0,
               builder: (context, value, child) => Transform.rotate(
                 angle: (1 - value) * 1.5708 * (rtl ? 1 : -1),
@@ -362,7 +417,7 @@ class _CSubmenuState extends State<CSubmenu> {
               ),
               child: GlyphIcon(Glyph.chevron, color: colors.muted, size: 18),
             ),
-            child: widget.child,
+            label: widget.label,
           ),
           Expand(
             open: _open,

@@ -12,6 +12,7 @@ Future<void> pumpPage(
   Widget child, {
   Size size = const Size(400, 800),
   CThemeData? theme,
+  CThemeMode mode = CThemeMode.light,
   bool still = false,
   TextDirection direction = TextDirection.ltr,
   EdgeInsets padding = EdgeInsets.zero,
@@ -29,7 +30,7 @@ Future<void> pumpPage(
             .copyWith(disableAnimations: still, padding: padding),
         child: Directionality(
           textDirection: direction,
-          child: CTheme(data: theme ?? CThemeData.light(), child: child!),
+          child: CTheme(data: theme, mode: mode, child: child!),
         ),
       ),
       home: Builder(

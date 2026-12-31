@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/drag_spring.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
@@ -18,31 +19,31 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CSwipeActionsStyle extends CStyle<CSwipeActionsStyle> {
   /// Creates a partial style.
-  const new({this.actionWidth, this.textStyle});
+  const new({this.actionWidth, this.label});
 
   /// Preferred width of each open button.
   final double? actionWidth;
 
   /// The caption below each icon.
-  final TextStyle? textStyle;
+  final TextStyle? label;
 
   @override
-  CSwipeActionsStyle merge(CSwipeActionsStyle? other) => CSwipeActionsStyle(
-    actionWidth: other?.actionWidth ?? actionWidth,
-    textStyle: textStyle?.merge(other?.textStyle) ?? other?.textStyle,
+  CSwipeActionsStyle merge(CSwipeActionsStyle closer) => CSwipeActionsStyle(
+    actionWidth: closer.actionWidth ?? actionWidth,
+    label: label?.merge(closer.label) ?? closer.label,
   );
 
   @override
-  List<Object?> get props => [actionWidth, textStyle];
+  List<Object?> get props => [actionWidth, label];
 }
 
 /// One button revealed by a [CSwipeActions] row.
 @immutable
 class CSwipeAction {
   /// Creates a swipe action.
-  const new({
+  const new(
+    this.label, {
     required this.icon,
-    required this.label,
     required this.onPressed,
     this.color = CColor.accent,
     this.dismisses = false,
@@ -69,8 +70,10 @@ class CSwipeAction {
 /// ```dart
 /// CSwipeActions(
 ///   key: ValueKey(message.id),
-///   end: [CSwipeAction(icon: trash, label: 'Delete', color: .danger,
-///     dismisses: true, onPressed: removeMessage)],
+///   end: [
+///     CSwipeAction('Delete', icon: trash, color: .danger, dismisses: true,
+///       onPressed: removeMessage),
+///   ],
 ///   child: messageRow,
 /// )
 /// ```
@@ -258,12 +261,9 @@ class _CSwipeActionsState extends State<CSwipeActions>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = CTheme.of(context);
-    _style = theme.resolveStyle(
-      CSwipeActionsStyle(
-        actionWidth: 80,
-        textStyle: theme.typography.xs.medium,
-      ),
-      style: widget.style,
+    _style = theme.style(
+      CSwipeActionsStyle(actionWidth: 80, label: theme.text.xs.medium),
+      widget.style,
     );
     if (widget.start.isEmpty && widget.end.isEmpty) return widget.child;
     return LayoutBuilder(
@@ -302,7 +302,7 @@ class _CSwipeActionsState extends State<CSwipeActions>
                       setState(() => _focused = value),
                   child: FocusRing(
                     visible: _focused ? 1 : 0,
-                    radius: theme.radii.md,
+                    radius: theme.corner(CRadius.sm),
                     gap: -4,
                     child: AnimatedBuilder(
                       animation: _offset,
@@ -357,7 +357,7 @@ class _CSwipeActionsState extends State<CSwipeActions>
               start: side > 0 ? 0 : null,
               end: side < 0 ? 0 : null,
               width: dx.abs(),
-              child: SpringBuilder(
+              child: CSpringBuilder(
                 target: _armed ? 1 : 0,
                 builder: (context, progress, _) {
                   final rest =
@@ -417,7 +417,7 @@ class _CSwipeActionsState extends State<CSwipeActions>
                     ),
                     Text(
                       action.label,
-                      style: _style.textStyle!.copyWith(color: tone.foreground),
+                      style: _style.label!.copyWith(color: tone.foreground),
                     ),
                   ],
                 ),

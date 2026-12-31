@@ -1,10 +1,15 @@
+import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 /// A shimmering placeholder while content loads.
 ///
-/// Give it a size, or wrap the real content and switch [loading] off.
+/// Give it a size, or wrap the real content and switch [loading] off:
+///
+/// ```dart
+/// CSkeleton(loading: user == null, child: Text(user?.name ?? 'Placeholder'))
+/// ```
 class CSkeleton extends StatefulWidget {
   /// Creates a placeholder.
   const new({
@@ -22,8 +27,8 @@ class CSkeleton extends StatefulWidget {
   /// The height. Defaults to the size of [child].
   final double? height;
 
-  /// The corner radius.
-  final double? radius;
+  /// The corners. [CRadius.sm] by default.
+  final CRadius? radius;
 
   /// Whether to show the placeholder instead of [child].
   final bool loading;
@@ -88,8 +93,10 @@ class _CSkeletonState extends State<CSkeleton>
               child: AnimatedBuilder(
                 animation: _shimmer,
                 builder: (context, child) => DecoratedBox(
-                  decoration: boxShape(radius: widget.radius ?? theme.radii.md)
-                      .copyWithGradient(
+                  decoration:
+                      boxShape(
+                        corners: (widget.radius ?? CRadius.sm).of(context),
+                      ).copyWithGradient(
                         LinearGradient(
                           begin: Alignment(-3 + 4 * _shimmer.value, 0),
                           end: Alignment(-1 + 4 * _shimmer.value, 0),

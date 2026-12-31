@@ -15,9 +15,9 @@ class Expand extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => SpringBuilder(
+  Widget build(BuildContext context) => CSpringBuilder(
     target: open ? 1 : 0,
-    spring: CSprings.smooth,
+    spring: CSpring.move,
     builder: (context, value, child) {
       final amount = value.clamp(0.0, 1.0);
       return ClipRect(

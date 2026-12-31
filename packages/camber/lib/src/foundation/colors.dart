@@ -1,24 +1,7 @@
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/color_math.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-
-/// The color roles a component can take, such as `CChip(color: .danger)`.
-enum CColor {
-  /// The brand color.
-  accent,
-
-  /// Gray, for anything without a special meaning.
-  neutral,
-
-  /// Something went well.
-  success,
-
-  /// Something needs attention.
-  warning,
-
-  /// Something failed or is destructive.
-  danger,
-}
 
 /// Every shade of one [CColor], derived from a single color.
 @immutable
@@ -198,12 +181,22 @@ class CColors {
   Color get controlBorder =>
       foreground.withValues(alpha: brightness == Brightness.dark ? .24 : .18);
 
-  late final Map<CColor, CTone> _tones = {
-    for (final color in CColor.values) color: _deriveTone(color),
-  };
+  final Map<CColor, CTone> _tones = {};
 
-  /// All shades of [color].
-  CTone tone(CColor color) => _tones[color]!;
+  /// All shades of [color]. Works for roles and for any other color.
+  CTone tone(CColor color) =>
+      _tones.putIfAbsent(color, () => _deriveTone(color));
+
+  /// Text that is readable on [background]: the theme's own [foreground] on
+  /// grays and pale colors, and near-white or near-black on strong ones.
+  Color on(Color background) {
+    if (background == accent) return accentForeground;
+    final seen = Color.alphaBlend(background, surface);
+    final strong = HSVColor.fromColor(seen).saturation > .4;
+    return !strong && contrastRatio(foreground, seen) >= 4.5
+        ? foreground
+        : foregroundFor(seen);
+  }
 
   /// Near-white or near-black, whichever reads better on [color].
   ///
@@ -222,11 +215,12 @@ class CColors {
         softForeground: foreground,
       );
     }
-    final (solid, on, inkAmount) = switch (color) {
-      CColor.accent => (accent, accentForeground, .2),
-      CColor.success => (success, foregroundFor(success), .3),
-      CColor.warning => (warning, foregroundFor(warning), .35),
-      CColor.danger || CColor.neutral => (danger, foregroundFor(danger), .2),
+    final solid = color.resolve(this);
+    final on = color == CColor.accent ? accentForeground : foregroundFor(solid);
+    final inkAmount = switch (color) {
+      CColor.success => .3,
+      CColor.warning => .35,
+      _ => .2,
     };
     return CTone(
       solid: solid,

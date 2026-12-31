@@ -1,16 +1,43 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:camber/src/components/text_field.dart';
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/components/field_style.dart';
+import 'package:camber/src/components/form.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/field_frame.dart';
 import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/text_selection.dart';
+import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+/// The look of a [COtpField].
+@immutable
+class COtpFieldStyle extends CStyle<COtpFieldStyle> {
+  /// Creates a partial style.
+  const new({this.cell, this.width, this.gap});
+
+  /// Each box. Every kind of field follows [CFieldStyle] in the theme.
+  final CFieldStyle? cell;
+
+  /// The largest width of a box.
+  final double? width;
+
+  /// The space between boxes.
+  final double? gap;
+
+  @override
+  COtpFieldStyle merge(COtpFieldStyle closer) => COtpFieldStyle(
+    cell: closer.cell == null ? cell : cell?.merge(closer.cell!) ?? closer.cell,
+    width: closer.width ?? width,
+    gap: closer.gap ?? gap,
+  );
+
+  @override
+  List<Object?> get props => [cell, width, gap];
+}
 
 /// Lets the user enter a short code, such as one sent by text message.
 ///
@@ -29,7 +56,8 @@ class COtpField extends StatefulWidget {
     this.label,
     this.description,
     this.error,
-    this.variant = CTextFieldVariant.primary,
+    this.validator,
+    this.variant = CFieldVariant.surface,
     this.enabled = true,
     this.autofocus = false,
     this.obscureText = false,
@@ -62,8 +90,11 @@ class COtpField extends StatefulWidget {
   /// What is wrong with the code. Also highlights the field.
   final String? error;
 
+  /// Returns what is wrong with the code, or null. See `CValidators`.
+  final FormFieldValidator<String>? validator;
+
   /// How the field sits on the page.
-  final CTextFieldVariant variant;
+  final CFieldVariant variant;
 
   /// Whether the field can be used.
   final bool enabled;
@@ -83,9 +114,8 @@ class COtpField extends StatefulWidget {
   /// Called when the last character is entered.
   final ValueChanged<String>? onCompleted;
 
-  /// Changes the look of the boxes of this field only. Themes set it together
-  /// with the one of text fields, so that they always match.
-  final CTextFieldStyle? style;
+  /// Changes the look of this field only.
+  final COtpFieldStyle? style;
 
   @override
   State<COtpField> createState() => _COtpFieldState();
@@ -179,16 +209,42 @@ class _COtpFieldState extends State<COtpField> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final style = resolveFieldStyle(context, widget.variant, widget.style);
-    final text = style.textStyle!;
+  Widget build(BuildContext context) => widget.validator == null
+      ? _build(context, widget.error)
+      : ValueListenableBuilder(
+          valueListenable: _controller,
+          builder: (context, text, _) => validated<String>(
+            value: text.text,
+            validator: widget.validator,
+            error: widget.error,
+            onReset: _controller.clear,
+            builder: _build,
+          ),
+        );
+
+  Widget _build(BuildContext context, String? error) {
+    final theme = CTheme.of(context);
+    final style = theme.style(
+      COtpFieldStyle(
+        cell: .new(
+          text: theme.text.lg.semibold.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        width: 46,
+        gap: 8,
+      ),
+      widget.style,
+    );
+    final cell = resolveFieldStyle(context, widget.variant, outer: style.cell);
     final touch = isTouchPlatform;
 
-    return FieldFrame(
+    return CFieldFrame(
       enabled: widget.enabled,
       label: widget.label,
+      labelStyle: cell.label,
       description: widget.description,
-      error: widget.error,
+      error: error,
       child: MouseRegion(
         cursor: widget.enabled
             ? SystemMouseCursors.text
@@ -216,7 +272,14 @@ class _COtpFieldState extends State<COtpField> {
                     // Codes read left to right in every language.
                     Directionality(
                       textDirection: TextDirection.ltr,
-                      child: ExcludeSemantics(child: _slots(context, style)),
+                      child: ExcludeSemantics(
+                        child: _slots(
+                          context,
+                          style,
+                          cell,
+                          wrong: error != null,
+                        ),
+                      ),
                     ),
                     Positioned.fill(
                       child: Opacity(
@@ -246,10 +309,10 @@ class _COtpFieldState extends State<COtpField> {
                           onChanged: _changed,
                           contextMenuBuilder: buildContextMenu,
                           rendererIgnoresPointer: true,
-                          style: text.copyWith(color: style.foreground),
+                          style: cell.text!,
                           cursorColor: const Color(0x00000000),
                           backgroundCursorColor: const Color(0x00000000),
-                          keyboardAppearance: CTheme.of(context).brightness,
+                          keyboardAppearance: theme.colors.brightness,
                         ),
                       ),
                     ),
@@ -263,7 +326,12 @@ class _COtpFieldState extends State<COtpField> {
     );
   }
 
-  Widget _slots(BuildContext context, CTextFieldStyle style) {
+  Widget _slots(
+    BuildContext context,
+    COtpFieldStyle style,
+    CFieldStyle cell, {
+    required bool wrong,
+  }) {
     final colors = CTheme.of(context).colors;
     final group = widget.groupLength;
     // The last box stays active when the code is complete.
@@ -271,22 +339,22 @@ class _COtpFieldState extends State<COtpField> {
     return Row(
       children: [
         for (var i = 0; i < widget.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
+          if (i > 0) SizedBox(width: style.gap),
           if (group != null && i > 0 && i % group == 0) ...[
             DecoratedBox(
               decoration: boxShape(radius: 1, color: colors.controlBorder),
               child: const SizedBox(width: 8, height: 2),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: style.gap),
           ],
           Flexible(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 46),
+              constraints: BoxConstraints(maxWidth: style.width!),
               child: _slot(
-                context,
-                style,
+                cell,
                 i,
                 active: _focusNode.hasFocus && i == active,
+                wrong: wrong,
               ),
             ),
           ),
@@ -296,61 +364,47 @@ class _COtpFieldState extends State<COtpField> {
   }
 
   Widget _slot(
-    BuildContext context,
-    CTextFieldStyle style,
+    CFieldStyle style,
     int index, {
     required bool active,
+    required bool wrong,
   }) {
     final colors = CTheme.of(context).colors;
-    final danger = widget.error == null
-        ? null
-        : colors.tone(CColor.danger).solid;
     final code = _controller.text;
     final filled = index < code.length;
-    final text = CTheme.of(context).typography.lg.semibold.copyWith(
-      color: style.foreground,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return FieldRing(
-      visible: active,
-      radius: style.radius!,
-      color: danger,
-      child: DecoratedBox(
-        decoration: boxShape(
-          radius: style.radius!,
-          color: style.background,
-          border: danger == null ? style.border : BorderSide(color: danger),
-          shadows: style.shadows,
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: style.height!),
-          child: Center(
-            heightFactor: 1,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              reverseDuration: const Duration(milliseconds: 100),
-              switchInCurve: Curves.easeOutCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween(
-                    begin: const Offset(0, .35),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
-              ),
-              child: filled
-                  ? Text(
-                      widget.obscureText ? '•' : code[index],
-                      key: ValueKey(widget.obscureText ? '•' : code[index]),
-                      style: text,
-                    )
-                  : active
-                  ? _Caret(shown: _caretShown, color: danger ?? colors.accent)
-                  : const SizedBox(height: 28),
+    return FieldBox(
+      style: style,
+      focused: active,
+      enabled: widget.enabled,
+      error: wrong,
+      padding: EdgeInsets.zero,
+      child: Center(
+        heightFactor: 1,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          reverseDuration: const Duration(milliseconds: 100),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, .35),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
             ),
           ),
+          child: filled
+              ? Text(
+                  widget.obscureText ? '•' : code[index],
+                  key: ValueKey(widget.obscureText ? '•' : code[index]),
+                )
+              : active
+              ? _Caret(
+                  shown: _caretShown,
+                  color: wrong ? colors.danger : colors.accent,
+                )
+              : const SizedBox(height: 28),
         ),
       ),
     );

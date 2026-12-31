@@ -37,7 +37,7 @@ class ToastMotion {
   double get drag => _drag.value;
 
   void show(BuildContext context) =>
-      _presence.springTo(context, 1, spring: CSprings.smooth);
+      _presence.springTo(context, 1, spring: CSpring.move);
 
   void hide(BuildContext context, double velocity, VoidCallback then) {
     if (velocity > 0) {
@@ -51,7 +51,7 @@ class ToastMotion {
     if (_presence.value == 0) {
       _depth.value = depth.toDouble();
     } else {
-      _depth.springTo(context, depth.toDouble(), spring: CSprings.smooth);
+      _depth.springTo(context, depth.toDouble(), spring: CSpring.move);
     }
   }
 
@@ -80,7 +80,7 @@ void expandToasts(
   BuildContext context,
   AnimationController expanded,
   double target,
-) => expanded.springTo(context, target, spring: CSprings.smooth);
+) => expanded.springTo(context, target, spring: CSpring.move);
 
 /// Lays out toasts behind each other, or next to each other when expanded.
 class ToastStack extends StatelessWidget {

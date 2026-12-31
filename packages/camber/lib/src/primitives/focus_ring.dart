@@ -9,8 +9,9 @@ import 'package:flutter/widgets.dart';
 class FocusRing extends StatelessWidget {
   const new({
     required this.visible,
-    required this.radius,
     required this.child,
+    this.radius = 0,
+    this.corners,
     this.gap = 2,
     this.color,
     super.key,
@@ -19,6 +20,9 @@ class FocusRing extends StatelessWidget {
   /// From 0 to 1.
   final double visible;
   final double radius;
+
+  /// Replaces [radius].
+  final BorderRadius? corners;
   final double gap;
   final Color? color;
   final Widget child;
@@ -30,7 +34,7 @@ class FocusRing extends StatelessWidget {
         : _FocusRingPainter(
             color: color ?? CTheme.of(context).colors.focus,
             visible: visible.clamp(0, 1),
-            radius: radius,
+            corners: corners ?? BorderRadius.circular(radius),
             gap: gap,
           ),
     child: child,
@@ -41,13 +45,13 @@ class _FocusRingPainter extends CustomPainter {
   const new({
     required this.color,
     required this.visible,
-    required this.radius,
+    required this.corners,
     required this.gap,
   });
 
   final Color color;
   final double visible;
-  final double radius;
+  final BorderRadius corners;
   final double gap;
 
   @override
@@ -55,7 +59,7 @@ class _FocusRingPainter extends CustomPainter {
     const width = 2.0;
     final grow = gap + width / 2;
     final rect = (Offset.zero & size).inflate(grow);
-    final shape = CShape(radius + grow);
+    final shape = CShape.only(corners + BorderRadius.circular(grow));
     canvas.drawPath(
       shape.getOuterPath(rect),
       Paint()
@@ -69,6 +73,6 @@ class _FocusRingPainter extends CustomPainter {
   bool shouldRepaint(_FocusRingPainter oldDelegate) =>
       oldDelegate.color != color ||
       oldDelegate.visible != visible ||
-      oldDelegate.radius != radius ||
+      oldDelegate.corners != corners ||
       oldDelegate.gap != gap;
 }

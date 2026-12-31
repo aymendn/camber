@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:camber/src/components/button.dart';
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
@@ -9,168 +10,44 @@ import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Two calendar days, including both ends.
-typedef CDateRange = ({DateTime start, DateTime end});
-
-/// Names and formatting for calendars and date fields.
-///
-/// Set them for the whole app with `theme.withExtension<CDateLabels>(labels)`.
-@immutable
-class CDateLabels {
-  /// Creates labels. Weekdays start with Monday, regardless of [firstWeekday].
-  const new({
-    this.months = const [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ],
-    this.weekdays = const [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ],
-    this.shortWeekdays = const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
-    this.firstWeekday = DateTime.sunday,
-    this.today = 'Today',
-    this.previousMonth = 'Previous month',
-    this.nextMonth = 'Next month',
-    this.previousYear = 'Previous year',
-    this.nextYear = 'Next year',
-    this.formatNumber = _decimal,
-  }) : assert(
-         firstWeekday >= 1 && firstWeekday <= 7,
-         'Use a DateTime weekday.',
-       );
-
-  /// The nearest theme's labels, or English.
-  factory of(BuildContext context) =>
-      CTheme.of(context).maybeExtension<CDateLabels>() ?? const CDateLabels();
-
-  static String _decimal(int value) => value.toString();
-
-  /// January through December.
-  final List<String> months;
-
-  /// Full names for screen readers.
-  final List<String> weekdays;
-
-  /// Short names for column headings.
-  final List<String> shortWeekdays;
-
-  /// The weekday in the first column, such as [DateTime.monday].
-  final int firstWeekday;
-
-  /// Announced for the current day.
-  final String today;
-
-  /// Goes back a month.
-  final String previousMonth;
-
-  /// Goes forward a month.
-  final String nextMonth;
-
-  /// Goes back a year.
-  final String previousYear;
-
-  /// Goes forward a year.
-  final String nextYear;
-
-  /// Writes days and years.
-  final String Function(int value) formatNumber;
-
-  /// The month heading.
-  String monthYear(DateTime day) =>
-      '${months[day.month - 1]} ${formatNumber(day.year)}';
-
-  /// The date shown in a field.
-  String date(DateTime day) =>
-      '${months[day.month - 1]} ${formatNumber(day.day)}, '
-      '${formatNumber(day.year)}';
-
-  /// The range shown in a field.
-  String range(CDateRange days) {
-    final (:start, :end) = days;
-    if (start.year == end.year && start.month == end.month) {
-      return '${months[start.month - 1]} ${formatNumber(start.day)}–'
-          '${formatNumber(end.day)}, ${formatNumber(end.year)}';
-    }
-    return '${date(start)} – ${date(end)}';
-  }
-
-  /// The full date read by a screen reader.
-  String fullDate(DateTime day) => '${weekdays[day.weekday - 1]}, ${date(day)}';
-}
-
 /// The look of a [CCalendar].
 @immutable
 class CCalendarStyle extends CStyle<CCalendarStyle> {
   /// Creates a partial style.
-  const new({
-    this.foreground,
-    this.selected,
-    this.onSelected,
-    this.band,
-    this.today,
-    this.textStyle,
-  });
+  const new({this.day, this.today, this.range, this.header, this.weekday});
 
-  /// The day numbers.
-  final Color? foreground;
+  /// Each day. Its `selected` state is for the chosen ones.
+  final CPartStyle? day;
 
-  /// The fill behind a chosen day.
-  final Color? selected;
-
-  /// Text on the selection.
-  final Color? onSelected;
+  /// The number and dot of today.
+  final CColor? today;
 
   /// The fill between two chosen days.
-  final Color? band;
+  final CColor? range;
 
-  /// The marker for today.
-  final Color? today;
+  /// The font of the month.
+  final TextStyle? header;
 
-  /// The type for days.
-  final TextStyle? textStyle;
-
-  @override
-  CCalendarStyle merge(CCalendarStyle? other) => other == null
-      ? this
-      : CCalendarStyle(
-          foreground: other.foreground ?? foreground,
-          selected: other.selected ?? selected,
-          onSelected: other.onSelected ?? onSelected,
-          band: other.band ?? band,
-          today: other.today ?? today,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-        );
+  /// The font of the names of days.
+  final TextStyle? weekday;
 
   @override
-  List<Object?> get props => [
-    foreground,
-    selected,
-    onSelected,
-    band,
-    today,
-    textStyle,
-  ];
+  CCalendarStyle merge(CCalendarStyle closer) => CCalendarStyle(
+    day: CPartStyle.merge(day, closer.day),
+    today: closer.today ?? today,
+    range: closer.range ?? range,
+    header: header?.merge(closer.header) ?? closer.header,
+    weekday: weekday?.merge(closer.weekday) ?? closer.weekday,
+  );
+
+  @override
+  List<Object?> get props => [day, today, range, header, weekday];
 }
 
 /// Picks a day or a pair of days. Only year, month and day are used.
@@ -273,7 +150,7 @@ class _CCalendarState extends State<CCalendar>
   _View _view = _View.days;
   var _neighbor = 0;
   var _focused = false;
-  late CDateLabels _labels;
+  late CLabels _labels;
   late CCalendarStyle _style;
 
   late DateTime _first;
@@ -367,7 +244,7 @@ class _CCalendarState extends State<CCalendar>
     _slide.springTo(
       context,
       0,
-      spring: CSprings.smooth,
+      spring: CSpring.move,
       then: () {
         if (mounted) setState(() => _neighbor = 0);
       },
@@ -473,17 +350,25 @@ class _CCalendarState extends State<CCalendar>
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final accent = theme.colors.tone(CColor.accent);
-    _labels = CDateLabels.of(context);
-    _style = theme.resolveStyle(
+    _labels = CLabels.of(context);
+    _style = theme.style(
       CCalendarStyle(
-        foreground: theme.colors.foreground,
-        selected: accent.solid,
-        onSelected: accent.foreground,
-        band: accent.soft,
-        today: accent.softForeground,
-        textStyle: theme.typography.sm.medium,
+        day: .new(
+          foreground: .foreground,
+          radius: .full,
+          text: theme.text.sm.medium,
+          hovered: const .new(background: .neutral),
+          selected: .new(
+            background: .from(accent.solid),
+            foreground: .from(accent.foreground),
+          ),
+        ),
+        today: .from(accent.softForeground),
+        range: .from(accent.soft),
+        header: theme.text.base.semibold,
+        weekday: theme.text.xs.medium.copyWith(color: theme.colors.muted),
       ),
-      style: widget.style,
+      widget.style,
     );
     return Focus(
       canRequestFocus: false,
@@ -518,10 +403,6 @@ class _CCalendarState extends State<CCalendar>
   }
 
   Widget _weekdays() {
-    final theme = CTheme.of(context);
-    final style = theme.typography.xs.medium.copyWith(
-      color: theme.colors.muted,
-    );
     final first = _labels.firstWeekday - 1;
     return ExcludeSemantics(
       child: SizedBox(
@@ -535,7 +416,7 @@ class _CCalendarState extends State<CCalendar>
                     fit: BoxFit.scaleDown,
                     child: Text(
                       _labels.shortWeekdays[(first + i) % 7],
-                      style: style,
+                      style: _style.weekday,
                     ),
                   ),
                 ),
@@ -573,14 +454,13 @@ class _CCalendarState extends State<CCalendar>
         ),
       };
       return CButton.icon(
-        semanticLabel: label,
-        variant: .ghost,
-        style: const CButtonStyle(height: 44),
-        onPressed: allowed ? () => _move(target) : null,
-        icon: RotatedBox(
+        RotatedBox(
           quarterTurns: -sign * _direction,
           child: const GlyphIcon(Glyph.chevron),
         ),
+        label: label,
+        style: const CButtonStyle(height: 44),
+        onPressed: allowed ? () => _move(target) : null,
       );
     }
 
@@ -591,19 +471,30 @@ class _CCalendarState extends State<CCalendar>
             alignment: AlignmentDirectional.centerStart,
             child: Semantics(
               liveRegion: true,
-              child: CButton(
+              child: CButton.custom(
                 variant: .ghost,
                 style: CButtonStyle(
                   height: 44,
-                  padding: 10,
-                  textStyle: CTheme.of(context).typography.base.semibold,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  text: _style.header,
                 ),
                 onPressed: _heading,
-                trailing: RotatedBox(
-                  quarterTurns: years ? 2 : 0,
-                  child: const GlyphIcon(Glyph.chevron, size: 16),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(title),
+                      ),
+                    ),
+                    RotatedBox(
+                      quarterTurns: years ? 2 : 0,
+                      child: const GlyphIcon(Glyph.chevron, size: 16),
+                    ),
+                  ],
                 ),
-                child: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
               ),
             ),
           ),
@@ -615,6 +506,7 @@ class _CCalendarState extends State<CCalendar>
   }
 
   Widget _choices() {
+    final theme = CTheme.of(context);
     final years = _view == _View.years;
     Widget choice(int i) {
       final d = years
@@ -630,11 +522,11 @@ class _CCalendarState extends State<CCalendar>
           padding: const EdgeInsets.all(3),
           child: FocusRing(
             visible: current && _focused ? 1 : 0,
-            radius: 24,
-            child: CButton(
-              variant: current ? .primary : .ghost,
+            radius: theme.radius,
+            child: CButton.custom(
+              variant: current ? .filled : .ghost,
               expand: true,
-              style: const CButtonStyle(padding: 4),
+              style: const CButtonStyle(padding: EdgeInsets.all(4)),
               onPressed: enabled ? () => _activate(d) : null,
               child: FittedBox(fit: BoxFit.scaleDown, child: Text(name)),
             ),
@@ -726,10 +618,10 @@ class _CCalendarState extends State<CCalendar>
                     (6 - right) * cell +
                     (dates[right] == b ? (cell - diameter) / 2 : 0),
                 height: diameter,
-                child: DecoratedBox(
-                  decoration: boxShape(
-                    radius: diameter / 2,
-                    color: _style.band,
+                child: CSurface(
+                  style: .new(
+                    background: _style.range,
+                    radius: _style.day!.radius,
                   ),
                 ),
               ),
@@ -770,11 +662,7 @@ class _CCalendarState extends State<CCalendar>
     final theme = CTheme.of(context);
     final enabled = !outside && _available(d);
     final focused = !outside && _focused && d == _cursor;
-    final ink = endpoint
-        ? _style.onSelected
-        : today
-        ? _style.today
-        : _style.foreground;
+    final ink = today && !endpoint ? _style.today!.of(context) : null;
     return MergeSemantics(
       child: CPressable(
         selected: selected,
@@ -796,21 +684,16 @@ class _CCalendarState extends State<CCalendar>
                     : theme.disabledOpacity,
                 child: FocusRing(
                   visible: focused ? 1 : 0,
-                  radius: diameter / 2,
+                  corners: _style.day!.radius!.of(context),
                   gap: 0,
                   child: SizedBox.square(
                     dimension: diameter,
-                    child: DecoratedBox(
-                      decoration: boxShape(
-                        radius: diameter / 2,
-                        color: endpoint
-                            ? _style.selected
-                            : Color.lerp(
-                                null,
-                                theme.colors.neutral,
-                                math.max(state.hover, state.press).clamp(0, 1),
-                              ),
-                      ),
+                    child: CSurface(
+                      style: _style.day!,
+                      ring: false,
+                      state: endpoint
+                          ? const CPressState(selected: 1)
+                          : CPressState(hover: state.hover, press: state.press),
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -818,15 +701,24 @@ class _CCalendarState extends State<CCalendar>
                             fit: BoxFit.scaleDown,
                             child: Text(
                               _labels.formatNumber(d.day),
-                              style: _style.textStyle!.copyWith(color: ink),
+                              style: TextStyle(color: ink),
                             ),
                           ),
                           if (today)
                             Positioned(
                               bottom: 3,
-                              child: DecoratedBox(
-                                decoration: boxShape(radius: 2, color: ink),
-                                child: const SizedBox.square(dimension: 4),
+                              child: Builder(
+                                builder: (context) => DecoratedBox(
+                                  decoration: boxShape(
+                                    radius: 2,
+                                    color:
+                                        ink ??
+                                        DefaultTextStyle.of(context)
+                                            .style
+                                            .color,
+                                  ),
+                                  child: const SizedBox.square(dimension: 4),
+                                ),
                               ),
                             ),
                         ],

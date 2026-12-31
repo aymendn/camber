@@ -1,9 +1,13 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'dart:math' as math;
+
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
-import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:camber/src/theme/theme_data.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,80 +15,98 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CSliderStyle extends CStyle<CSliderStyle> {
   /// Creates a partial style.
-  const new({
-    this.track,
-    this.fill,
-    this.thumb,
-    this.thickness,
-    this.thumbWidth,
-    this.radius,
-  });
+  const new({this.track, this.fill, this.thumb, this.label});
 
-  /// The empty part.
-  final Color? track;
+  /// The empty part. The height of its size is how thick the slider is.
+  final CPartStyle? track;
 
   /// The filled part.
-  final Color? fill;
+  final CPartStyle? fill;
 
-  /// The knob.
-  final Color? thumb;
+  /// The knob. Its corners follow the [track] unless set.
+  final CPartStyle? thumb;
 
-  /// The height of the track.
-  final double? thickness;
-
-  /// The width of the thumb.
-  final double? thumbWidth;
-
-  /// The corner radius of the track.
-  final double? radius;
+  /// The font of the label.
+  final TextStyle? label;
 
   @override
-  CSliderStyle merge(CSliderStyle? other) => other == null
-      ? this
-      : CSliderStyle(
-          track: other.track ?? track,
-          fill: other.fill ?? fill,
-          thumb: other.thumb ?? thumb,
-          thickness: other.thickness ?? thickness,
-          thumbWidth: other.thumbWidth ?? thumbWidth,
-          radius: other.radius ?? radius,
-        );
+  CSliderStyle merge(CSliderStyle closer) => CSliderStyle(
+    track: CPartStyle.merge(track, closer.track),
+    fill: CPartStyle.merge(fill, closer.fill),
+    thumb: CPartStyle.merge(thumb, closer.thumb),
+    label: label?.merge(closer.label) ?? closer.label,
+  );
 
   @override
-  List<Object?> get props => [
-    track,
-    fill,
-    thumb,
-    thickness,
-    thumbWidth,
-    radius,
-  ];
+  List<Object?> get props => [track, fill, thumb, label];
 }
 
-/// Picks a value from a range by dragging.
+/// Picks a value by dragging.
+///
+/// ```dart
+/// CSlider(value: volume, onChanged: (v) => setState(() => volume = v))
+/// CSlider.range(
+///   label: 'Price',
+///   value: (20, 80),
+///   max: 100,
+///   format: (value) => '\$${value.round()}',
+///   onChanged: (range) => setState(() => price = range),
+/// )
+/// ```
 class CSlider extends StatefulWidget {
   /// Creates a slider. It is disabled while [onChanged] is null.
   const new({
-    required this.value,
+    required double this.value,
     required this.onChanged,
     this.min = 0,
     this.max = 1,
     this.divisions,
     this.onChangeEnd,
-    this.semanticLabel,
+    this.label,
     this.format,
+    this.color,
+    this.semanticLabel,
     this.style,
     super.key,
-  }) : assert(min < max, 'min must be below max');
+  }) : _range = null,
+       _onRangeChanged = null,
+       _onRangeEnd = null,
+       assert(min < max, 'min must be below max');
+
+  /// Creates a slider with two knobs, for the lowest and highest value.
+  const new range({
+    required (double, double) value,
+    required ValueChanged<(double, double)>? onChanged,
+    this.min = 0,
+    this.max = 1,
+    this.divisions,
+    ValueChanged<(double, double)>? onChangeEnd,
+    this.label,
+    this.format,
+    this.color,
+    this.semanticLabel,
+    this.style,
+    super.key,
+  }) : value = null,
+       onChanged = null,
+       onChangeEnd = null,
+       _range = value,
+       _onRangeChanged = onChanged,
+       _onRangeEnd = onChangeEnd,
+       assert(min < max, 'min must be below max');
 
   /// The current value.
-  final double value;
+  final double? value;
 
   /// Called while dragging.
   final ValueChanged<double>? onChanged;
 
   /// Called when a drag or tap ends.
   final ValueChanged<double>? onChangeEnd;
+
+  final (double, double)? _range;
+  final ValueChanged<(double, double)>? _onRangeChanged;
+  final ValueChanged<(double, double)>? _onRangeEnd;
 
   /// The lowest value.
   final double min;
@@ -95,11 +117,18 @@ class CSlider extends StatefulWidget {
   /// Limits the slider to this many equal steps.
   final int? divisions;
 
-  /// Read by screen readers.
-  final String? semanticLabel;
+  /// Shown above the slider.
+  final String? label;
 
-  /// Turns a value into text for screen readers. A percentage by default.
+  /// Turns a value into text. It is shown next to the [label], and read by
+  /// screen readers, which hear a percentage otherwise.
   final String Function(double value)? format;
+
+  /// The filled part. The accent by default.
+  final CColor? color;
+
+  /// Read by screen readers instead of the [label].
+  final String? semanticLabel;
 
   /// Changes the look of this slider only.
   final CSliderStyle? style;
@@ -109,11 +138,22 @@ class CSlider extends StatefulWidget {
 }
 
 class _CSliderState extends State<CSlider> {
-  bool _focused = false;
-  bool _dragging = false;
+  int? _focused;
+  int? _dragging;
 
-  double get _fraction =>
-      ((widget.value - widget.min) / (widget.max - widget.min)).clamp(0, 1);
+  /// The knob that a tap or drag moves.
+  int _active = 0;
+
+  bool get _enabled =>
+      widget.onChanged != null || widget._onRangeChanged != null;
+
+  List<double> get _values => switch (widget._range) {
+    null => [widget.value!],
+    (final low, final high) => [low, high],
+  };
+
+  double _fraction(double value) =>
+      ((value - widget.min) / (widget.max - widget.min)).clamp(0, 1);
 
   double _valueAt(double fraction) {
     final divisions = widget.divisions;
@@ -123,183 +163,298 @@ class _CSliderState extends State<CSlider> {
     return widget.min + snapped * (widget.max - widget.min);
   }
 
-  void _moveTo(double x, double width, double thumbWidth) {
-    final travel = width - thumbWidth;
-    if (travel <= 0) return;
-    var fraction = (x - thumbWidth / 2) / travel;
-    if (Directionality.of(context) == TextDirection.rtl) {
-      fraction = 1 - fraction;
+  /// The last value of the knob that moves. The widget may not have it yet when
+  /// the finger lifts.
+  double? _last;
+
+  /// Moves one knob. In a range, it stops at the other one.
+  bool _set(int index, double value) {
+    final values = _values;
+    if (widget._range == null) {
+      _last = value;
+      if (value == values.first) return false;
+      widget.onChanged?.call(value);
+      return true;
     }
-    final value = _valueAt(fraction);
-    if (value != widget.value) widget.onChanged?.call(value);
+    final stopped = index == 0
+        ? math.min(value, values[1])
+        : math.max(value, values[0]);
+    _last = stopped;
+    if (stopped == values[index]) return false;
+    widget._onRangeChanged?.call(
+      index == 0 ? (stopped, values[1]) : (values[0], stopped),
+    );
+    return true;
   }
 
-  void _step(int direction) {
+  double? _fractionAt(double x, double width, double thumbWidth) {
+    final travel = width - thumbWidth;
+    if (travel <= 0) return null;
+    final fraction = (x - thumbWidth / 2) / travel;
+    return Directionality.of(context) == TextDirection.rtl
+        ? 1 - fraction
+        : fraction;
+  }
+
+  void _grab(double x, double width, double thumbWidth) {
+    final fraction = _fractionAt(x, width, thumbWidth);
+    if (fraction == null) return;
+    final places = _values.map(_fraction).toList();
+    if (places.length > 1) {
+      final (low, high) = (places[0], places[1]);
+      // When both are in one place, the direction decides.
+      _active = low == high
+          ? (fraction < low ? 0 : 1)
+          : (fraction - low).abs() <= (fraction - high).abs()
+          ? 0
+          : 1;
+    }
+    _set(_active, _valueAt(fraction));
+  }
+
+  void _drag(double x, double width, double thumbWidth) {
+    final fraction = _fractionAt(x, width, thumbWidth);
+    if (fraction != null) _set(_active, _valueAt(fraction));
+  }
+
+  void _step(int index, int direction) {
     final step = 1 / (widget.divisions ?? 20);
-    final value = _valueAt(_fraction + step * direction);
-    if (value == widget.value) return;
-    widget.onChanged?.call(value);
+    final value = _valueAt(_fraction(_values[index]) + step * direction);
+    if (_set(index, value)) _ended(index, _last!);
+  }
+
+  void _ended(int index, double value) {
     widget.onChangeEnd?.call(value);
+    if (widget._range case (final low, final high)) {
+      widget._onRangeEnd?.call(index == 0 ? (value, high) : (low, value));
+    }
   }
 
   void _end() {
-    setState(() => _dragging = false);
-    widget.onChangeEnd?.call(widget.value);
+    setState(() => _dragging = null);
+    _ended(_active, _last ?? _values[_active]);
+    _last = null;
   }
 
   String _describe(double value) =>
-      widget.format?.call(value) ??
-      '${((value - widget.min) / (widget.max - widget.min) * 100).round()}%';
+      widget.format?.call(value) ?? '${(_fraction(value) * 100).round()}%';
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final tone = theme.colors.tone(CColor.accent);
-    final style = theme.resolveStyle(
+    final color = widget.color;
+    final style = theme.style(
       CSliderStyle(
-        track: theme.colors.neutral,
-        fill: tone.solid,
-        thumb: tone.foreground,
-        thickness: 20,
-        thumbWidth: 28,
-        radius: theme.radii.lg,
+        track: const .new(
+          background: .neutral,
+          radius: .scaled(.5),
+          size: Size(double.infinity, 20),
+        ),
+        fill: const .new(background: .accent),
+        thumb: const .new(
+          size: Size(24, 16),
+          shadow: .new([
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ]),
+        ),
+        label: theme.text.base.medium,
       ),
-      style: widget.style,
+      widget.style,
+      const [],
+      color == null ? null : CSliderStyle(fill: .new(background: color)),
     );
-    final enabled = widget.onChanged != null;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final thickness = style.thickness!;
-    final thumbWidth = style.thumbWidth!;
-    final step = 1 / (widget.divisions ?? 20);
+    final enabled = _enabled;
+    final thickness = style.track!.size!.height;
+    final thumbWidth = style.thumb!.size!.width + 4;
 
+    Widget slider = LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapDown: enabled
+              ? (details) => _grab(details.localPosition.dx, width, thumbWidth)
+              : null,
+          onTapUp: enabled ? (_) => _end() : null,
+          onHorizontalDragStart: enabled
+              ? (details) {
+                  _grab(details.localPosition.dx, width, thumbWidth);
+                  setState(() => _dragging = _active);
+                }
+              : null,
+          onHorizontalDragUpdate: enabled
+              ? (details) => _drag(details.localPosition.dx, width, thumbWidth)
+              : null,
+          onHorizontalDragEnd: enabled ? (_) => _end() : null,
+          onHorizontalDragCancel: enabled ? _end : null,
+          child: SizedBox(
+            height: math.max(44, thickness),
+            child: Center(
+              child: SizedBox(
+                height: thickness,
+                child: _track(theme, style, width, thumbWidth),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    // One knob takes the whole slider. Two need to be told apart.
+    if (widget._range == null) slider = _control(0, slider);
+
+    final label = widget.label;
+    return Opacity(
+      opacity: enabled ? 1 : theme.disabledOpacity,
+      child: label == null
+          ? slider
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(label, style: style.label)),
+                      if (widget.format case final format?)
+                        Text(
+                          _values.map(format).join(' – '),
+                          style: theme.text.sm.copyWith(
+                            color: theme.colors.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                slider,
+              ],
+            ),
+    );
+  }
+
+  /// Makes [child] move one knob with the keyboard and screen readers.
+  Widget _control(int index, Widget child) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final value = _values[index];
+    final step = 1 / (widget.divisions ?? 20);
     return Semantics(
       container: true,
       slider: true,
-      enabled: enabled,
-      label: widget.semanticLabel,
-      value: _describe(widget.value),
-      increasedValue: _describe(_valueAt(_fraction + step)),
-      decreasedValue: _describe(_valueAt(_fraction - step)),
-      onIncrease: enabled ? () => _step(1) : null,
-      onDecrease: enabled ? () => _step(-1) : null,
-      child: Opacity(
-        opacity: enabled ? 1 : theme.disabledOpacity,
-        child: FocusableActionDetector(
-          enabled: enabled,
-          mouseCursor: enabled
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          onShowFocusHighlight: (value) => setState(() => _focused = value),
-          shortcuts: {
-            const SingleActivator(LogicalKeyboardKey.arrowRight): _StepIntent(
-              rtl ? -1 : 1,
-            ),
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): _StepIntent(
-              rtl ? 1 : -1,
-            ),
-            const SingleActivator(LogicalKeyboardKey.arrowUp):
-                const _StepIntent(1),
-            const SingleActivator(LogicalKeyboardKey.arrowDown):
-                const _StepIntent(-1),
-          },
-          actions: {
-            _StepIntent: CallbackAction<_StepIntent>(
-              onInvoke: (intent) => _step(intent.direction),
-            ),
-          },
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTapDown: enabled
-                    ? (details) =>
-                          _moveTo(details.localPosition.dx, width, thumbWidth)
-                    : null,
-                onTapUp: enabled ? (_) => _end() : null,
-                onHorizontalDragStart: enabled
-                    ? (details) {
-                        setState(() => _dragging = true);
-                        _moveTo(details.localPosition.dx, width, thumbWidth);
-                      }
-                    : null,
-                onHorizontalDragUpdate: enabled
-                    ? (details) =>
-                          _moveTo(details.localPosition.dx, width, thumbWidth)
-                    : null,
-                onHorizontalDragEnd: enabled ? (_) => _end() : null,
-                onHorizontalDragCancel: enabled ? _end : null,
-                child: SizedBox(
-                  height: thickness < 44 ? 44 : thickness,
-                  child: Center(
-                    child: SizedBox(
-                      height: thickness,
-                      child: _track(style, width),
-                    ),
-                  ),
-                ),
-              );
-            },
+      enabled: _enabled,
+      label: widget.semanticLabel ?? widget.label,
+      value: _describe(value),
+      increasedValue: _describe(_valueAt(_fraction(value) + step)),
+      decreasedValue: _describe(_valueAt(_fraction(value) - step)),
+      onIncrease: _enabled ? () => _step(index, 1) : null,
+      onDecrease: _enabled ? () => _step(index, -1) : null,
+      child: FocusableActionDetector(
+        enabled: _enabled,
+        mouseCursor: _enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onShowFocusHighlight: (value) => setState(() {
+          if (value) {
+            _focused = index;
+          } else if (_focused == index) {
+            _focused = null;
+          }
+        }),
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.arrowRight): _StepIntent(
+            rtl ? -1 : 1,
           ),
-        ),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): _StepIntent(
+            rtl ? 1 : -1,
+          ),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): const _StepIntent(
+            1,
+          ),
+          const SingleActivator(LogicalKeyboardKey.arrowDown):
+              const _StepIntent(-1),
+        },
+        actions: {
+          _StepIntent: CallbackAction<_StepIntent>(
+            onInvoke: (intent) => _step(index, intent.direction),
+          ),
+        },
+        child: child,
       ),
     );
   }
 
-  Widget _track(CSliderStyle style, double width) {
-    final thumbWidth = style.thumbWidth!;
-    final radius = style.radius!;
-    final start = (width - thumbWidth) * _fraction;
-    return DecoratedBox(
-      decoration: boxShape(radius: radius, color: style.track),
+  Widget _track(
+    CThemeValues theme,
+    CSliderStyle style,
+    double width,
+    double thumbWidth,
+  ) {
+    final travel = math.max<double>(0, width - thumbWidth);
+    final starts = [for (final value in _values) travel * _fraction(value)];
+    final range = widget._range != null;
+    final track = style.track!;
+    final fill = CPartStyle.merge(.new(radius: track.radius), style.fill)!;
+    final corner = theme.corner(track.radius!);
+    final thumb = CPartStyle.merge(
+      .new(
+        // Text on the filled part would have this color.
+        background: .from(CLook.resolve(fill, theme).foreground),
+        radius: .all(math.max(0, corner - 2)),
+      ),
+      style.thumb,
+    )!;
+    final from = range ? starts.first : 0.0;
+    return CSurface(
+      style: .new(
+        background: track.background,
+        border: track.border,
+        shadow: track.shadow,
+        radius: track.radius,
+      ),
       child: Stack(
         children: [
           PositionedDirectional(
-            start: 0,
+            start: from,
             top: 0,
             bottom: 0,
-            width: start + thumbWidth,
-            child: DecoratedBox(
-              decoration: boxShape(radius: radius, color: style.fill),
-            ),
+            width: starts.last + thumbWidth - from,
+            child: CSurface(style: fill),
           ),
-          PositionedDirectional(
-            start: start,
-            top: 0,
-            bottom: 0,
-            width: thumbWidth,
-            child: SpringBuilder(
-              target: _focused ? 1 : 0,
-              builder: (context, focus, child) =>
-                  FocusRing(visible: focus, radius: radius, child: child!),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: SpringBuilder(
-                  target: _dragging ? 1 : 0,
-                  builder: (context, drag, child) =>
-                      Transform.scale(scale: 1 - .1 * drag, child: child),
-                  child: DecoratedBox(
-                    decoration: boxShape(
-                      radius: radius - 2,
-                      color: style.thumb,
-                      shadows: const [
-                        BoxShadow(
-                          color: Color(0x1F000000),
-                          blurRadius: 3,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+          for (final (index, start) in starts.indexed)
+            PositionedDirectional(
+              start: start,
+              top: 0,
+              bottom: 0,
+              width: thumbWidth,
+              child: _maybeControl(
+                index,
+                CSpringBuilder(
+                  target: _focused == index ? 1 : 0,
+                  builder: (context, focus, child) =>
+                      FocusRing(visible: focus, radius: corner, child: child!),
+                  child: Center(
+                    child: CSpringBuilder(
+                      target: _dragging == index ? 1 : 0,
+                      builder: (context, drag, child) =>
+                          Transform.scale(scale: 1 - .1 * drag, child: child),
+                      child: CSurface(style: thumb),
                     ),
                   ),
                 ),
+                range: range,
               ),
             ),
-          ),
         ],
       ),
     );
   }
+
+  Widget _maybeControl(int index, Widget child, {required bool range}) =>
+      range ? _control(index, child) : child;
 }
 
 class _StepIntent extends Intent {

@@ -7,13 +7,17 @@ import 'package:flutter/widgets.dart';
 class CPressState {
   /// Creates a snapshot.
   const new({
-    required this.states,
-    required this.hover,
-    required this.press,
-    required this.focus,
+    this.states = const {},
+    this.hover = 0,
+    this.press = 0,
+    this.focus = 0,
+    this.selected = 0,
   });
 
-  /// The active states, for resolving style colors.
+  /// Nothing is going on.
+  static const idle = CPressState();
+
+  /// The active states.
   final Set<WidgetState> states;
 
   /// Hover progress, from 0 to 1.
@@ -24,6 +28,27 @@ class CPressState {
 
   /// Keyboard focus progress, from 0 to 1.
   final double focus;
+
+  /// How far it is selected, from 0 to 1.
+  final double selected;
+
+  /// Whether it can't be used.
+  bool get disabled => states.contains(WidgetState.disabled);
+
+  /// A copy with some values replaced.
+  CPressState copyWith({
+    Set<WidgetState>? states,
+    double? hover,
+    double? press,
+    double? focus,
+    double? selected,
+  }) => CPressState(
+    states: states ?? this.states,
+    hover: hover ?? this.hover,
+    press: press ?? this.press,
+    focus: focus ?? this.focus,
+    selected: selected ?? this.selected,
+  );
 }
 
 /// The base of everything that can be pressed.
@@ -78,7 +103,11 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
   late final _hover = AnimationController.unbounded(vsync: this);
   late final _press = AnimationController.unbounded(vsync: this);
   late final _focus = AnimationController.unbounded(vsync: this);
-  late final _all = Listenable.merge([_hover, _press, _focus]);
+  late final _selected = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selected ?? false ? 1 : 0,
+  );
+  late final _all = Listenable.merge([_hover, _press, _focus, _selected]);
 
   bool _hovered = false;
   bool _pressed = false;
@@ -90,6 +119,10 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
   void didUpdateWidget(CPressable oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_enabled && _pressed) _release();
+    final selected = widget.selected ?? false;
+    if (selected != (oldWidget.selected ?? false)) {
+      _selected.springTo(context, selected ? 1 : 0);
+    }
   }
 
   @override
@@ -97,6 +130,7 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
     _hover.dispose();
     _press.dispose();
     _focus.dispose();
+    _selected.dispose();
     super.dispose();
   }
 
@@ -187,6 +221,7 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
                   hover: _hover.value,
                   press: _press.value,
                   focus: _focus.value,
+                  selected: _selected.value,
                 ),
               ),
             ),

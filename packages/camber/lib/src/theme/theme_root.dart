@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:camber/src/theme/theme.dart';
-import 'package:camber/src/theme/theme_controller.dart';
 import 'package:camber/src/theme/theme_data.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -25,32 +24,46 @@ enum CThemeTransition {
   final Duration duration;
 }
 
-/// Connects a [CThemeController] to the app. Place it above the navigator:
+/// The theme of the whole app. `CApp` has one already. In another kind of app,
+/// place it above the navigator:
 ///
 /// ```dart
-/// WidgetsApp(
-///   builder: (context, child) =>
-///       CThemeRoot(controller: controller, child: child!),
-/// );
+/// MaterialApp(
+///   builder: (context, child) => CThemeRoot(theme: bakery, child: child!),
+/// )
 /// ```
 ///
-/// A theme change rebuilds the app once. The transition is a picture of the old
+/// Any widget below can switch between light and dark:
+///
+/// ```dart
+/// context.themeMode = .dark;
+/// ```
+///
+/// A change rebuilds the app once. The transition is a picture of the old
 /// theme, drawn on top and removed on the GPU, so it stays smooth no matter how
 /// much is on screen.
 class CThemeRoot extends StatefulWidget {
   /// Creates the root theme.
   const new({
-    required this.controller,
     required this.child,
+    this.theme,
+    this.mode = CThemeMode.system,
+    this.onModeChanged,
     this.transition = CThemeTransition.fade,
     super.key,
   });
 
-  /// Decides which theme to show.
-  final CThemeController controller;
+  /// Your design. Null is Camber's default.
+  final CThemeData? theme;
 
-  /// How theme changes are animated. Skipped when the device asks for reduced
-  /// motion.
+  /// The mode to start with, such as the one you saved last time. Changing it
+  /// later switches the app.
+  final CThemeMode mode;
+
+  /// Called when something in the app sets `context.themeMode`. Save it here.
+  final ValueChanged<CThemeMode>? onModeChanged;
+
+  /// How changes are animated. Skipped when the device asks for reduced motion.
   final CThemeTransition transition;
 
   /// The app.
@@ -58,6 +71,42 @@ class CThemeRoot extends StatefulWidget {
 
   @override
   State<CThemeRoot> createState() => _CThemeRootState();
+}
+
+/// Light and dark mode of the whole app, from anywhere in it.
+extension CThemeModeContext on BuildContext {
+  /// The mode of the app. The calling widget rebuilds when it changes.
+  ///
+  /// This is [CThemeMode.system] while the app follows the device. To know what
+  /// is on screen, use `CTheme.of(context).brightness`.
+  CThemeMode get themeMode =>
+      dependOnInheritedWidgetOfExactType<_ModeScope>()?.mode ??
+      CThemeMode.system;
+
+  /// Switches the app.
+  set themeMode(CThemeMode mode) {
+    final scope = getInheritedWidgetOfExactType<_ModeScope>();
+    if (scope == null) {
+      throw FlutterError(
+        'context.themeMode was set without a CApp or CThemeRoot above it.',
+      );
+    }
+    scope.onChanged(mode);
+  }
+}
+
+class _ModeScope extends InheritedWidget {
+  const new({
+    required this.mode,
+    required this.onChanged,
+    required super.child,
+  });
+
+  final CThemeMode mode;
+  final ValueChanged<CThemeMode> onChanged;
+
+  @override
+  bool updateShouldNotify(_ModeScope oldWidget) => mode != oldWidget.mode;
 }
 
 class _CThemeRootState extends State<CThemeRoot>
@@ -68,36 +117,29 @@ class _CThemeRootState extends State<CThemeRoot>
       if (status.isCompleted) _clearSnapshot();
     });
 
-  CThemeData? _data;
+  late CThemeMode _mode = widget.mode;
+  CThemeValues? _values;
   ui.Image? _snapshot;
   Offset? _lastTouch;
-  bool _animateNext = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_controllerChanged);
-  }
 
   @override
   void didUpdateWidget(CThemeRoot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_controllerChanged);
-      widget.controller.addListener(_controllerChanged);
-    }
+    if (oldWidget.mode != widget.mode) _mode = widget.mode;
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_controllerChanged);
     _progress.dispose();
     _snapshot?.dispose();
     super.dispose();
   }
 
-  void _controllerChanged() =>
-      setState(() => _animateNext = widget.controller.animate);
+  void _setMode(CThemeMode mode) {
+    if (mode == _mode) return;
+    setState(() => _mode = mode);
+    widget.onModeChanged?.call(mode);
+  }
 
   void _clearSnapshot() => setState(() {
     _snapshot?.dispose();
@@ -106,8 +148,7 @@ class _CThemeRootState extends State<CThemeRoot>
 
   /// Runs while building, so the boundary still shows the previous theme.
   void _startTransition() {
-    if (!_animateNext ||
-        widget.transition == CThemeTransition.none ||
+    if (widget.transition == CThemeTransition.none ||
         MediaQuery.disableAnimationsOf(context)) {
       return;
     }
@@ -126,16 +167,12 @@ class _CThemeRootState extends State<CThemeRoot>
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.controller.theme.resolve(
-      context,
-      widget.controller.mode,
-    );
-    if (_data != null && _data != data) _startTransition();
-    _data = data;
-    // Changes that come from the device, not the controller, always animate.
-    _animateNext = true;
+    final change = (data: widget.theme, mode: _mode);
+    final values = applyTheme(context, CTheme.of(context), change);
+    if (_values != null && _values != values) _startTransition();
+    _values = values;
 
-    final dark = data.brightness == Brightness.dark;
+    final dark = values.brightness == Brightness.dark;
     final snapshot = _snapshot;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -150,7 +187,15 @@ class _CThemeRootState extends State<CThemeRoot>
             alignment: Alignment.topLeft,
             fit: StackFit.passthrough,
             children: [
-              CTheme(data: data, child: widget.child),
+              _ModeScope(
+                mode: _mode,
+                onChanged: _setMode,
+                child: CTheme(
+                  data: widget.theme,
+                  mode: _mode,
+                  child: widget.child,
+                ),
+              ),
               if (snapshot != null)
                 Positioned.fill(
                   child: IgnorePointer(

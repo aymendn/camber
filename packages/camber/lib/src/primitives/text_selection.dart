@@ -2,8 +2,7 @@
 
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
-import 'package:camber/src/theme/style.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -118,53 +117,43 @@ class _ContextMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final radius = theme.radii.lg;
-    final text = theme.typography.sm.medium.copyWith(color: colors.foreground);
+    final radius = theme.radius * .5;
     final buttons = [
       for (final item in items)
         CPressable(
           onPressed: item.onPressed,
           pressedScale: 1,
-          builder: (context, state) => DecoratedBox(
-            decoration: boxShape(
-              radius: (radius - 4).clamp(0, double.infinity),
-              color: CStateColors.resolve(
-                colors.neutral.withValues(alpha: 0),
-                state.states,
-                highlight: (_) => colors.neutral,
-              ).at(hover: state.hover, press: state.press),
+          builder: (context, state) => CSurface(
+            state: state,
+            style: .new(
+              radius: .all((radius - 4).clamp(0, double.infinity)),
+              padding: .symmetric(horizontal: 12, vertical: vertical ? 6 : 10),
+              text: theme.text.sm.medium,
+              hovered: const .new(background: .neutral),
             ),
-            child: Padding(
-              padding: vertical
-                  ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
-                  : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Text(_label(context, item), style: text, maxLines: 1),
-            ),
+            child: Text(_label(context, item), maxLines: 1),
           ),
         ),
     ];
-    return DecoratedBox(
-      decoration: boxShape(
-        radius: radius,
-        color: colors.overlay,
-        shadows: theme.shadows.overlay,
+    return CSurface(
+      style: .new(
+        background: .overlay,
+        shadow: .overlay,
+        radius: .all(radius),
+        padding: const .all(4),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: vertical
-            ? IntrinsicWidth(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: buttons,
-                ),
-              )
-            : SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+      child: vertical
+          ? IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: buttons,
               ),
-      ),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+            ),
     );
   }
 

@@ -13,7 +13,7 @@ const ValueKey<String> _second = ValueKey('second');
 void main() {
   Future<void> open(
     WidgetTester tester, {
-    CPageTransition transition = CPageTransition.slide,
+    CTransition transition = CTransition.slide,
     TextDirection direction = TextDirection.ltr,
     bool canPop = true,
     bool still = false,
@@ -47,7 +47,7 @@ void main() {
   const ios = TargetPlatformVariant({TargetPlatform.iOS});
 
   testWidgets('slides over the previous page', (tester) async {
-    await open(tester, transition: CPageTransition.adaptive);
+    await open(tester, transition: CTransition.adaptive);
     expect(left(tester, _second), 400);
     await tester.pump(const Duration(milliseconds: 100));
     expect(left(tester, _second), inExclusiveRange(0, 400));
@@ -132,9 +132,7 @@ void main() {
 
   testWidgets('sheets leave the page in place', (tester) async {
     await pumpPage(tester, const SizedBox.expand(key: _first));
-    unawaited(
-      showCSheet<void>(context: page, builder: (_) => const SizedBox()),
-    );
+    unawaited(CSheet.show<void>(page, builder: (_) => const SizedBox()));
     await tester.pumpAndSettle();
     expect(left(tester, _first), 0);
   }, variant: ios);
@@ -158,7 +156,7 @@ void main() {
           (_) {},
         );
 
-    await open(tester, transition: CPageTransition.adaptive);
+    await open(tester, transition: CTransition.adaptive);
     await tester.pumpAndSettle();
     expect(left(tester, _second), 0);
     await send('startBackGesture', 0);
@@ -190,7 +188,7 @@ void main() {
         pages: const [
           CPage(child: SizedBox.expand(key: _first)),
           CPage(
-            transition: CPageTransition.slide,
+            transition: CTransition.slide,
             child: SizedBox.expand(key: _second),
           ),
         ],

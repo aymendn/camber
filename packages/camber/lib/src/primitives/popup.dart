@@ -1,13 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Which side of its trigger a popup opens on. It moves to the opposite side
 /// when there isn't enough room.
-enum CPopupSide {
+enum CSide {
   /// Above.
   top,
 
@@ -22,7 +24,7 @@ enum CPopupSide {
 }
 
 /// How a popup lines up with its trigger, along the side it opens on.
-enum CPopupAlign {
+enum CAlign {
   /// With the leading or top edge.
   start,
 
@@ -73,41 +75,62 @@ class CPopupController extends ChangeNotifier {
   }
 }
 
-/// Internal. A panel that opens next to its trigger and stays attached to it.
+/// Builds what opens a popup, usually a button that calls
+/// [CPopupController.toggle].
+typedef CPopupBuilder = Widget Function(
+  BuildContext context,
+  CPopupController popup,
+);
+
+/// Any widget that opens next to another one and stays attached to it.
+///
+/// This is what menus, popovers, selects and tooltips are made of. It handles
+/// the position, the focus, Escape and taps outside. How it looks is up to you:
+///
+/// ```dart
+/// CPopup(
+///   builder: (context, popup) => CButton('Pick', onPressed: popup.toggle),
+///   content: (context) => CSurface(
+///     style: const .new(background: .overlay, shadow: .overlay, radius: .md),
+///     child: ColorGrid(onPicked: CPopupController.of(context).close),
+///   ),
+/// )
+/// ```
 ///
 /// The panel lives in the overlay but remains a child of this widget, so it
 /// uses the same themes, and is gone when this widget is.
-class Popup extends StatefulWidget {
+class CPopup extends StatefulWidget {
   /// Creates a popup.
   const new({
     required this.builder,
-    required this.panel,
+    required this.content,
     this.controller,
-    this.side = CPopupSide.bottom,
-    this.align = CPopupAlign.start,
+    this.side = CSide.bottom,
+    this.align = CAlign.start,
     this.gap = 6,
     this.minWidth = 0,
     this.maxWidth = double.infinity,
     this.maxHeight = double.infinity,
     this.matchWidth = false,
     this.bindings = const {},
+    this.takesFocus = true,
     super.key,
   });
 
   /// Builds the trigger.
-  final Widget Function(BuildContext context, CPopupController popup) builder;
+  final CPopupBuilder builder;
 
   /// Builds the panel.
-  final WidgetBuilder panel;
+  final WidgetBuilder content;
 
   /// Opens and closes the popup.
   final CPopupController? controller;
 
   /// The preferred side.
-  final CPopupSide side;
+  final CSide side;
 
   /// How to line up with the trigger.
-  final CPopupAlign align;
+  final CAlign align;
 
   /// The space between the trigger and the panel.
   final double gap;
@@ -127,11 +150,15 @@ class Popup extends StatefulWidget {
   /// Keyboard shortcuts that work anywhere in the panel.
   final Map<ShortcutActivator, VoidCallback> bindings;
 
+  /// Whether the keyboard focus moves into the panel. Turn it off for
+  /// suggestions below a text field.
+  final bool takesFocus;
+
   @override
-  State<Popup> createState() => _PopupState();
+  State<CPopup> createState() => _PopupState();
 }
 
-class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
+class _PopupState extends State<CPopup> with SingleTickerProviderStateMixin {
   final _portal = OverlayPortalController();
   final _scope = FocusScopeNode(debugLabel: 'Popup');
   late final _progress = AnimationController.unbounded(vsync: this);
@@ -162,7 +189,7 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(Popup oldWidget) {
+  void didUpdateWidget(CPopup oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.controller ?? _ownController;
     if (old == _controller) return;
@@ -187,6 +214,8 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  CSpring get _spring => motionOf(context).menu?.spring ?? CSpring.press;
+
   void _open(Offset? position) {
     if (_isOpen && position == _position) return;
     final wasOpen = _isOpen;
@@ -194,10 +223,12 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
     if (!wasOpen) _previousFocus = FocusManager.instance.primaryFocus;
     _controller._update(isOpen: true);
     _portal.show();
-    _progress.springTo(context, 1);
+    _progress.springTo(context, 1, spring: _spring);
     // The panel isn't there yet. By then it may have focused something itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _isOpen && !_scope.hasFocus) _scope.requestFocus();
+      if (mounted && _isOpen && widget.takesFocus && !_scope.hasFocus) {
+        _scope.requestFocus();
+      }
     });
   }
 
@@ -216,6 +247,7 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
     _progress.springTo(
       context,
       0,
+      spring: _spring,
       then: () {
         if (mounted && !_isOpen) _portal.hide();
       },
@@ -247,6 +279,7 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
 
   Widget _panel(BuildContext context, OverlayChildLayoutInfo info) {
     final position = _position;
+    final custom = CTheme.of(context).motion.menu;
     final anchor = MatrixUtils.transformRect(
       info.childPaintTransform,
       position == null ? Offset.zero & info.childSize : position & Size.zero,
@@ -269,7 +302,7 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
         node: _scope,
         child: _PopupScope(
           popup: this,
-          child: Builder(builder: widget.panel),
+          child: Builder(builder: widget.content),
         ),
       ),
     );
@@ -297,7 +330,7 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
       maxWidth: math.max(widget.maxWidth, widget.matchWidth ? anchor.width : 0),
       maxHeight: widget.maxHeight,
       direction: Directionality.of(context),
-      progress: _progress,
+      progress: custom == null ? _progress : kAlwaysCompleteAnimation,
       onAnchorGone: _close,
       child: IgnorePointer(
         ignoring: !_isOpen,
@@ -307,7 +340,9 @@ class _PopupState extends State<Popup> with SingleTickerProviderStateMixin {
             scopesRoute: true,
             explicitChildNodes: true,
             onDismiss: _close,
-            child: FadeTransition(opacity: _progress, child: panel),
+            child:
+                custom?.build(context, _progress, panel) ??
+                FadeTransition(opacity: _progress, child: panel),
           ),
         ),
       ),
@@ -325,20 +360,18 @@ class _PopupScope extends InheritedWidget {
 }
 
 /// Internal. Finds the place for a panel next to [anchor], inside of [area].
-({Offset offset, CPopupSide side}) placePopup({
+({Offset offset, CSide side}) placePopup({
   required Rect anchor,
   required Size panel,
   required Rect area,
-  required CPopupSide side,
-  required CPopupAlign align,
+  required CSide side,
+  required CAlign align,
   required double gap,
   required TextDirection direction,
 }) {
   final rtl = direction == TextDirection.rtl;
-  final horizontal = side == CPopupSide.start || side == CPopupSide.end;
-  final after =
-      side == CPopupSide.bottom ||
-      side == (rtl ? CPopupSide.start : CPopupSide.end);
+  final horizontal = side == CSide.start || side == CSide.end;
+  final after = side == CSide.bottom || side == (rtl ? CSide.start : CSide.end);
 
   final (anchorStart, anchorEnd, length, areaStart, areaEnd) = horizontal
       ? (anchor.left, anchor.right, panel.width, area.left, area.right)
@@ -354,8 +387,8 @@ class _PopupScope extends InheritedWidget {
 
   double cross(double start, double end, double length, double lo, double hi) {
     final wanted = switch (align) {
-      CPopupAlign.center => (start + end - length) / 2,
-      _ when (align == CPopupAlign.start) != (rtl && !horizontal) => start,
+      CAlign.center => (start + end - length) / 2,
+      _ when (align == CAlign.start) != (rtl && !horizontal) => start,
       _ => end - length,
     };
     return wanted.clamp(lo, math.max(lo, hi - length));
@@ -367,7 +400,7 @@ class _PopupScope extends InheritedWidget {
         main,
         cross(anchor.top, anchor.bottom, panel.height, area.top, area.bottom),
       ),
-      side: goesAfter == rtl ? CPopupSide.start : CPopupSide.end,
+      side: goesAfter == rtl ? CSide.start : CSide.end,
     );
   }
   return (
@@ -375,7 +408,7 @@ class _PopupScope extends InheritedWidget {
       cross(anchor.left, anchor.right, panel.width, area.left, area.right),
       main,
     ),
-    side: goesAfter ? CPopupSide.bottom : CPopupSide.top,
+    side: goesAfter ? CSide.bottom : CSide.top,
   );
 }
 
@@ -398,8 +431,8 @@ class _PopupPosition extends SingleChildRenderObjectWidget {
 
   final Rect anchor;
   final Offset? position;
-  final CPopupSide side;
-  final CPopupAlign align;
+  final CSide side;
+  final CAlign align;
   final double gap;
   final EdgeInsets insets;
   final double minWidth;
@@ -425,6 +458,10 @@ class _RenderPopupPosition extends RenderShiftedBox {
 
   _PopupPosition _config;
   void update(_PopupPosition config) {
+    if (attached && config.progress != _config.progress) {
+      _config.progress.removeListener(markNeedsPaint);
+      config.progress.addListener(markNeedsPaint);
+    }
     if (config.side != _config.side || config.position != _config.position) {
       _side = null;
     }
@@ -433,7 +470,7 @@ class _RenderPopupPosition extends RenderShiftedBox {
   }
 
   /// The side it opened on. It stays there while the content grows or shrinks.
-  CPopupSide? _side;
+  CSide? _side;
 
   /// Where the panel grows out of, in its own coordinates.
   Offset _origin = Offset.zero;
@@ -479,18 +516,18 @@ class _RenderPopupPosition extends RenderShiftedBox {
     }
 
     var side = _side ?? _config.side;
-    if (side == CPopupSide.start || side == CPopupSide.end) {
+    if (side == CSide.start || side == CSide.end) {
       layout(area.height);
       final room = math.max(
         anchor.left - gap - area.left,
         area.right - anchor.right - gap,
       );
-      if (child.size.width > room) side = CPopupSide.bottom;
+      if (child.size.width > room) side = CSide.bottom;
     }
-    if (side == CPopupSide.top || side == CPopupSide.bottom) {
+    if (side == CSide.top || side == CSide.bottom) {
       layout(switch (_side) {
-        CPopupSide.top when above >= 160 => above,
-        CPopupSide.bottom when below >= 160 => below,
+        CSide.top when above >= 160 => above,
+        CSide.bottom when below >= 160 => below,
         _ => math.max(above, below),
       });
     }
@@ -524,9 +561,9 @@ class _RenderPopupPosition extends RenderShiftedBox {
     final rtl = _config.direction == TextDirection.rtl;
     final slide =
         switch (_side) {
-          CPopupSide.top => const Offset(0, 1),
-          CPopupSide.start => Offset(rtl ? -1 : 1, 0),
-          CPopupSide.end => Offset(rtl ? 1 : -1, 0),
+          CSide.top => const Offset(0, 1),
+          CSide.start => Offset(rtl ? -1 : 1, 0),
+          CSide.end => Offset(rtl ? 1 : -1, 0),
           _ => const Offset(0, -1),
         } *
         (6 * hidden);

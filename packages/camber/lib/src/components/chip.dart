@@ -1,96 +1,163 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/glyph.dart';
+import 'package:camber/src/primitives/pressable.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
-
-/// How much a [CChip] stands out.
-enum CChipVariant {
-  /// A solid fill.
-  primary,
-
-  /// Colored text on gray.
-  secondary,
-
-  /// Colored text only.
-  tertiary,
-
-  /// Colored text on a tint of the same color.
-  soft,
-}
 
 /// The look of a [CChip].
 @immutable
 class CChipStyle extends CStyle<CChipStyle> {
   /// Creates a partial style.
   const new({
+    this.color,
     this.background,
     this.foreground,
+    this.border,
     this.radius,
     this.padding,
-    this.textStyle,
+    this.text,
+    this.hovered,
+    this.pressed,
+    this.selected,
+    this.sizes,
+    this.variants,
   });
 
+  /// The main color. Everything else about the paint follows from it.
+  final CColor? color;
+
   /// The fill.
-  final Color? background;
+  final CColor? background;
 
   /// Text and icons.
-  final Color? foreground;
+  final CColor? foreground;
 
-  /// The corner radius.
-  final double? radius;
+  /// The outline.
+  final CBorder? border;
+
+  /// The corners.
+  final CRadius? radius;
 
   /// The space around the label.
   final EdgeInsetsGeometry? padding;
 
-  /// The label. Its color is ignored in favor of [foreground].
-  final TextStyle? textStyle;
+  /// The font of the label.
+  final TextStyle? text;
+
+  /// While a mouse is over it, if it can be pressed.
+  final CStateStyle? hovered;
+
+  /// While it is held down.
+  final CStateStyle? pressed;
+
+  /// While it is chosen.
+  final CStateStyle? selected;
+
+  /// More changes for one size.
+  final Map<CSize, CChipStyle>? sizes;
+
+  /// More changes for one variant.
+  final Map<CVariant, CChipStyle>? variants;
 
   @override
-  CChipStyle merge(CChipStyle? other) => other == null
-      ? this
-      : CChipStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-        );
+  CChipStyle merge(CChipStyle closer) {
+    final repaints = closer.color != null;
+    return _merge(
+      closer,
+      repaints: repaints,
+      state: (a, b) => CStateStyle.layer(
+        a,
+        b,
+        repaints: repaints,
+        refills: closer.background != null,
+      ),
+    );
+  }
+
+  CChipStyle _merge(
+    CChipStyle closer, {
+    bool repaints = false,
+    CStateStyle? Function(CStateStyle? a, CStateStyle? b) state =
+        CStateStyle.merge,
+  }) => CChipStyle(
+    color: closer.color ?? color,
+    background: closer.background ?? (repaints ? null : background),
+    foreground: closer.foreground ?? (repaints ? null : foreground),
+    border: closer.border ?? (repaints ? null : border),
+    radius: closer.radius ?? radius,
+    padding: closer.padding ?? padding,
+    text: text?.merge(closer.text) ?? closer.text,
+    hovered: state(hovered, closer.hovered),
+    pressed: state(pressed, closer.pressed),
+    selected: CStateStyle.merge(selected, closer.selected),
+    sizes: mergeStyles(sizes, closer.sizes),
+    variants: mergeStyles(variants, closer.variants),
+  );
+
+  @override
+  CChipStyle select(List<Enum> when) {
+    var result = this;
+    for (final part in [sizes?[when[0]], variants?[when[1]]]) {
+      if (part != null) result = result._merge(part.select(when));
+    }
+    return result;
+  }
 
   @override
   List<Object?> get props => [
+    color,
     background,
     foreground,
+    border,
     radius,
     padding,
-    textStyle,
+    text,
+    hovered,
+    pressed,
+    selected,
+    sizes,
+    variants,
   ];
 }
 
-/// A small label for a status, category or count.
+/// A small label for a status, category, filter or count.
+///
+/// ```dart
+/// CChip('Paid', color: .success)
+/// CChip('Unread', selected: unread, onPressed: toggle)   // a filter
+/// CChip('Flutter', onRemoved: remove)
+/// ```
 class CChip extends StatelessWidget {
-  /// Creates a chip.
-  const new({
-    required this.child,
-    this.variant = CChipVariant.soft,
-    this.color = CColor.neutral,
+  /// Creates a chip. It can be pressed if [onPressed] is given.
+  const new(
+    this.label, {
+    this.variant = CVariant.soft,
+    this.color,
     this.size = CSize.md,
     this.leading,
     this.trailing,
+    this.onPressed,
+    this.onRemoved,
+    this.selected,
     this.style,
     super.key,
   });
 
-  /// The label.
-  final Widget child;
+  /// The text.
+  final String label;
 
   /// How much the chip stands out.
-  final CChipVariant variant;
+  final CVariant variant;
 
-  /// The meaning of the chip.
-  final CColor color;
+  /// The meaning of the chip. Gray by default, or the accent for
+  /// [CVariant.filled].
+  final CColor? color;
 
   /// The size.
   final CSize size;
@@ -101,64 +168,98 @@ class CChip extends StatelessWidget {
   /// Shown after the label.
   final Widget? trailing;
 
+  /// Called when pressed.
+  final VoidCallback? onPressed;
+
+  /// Shows a button to remove the chip, and is called when it is pressed.
+  final VoidCallback? onRemoved;
+
+  /// Whether it is chosen. Null for chips that can't be.
+  final bool? selected;
+
   /// Changes the look of this chip only.
   final CChipStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final tone = theme.colors.tone(color);
-    final neutral = theme.colors.neutral;
-    final type = theme.typography;
+    final type = theme.text;
     final (padding, radius, text) = switch (size) {
-      CSize.sm => (const EdgeInsets.fromLTRB(8, 2, 8, 2), 1.5, type.xs),
-      CSize.md => (const EdgeInsets.fromLTRB(12, 4, 12, 4), 2.0, type.sm),
-      CSize.lg => (const EdgeInsets.fromLTRB(16, 6, 16, 6), 3.0, type.base),
+      CSize.sm => (const EdgeInsets.fromLTRB(8, 2, 8, 2), .5, type.xs),
+      CSize.md => (const EdgeInsets.fromLTRB(12, 4, 12, 4), 2 / 3, type.sm),
+      CSize.lg => (const EdgeInsets.fromLTRB(16, 6, 16, 6), 1.0, type.base),
     };
-    final style = theme.resolveStyle(
+    final style = theme.style(
       CChipStyle(
-        background: switch (variant) {
-          CChipVariant.primary => tone.solid,
-          CChipVariant.secondary => neutral,
-          CChipVariant.tertiary => const Color(0x00000000),
-          CChipVariant.soft => color == CColor.neutral ? neutral : tone.soft,
-        },
-        foreground: variant == CChipVariant.primary
-            ? tone.foreground
-            : tone.softForeground,
-        radius: theme.radii.base * radius,
+        radius: .scaled(radius),
         padding: padding,
-        textStyle: text.medium,
+        text: text.medium,
+        selected: const .new(color: .accent),
       ),
-      when: [size, color, variant],
-      style: this.style,
+      this.style,
+      [size, variant],
+      CChipStyle(color: color),
     );
-    final leading = this.leading;
-    final trailing = this.trailing;
-    return DecoratedBox(
-      decoration: boxShape(radius: style.radius!, color: style.background),
-      child: Padding(
-        padding: style.padding!,
-        child: IconTheme.merge(
-          data: IconThemeData(
-            color: style.foreground,
-            size: style.textStyle!.fontSize,
-          ),
-          child: DefaultTextStyle(
-            style: style.textStyle!.copyWith(color: style.foreground),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                ?leading,
-                Flexible(child: child),
-                ?trailing,
-              ],
+    final box = variant.resolve(
+      theme.colors,
+      color: style.color,
+      own: .new(
+        background: style.background,
+        foreground: style.foreground,
+        border: style.border,
+        radius: style.radius,
+        padding: style.padding,
+        text: style.text,
+        hovered: style.hovered,
+        pressed: style.pressed,
+        selected: style.selected,
+      ),
+    );
+    final label = Flexible(
+      child: Text(this.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+    final content = IconTheme.merge(
+      data: IconThemeData(size: style.text!.fontSize),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          ?leading,
+          label,
+          ?trailing,
+          if (onRemoved != null)
+            CPressable(
+              onPressed: onRemoved,
+              semanticLabel: CLabels.of(context).remove,
+              builder: (context, state) => Opacity(
+                opacity: .6 + .4 * state.hover.clamp(0, 1),
+                child: CSurface(
+                  state: state.copyWith(hover: 0, press: 0),
+                  style: const .new(radius: .full),
+                  child: GlyphIcon(
+                    Glyph.close,
+                    size: style.text!.fontSize! + 2,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+        ],
+      ),
+    );
+    if (onPressed == null) {
+      return CSurface(
+        style: box,
+        state: CPressState(selected: selected ?? false ? 1 : 0),
+        child: content,
+      );
+    }
+    return Semantics(
+      selected: selected,
+      child: CPressable(
+        onPressed: onPressed,
+        selected: selected,
+        builder: (context, state) =>
+            CSurface(style: box, state: state, child: content),
       ),
     );
   }

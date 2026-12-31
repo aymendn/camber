@@ -19,8 +19,8 @@ void main() {
 
   Widget popover({
     Alignment at = Alignment.center,
-    CPopupSide side = CPopupSide.bottom,
-    CPopupAlign align = CPopupAlign.center,
+    CSide side = CSide.bottom,
+    CAlign align = CAlign.center,
     double height = 60,
   }) => Align(
     alignment: at,
@@ -28,7 +28,7 @@ void main() {
       controller: popup,
       side: side,
       align: align,
-      style: const CPopoverStyle(padding: EdgeInsets.zero),
+      style: const CPopoverStyle(panel: .new(padding: EdgeInsets.zero)),
       content: (context) => box(panel, height: height),
       builder: (context, _) => box(trigger, width: 60, height: 40),
     ),
@@ -37,10 +37,10 @@ void main() {
   group('popover', () {
     testWidgets('opens on each side', (tester) async {
       for (final (side, offset) in [
-        (CPopupSide.bottom, const Offset(0, 20 + 8 + 30)),
-        (CPopupSide.top, const Offset(0, -20 - 8 - 30)),
-        (CPopupSide.start, const Offset(-30 - 8 - 50, 0)),
-        (CPopupSide.end, const Offset(30 + 8 + 50, 0)),
+        (CSide.bottom, const Offset(0, 20 + 8 + 30)),
+        (CSide.top, const Offset(0, -20 - 8 - 30)),
+        (CSide.start, const Offset(-30 - 8 - 50, 0)),
+        (CSide.end, const Offset(30 + 8 + 50, 0)),
       ]) {
         await pumpPage(tester, popover(side: side));
         popup.open();
@@ -66,7 +66,7 @@ void main() {
           child: CPopover(
             content: (_) => const SizedBox(width: 200, height: 170),
             builder: (context, popover) =>
-                CButton(onPressed: popover.toggle, child: const Text('Open')),
+                CButton('Open', onPressed: popover.toggle),
           ),
         ),
       );
@@ -96,7 +96,7 @@ void main() {
     testWidgets('mirrors in right to left', (tester) async {
       await pumpPage(
         tester,
-        popover(side: CPopupSide.end),
+        popover(side: CSide.end),
         direction: TextDirection.rtl,
       );
       popup.open();
@@ -107,7 +107,7 @@ void main() {
     testWidgets('goes below when there is no room beside', (tester) async {
       await pumpPage(
         tester,
-        popover(side: CPopupSide.end),
+        popover(side: CSide.end),
         size: const Size(200, 400),
       );
       popup.open();
@@ -161,7 +161,7 @@ void main() {
         tester,
         Column(
           children: [
-            CButton(onPressed: () => pressed++, child: const Text('Other')),
+            CButton('Other', onPressed: () => pressed++),
             Expanded(child: popover()),
           ],
         ),
@@ -191,11 +191,8 @@ void main() {
           child: CPopover(
             controller: popup,
             content: (context) => const CTextField(autofocus: true),
-            builder: (context, popover) => CButton(
-              focusNode: node,
-              onPressed: popover.toggle,
-              child: const Text('Open'),
-            ),
+            builder: (context, popover) =>
+                CButton('Open', focusNode: node, onPressed: popover.toggle),
           ),
         ),
       );
@@ -219,9 +216,8 @@ void main() {
     });
 
     testWidgets('uses and follows the theme around it', (tester) async {
-      Widget app(Color color) => CTheme.override(
-        (theme) =>
-            theme.copyWith(colors: theme.colors.copyWith(overlay: color)),
+      Widget app(Color color) => CTheme(
+        data: CThemeData(overlay: .from(color)),
         child: popover(),
       );
       Color fill() {
@@ -258,7 +254,7 @@ void main() {
               controller: inner,
               content: (context) => box(panel),
               builder: (context, popover) =>
-                  CButton(onPressed: popover.toggle, child: const Text('More')),
+                  CButton('More', onPressed: popover.toggle),
             ),
             builder: (context, _) => box(trigger),
           ),
@@ -297,35 +293,22 @@ void main() {
       child: CMenu(
         controller: popup,
         items: [
-          CMenuItem(
-            onPressed: () => pressed.add('rename'),
-            child: const Text('Rename'),
-          ),
-          const CMenuItem(onPressed: null, child: Text('Move')),
+          CMenuItem('Rename', onPressed: () => pressed.add('rename')),
+          const CMenuItem('Move', onPressed: null),
           const CMenuSeparator(),
-          CSubmenu(
-            items: [
-              CMenuItem(
-                onPressed: () => pressed.add('mail'),
-                child: const Text('Mail'),
-              ),
-            ],
-            child: const Text('Share'),
-          ),
-          CMenuSection(
-            title: const Text('View'),
-            children: [
-              CMenuItem(
-                selected: true,
-                closeOnPress: false,
-                onPressed: () => pressed.add('grid'),
-                child: const Text('Grid'),
-              ),
-            ],
-          ),
+          CSubmenu('Share', [
+            CMenuItem('Mail', onPressed: () => pressed.add('mail')),
+          ]),
+          CMenuSection('View', [
+            CMenuItem(
+              'Grid',
+              selected: true,
+              closeOnPress: false,
+              onPressed: () => pressed.add('grid'),
+            ),
+          ]),
         ],
-        builder: (context, menu) =>
-            CButton(onPressed: menu.toggle, child: const Text('Options')),
+        builder: (context, menu) => CButton('Options', onPressed: menu.toggle),
       ),
     );
 
@@ -390,7 +373,7 @@ void main() {
         tester,
         CMenu(
           controller: popup,
-          items: [CMenuItem(onPressed: () {}, child: const Text('Copy'))],
+          items: [CMenuItem('Copy', onPressed: () {})],
           builder: (context, menu) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onSecondaryTapUp: (details) =>
@@ -439,12 +422,13 @@ void main() {
       tester,
       Center(
         child: CTooltip(
-          message: 'Archive it',
+          'Archive it',
           child: CButton.icon(
+            const SizedBox(),
             focusNode: node,
-            semanticLabel: 'Archive',
+            label: 'Archive',
             onPressed: () {},
-            icon: const SizedBox(),
+            variant: .filled,
           ),
         ),
       ),
@@ -489,9 +473,9 @@ void main() {
     final semantics = tester.ensureSemantics();
     Widget tooltip({required bool exclude}) => Center(
       child: CTooltip(
-        message: 'Kept for 30 days',
+        'Kept for 30 days',
         excludeFromSemantics: exclude,
-        child: CButton(onPressed: () {}, child: const Text('Retention')),
+        child: CButton('Retention', onPressed: () {}),
       ),
     );
     await pumpPage(tester, tooltip(exclude: false));
@@ -514,18 +498,18 @@ void main() {
 
   group('select', () {
     const fruits = [
-      CSelectOption(value: 1, label: 'Apple'),
-      CSelectOption(value: 2, label: 'Banana', description: 'Ripe'),
-      CSelectOption(value: 3, label: 'Cherry', enabled: false),
-      CSelectOption(value: 4, label: 'Blueberry'),
+      COption('Apple', value: 1),
+      COption('Banana', value: 2, description: 'Ripe'),
+      COption('Cherry', value: 3, enabled: false),
+      COption('Blueberry', value: 4),
     ];
     int? value;
     setUp(() => value = null);
 
     Widget select({
-      List<CSelectOption<int>> options = fruits,
+      List<COption<int>> options = fruits,
       bool searchable = false,
-      CSelectPresentation presentation = CSelectPresentation.adaptive,
+      CPresentation presentation = CPresentation.adaptive,
       FocusNode? focusNode,
     }) => StatefulBuilder(
       builder: (context, setState) => Align(
@@ -594,10 +578,7 @@ void main() {
       expect(node.hasPrimaryFocus, isTrue);
     });
 
-    for (final presentation in [
-      CSelectPresentation.menu,
-      CSelectPresentation.sheet,
-    ]) {
+    for (final presentation in [CPresentation.menu, CPresentation.sheet]) {
       testWidgets('starts at the chosen option in a ${presentation.name}', (
         tester,
       ) async {
@@ -607,8 +588,7 @@ void main() {
           select(
             presentation: presentation,
             options: [
-              for (var i = 0; i < 100; i++)
-                CSelectOption(value: i, label: 'Item $i'),
+              for (var i = 0; i < 100; i++) COption('Item $i', value: i),
             ],
           ),
         );

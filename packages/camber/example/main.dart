@@ -4,30 +4,11 @@ import 'package:flutter/widgets.dart';
 void main() => runApp(const ExampleApp());
 
 /// A sign up flow in two pages.
-class ExampleApp extends StatefulWidget {
+class ExampleApp extends StatelessWidget {
   const new({super.key});
 
   @override
-  State<ExampleApp> createState() => _ExampleAppState();
-}
-
-class _ExampleAppState extends State<ExampleApp> {
-  final _themes = CThemeController();
-
-  @override
-  void dispose() {
-    _themes.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => WidgetsApp(
-    title: 'Camber example',
-    color: const Color(0xFF2954F5),
-    pageRouteBuilder: CPageRoute.from,
-    builder: (context, child) => CThemeRoot(controller: _themes, child: child!),
-    home: const SignUpPage(),
-  );
+  Widget build(BuildContext context) => const CApp(home: SignUpPage());
 }
 
 class SignUpPage extends StatefulWidget {
@@ -41,50 +22,60 @@ class _SignUpPageState extends State<SignUpPage> {
   String? _country;
   bool _updates = true;
 
+  Future<void> _submit() async {
+    // Your server goes here. The button shows progress meanwhile.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      CPageRoute<void>(builder: (_) => const CodePage()),
+    ).ignore();
+  }
+
   @override
-  Widget build(BuildContext context) => _Page(
-    title: 'Create an account',
-    children: [
-      const CTextField(
-        label: 'Email',
-        placeholder: 'you@example.com',
-        keyboardType: TextInputType.emailAddress,
-      ),
-      CSelect<String>(
-        label: 'Country',
-        placeholder: 'Choose one',
-        searchable: true,
-        value: _country,
-        onChanged: (value) => setState(() => _country = value),
-        options: const [
-          CSelectOption(value: 'br', label: 'Brazil'),
-          CSelectOption(value: 'jp', label: 'Japan'),
-          CSelectOption(value: 'ma', label: 'Morocco'),
-          CSelectOption(value: 'no', label: 'Norway'),
-        ],
-      ),
-      CCheckbox(
-        value: _updates,
-        onChanged: (value) => setState(() => _updates = value),
-        label: const Text('Send me product updates'),
-      ),
-      CButton(
-        onPressed: () => Navigator.push(
-          context,
-          CPageRoute<void>(builder: (context) => const CodePage()),
+  Widget build(BuildContext context) => CForm(
+    onSubmit: _submit,
+    child: CScaffold(
+      title: 'Create an account',
+      footer: const CButton.submit('Continue'),
+      children: [
+        CTextField(
+          label: 'Email',
+          placeholder: 'you@example.com',
+          keyboardType: TextInputType.emailAddress,
+          validator: CValidators.email(),
         ),
-        child: const Text('Continue'),
-      ),
-      CButton(
-        variant: CButtonVariant.ghost,
-        onPressed: () => showCSheet<void>(
-          context: context,
-          builder: (context) =>
-              const CSheet(title: Text('Appearance'), child: _Appearance()),
+        CSelect(
+          label: 'Country',
+          placeholder: 'Choose one',
+          searchable: true,
+          value: _country,
+          validator: CValidators.required('Choose a country'),
+          onChanged: (value) => setState(() => _country = value),
+          options: const [
+            COption('Brazil', value: 'br'),
+            COption('Japan', value: 'jp'),
+            COption('Morocco', value: 'ma'),
+            COption('Norway', value: 'no'),
+          ],
         ),
-        child: const Text('Appearance'),
-      ),
-    ],
+        CCheckbox(
+          label: 'Send me product updates',
+          value: _updates,
+          onChanged: (value) => setState(() => _updates = value),
+        ),
+        CTabs<CThemeMode>(
+          value: context.themeMode,
+          onChanged: (mode) => context.themeMode = mode,
+          expand: true,
+          tabs: const [
+            CTab('System', value: .system),
+            CTab('Light', value: .light),
+            CTab('Dark', value: .dark),
+          ],
+        ),
+      ],
+    ),
   );
 }
 
@@ -92,7 +83,7 @@ class CodePage extends StatelessWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) => _Page(
+  Widget build(BuildContext context) => CScaffold(
     title: 'Check your email',
     children: [
       COtpField(
@@ -101,66 +92,9 @@ class CodePage extends StatelessWidget {
         autofocus: true,
         onCompleted: (code) {
           Navigator.pop(context);
-          showCToast(
-            context: context,
-            toast: const CToast(
-              color: CColor.success,
-              title: Text('Account created'),
-            ),
-          );
+          CToast.show(context, 'Account created', color: .success);
         },
       ),
     ],
   );
-}
-
-class _Appearance extends StatelessWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context) {
-    final themes = CThemeController.of(context);
-    return CTabs<CThemeMode>(
-      value: themes.mode,
-      onChanged: (mode) => themes.mode = mode,
-      tabs: const [
-        CTab(value: CThemeMode.system, child: Text('System')),
-        CTab(value: CThemeMode.light, child: Text('Light')),
-        CTab(value: CThemeMode.dark, child: Text('Dark')),
-      ],
-    );
-  }
-}
-
-class _Page extends StatelessWidget {
-  const new({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    return ColoredBox(
-      color: theme.colors.background,
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                spacing: 16,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(title, style: theme.typography.xl.semibold),
-                  ...children,
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

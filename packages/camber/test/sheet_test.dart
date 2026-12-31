@@ -39,7 +39,7 @@ void main() {
           data: MediaQuery.of(context).copyWith(disableAnimations: still),
           child: Directionality(
             textDirection: direction,
-            child: CTheme(data: theme ?? CThemeData.light(), child: child!),
+            child: CTheme(data: theme, mode: CThemeMode.light, child: child!),
           ),
         ),
         home: Builder(
@@ -61,8 +61,8 @@ void main() {
     CSheetBarrier barrier = CSheetBarrier.dim,
     ValueChanged<int>? onDetentChanged,
     WidgetBuilder? builder,
-  }) => showCSheet<T>(
-    context: page,
+  }) => CSheet.show<T>(
+    page,
     controller: sheet,
     detents: detents,
     initialDetent: initialDetent,
@@ -78,8 +78,8 @@ void main() {
 
   Widget list({int count = 50, ValueChanged<ScrollMetrics>? onScroll}) =>
       CSheet(
-        title: const Text('List'),
-        actions: [CButton(onPressed: () {}, child: const Text('Done'))],
+        title: 'List',
+        actions: [CButton('Done', onPressed: () {})],
         childScrolls: true,
         child: ListView.builder(
           itemCount: count,
@@ -350,8 +350,8 @@ void main() {
       open<void>(
         detents: const [.peek, .fit],
         builder: (context) => CSheet(
-          title: const Text('Trip'),
-          actions: [CButton(onPressed: () {}, child: const Text('Go'))],
+          title: 'Trip',
+          actions: [CButton('Go', onPressed: () {})],
           child: const SizedBox(key: _content, height: 200),
         ),
       ),
@@ -396,8 +396,8 @@ void main() {
     unawaited(
       open<void>(
         builder: (context) => CSheet(
-          title: const Text('Email'),
-          actions: [CButton(onPressed: () {}, child: const Text('Send'))],
+          title: 'Email',
+          actions: [CButton('Send', onPressed: () {})],
           child: const CTextField(placeholder: 'name@example.com'),
         ),
       ),
@@ -447,8 +447,8 @@ void main() {
 
     const second = ValueKey('second');
     void openSecond() => unawaited(
-      showCSheet<void>(
-        context: tester.element(find.byKey(_content)),
+      CSheet.show<void>(
+        tester.element(find.byKey(_content)),
         builder: (context) => const SizedBox(key: second, height: 300),
       ),
     );
@@ -513,9 +513,11 @@ void main() {
       body: StatefulBuilder(
         builder: (context, setState) {
           update = setState;
-          return CTheme.override(
-            (theme) =>
-                theme.withAccent(_red).withStyle(CSheetStyle(radius: radius)),
+          return CTheme(
+            data: CThemeData(
+              accent: const .from(_red),
+              styles: [CSheetStyle(panel: .new(radius: .all(radius)))],
+            ),
             child: Builder(
               builder: (context) {
                 scoped = context;
@@ -527,8 +529,8 @@ void main() {
       ),
     );
     unawaited(
-      showCSheet<void>(
-        context: scoped,
+      CSheet.show<void>(
+        scoped,
         builder: (context) => ColoredBox(
           key: _content,
           color: CTheme.of(context).colors.accent,
@@ -592,8 +594,8 @@ void main() {
     unawaited(
       open<void>(
         builder: (context) => const CSheet(
-          title: Text('Title'),
-          description: Text('Description'),
+          title: 'Title',
+          description: 'Description',
           closeButton: true,
           centered: true,
         ),

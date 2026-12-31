@@ -1,7 +1,8 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/glyph.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -11,76 +12,104 @@ import 'package:flutter/widgets.dart';
 class CAlertStyle extends CStyle<CAlertStyle> {
   /// Creates a partial style.
   const new({
+    this.color,
     this.background,
     this.foreground,
+    this.border,
+    this.shadow,
     this.radius,
     this.padding,
-    this.shadows,
+    this.title,
+    this.description,
   });
 
+  /// The meaning of the message, which colors the icon and title.
+  final CColor? color;
+
   /// The fill.
-  final Color? background;
+  final CColor? background;
 
   /// The icon and title.
-  final Color? foreground;
+  final CColor? foreground;
 
-  /// The corner radius.
-  final double? radius;
+  /// The outline.
+  final CBorder? border;
+
+  /// The elevation.
+  final CShadow? shadow;
+
+  /// The corners. [CRadius.lg] by default.
+  final CRadius? radius;
 
   /// The space around the content.
   final EdgeInsetsGeometry? padding;
 
-  /// The elevation.
-  final List<BoxShadow>? shadows;
+  /// The font of the title.
+  final TextStyle? title;
+
+  /// The font of the description.
+  final TextStyle? description;
 
   @override
-  CAlertStyle merge(CAlertStyle? other) => other == null
-      ? this
-      : CAlertStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          shadows: other.shadows ?? shadows,
-        );
+  CAlertStyle merge(CAlertStyle closer) => CAlertStyle(
+    color: closer.color ?? color,
+    background: closer.background ?? background,
+    foreground: closer.foreground ?? (closer.color == null ? foreground : null),
+    border: closer.border ?? border,
+    shadow: closer.shadow ?? shadow,
+    radius: closer.radius ?? radius,
+    padding: closer.padding ?? padding,
+    title: title?.merge(closer.title) ?? closer.title,
+    description: description?.merge(closer.description) ?? closer.description,
+  );
 
   @override
   List<Object?> get props => [
+    color,
     background,
     foreground,
+    border,
+    shadow,
     radius,
     padding,
-    ...?shadows,
+    title,
+    description,
   ];
 }
 
 /// A message that stays on the page.
+///
+/// ```dart
+/// CAlert('Update available', description: 'Restart to install it.')
+/// CAlert('Payment failed', color: .danger, trailing: retryButton)
+/// ```
 class CAlert extends StatelessWidget {
   /// Creates an alert.
-  const new({
-    required this.title,
+  const new(
+    this.title, {
     this.description,
-    this.color = CColor.neutral,
-    this.icon,
-    this.action,
+    this.color,
+    this.leading,
+    this.trailing,
     this.style,
     super.key,
   });
 
   /// The main message.
-  final Widget title;
+  final String title;
 
   /// More detail.
-  final Widget? description;
+  final String? description;
 
-  /// The meaning of the message.
-  final CColor color;
+  /// The meaning of the message. It also picks an icon, unless there is a
+  /// [leading] one.
+  final CColor? color;
 
-  /// Replaces the default icon.
-  final Widget? icon;
+  /// Replaces the icon.
+  final Widget? leading;
 
   /// Shown at the end, usually a small button.
-  final Widget? action;
+  final Widget? trailing;
 
   /// Changes the look of this alert only.
   final CAlertStyle? style;
@@ -89,71 +118,68 @@ class CAlert extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final style = theme.resolveStyle(
+    final style = theme.style(
       CAlertStyle(
-        background: colors.surface,
-        foreground: colors.tone(color).softForeground,
-        radius: theme.radii.xl,
+        color: CColor.neutral,
+        background: CColor.surface,
+        shadow: CShadow.surface,
+        radius: CRadius.lg,
         padding: const EdgeInsets.all(14),
-        shadows: theme.shadows.surface,
+        title: theme.text.base.medium,
+        description: theme.text.sm,
       ),
-      when: [color],
-      style: this.style,
+      this.style,
+      const [],
+      CAlertStyle(color: color),
     );
     final description = this.description;
-    final action = this.action;
+    final meaning = style.color!;
     return Semantics(
       container: true,
-      child: DecoratedBox(
-        decoration: boxShape(
-          radius: style.radius!,
-          color: style.background,
-          shadows: style.shadows,
+      child: CSurface(
+        style: .new(
+          background: style.background,
+          foreground:
+              style.foreground ?? .from(colors.tone(meaning).softForeground),
+          border: style.border,
+          shadow: style.shadow,
+          radius: style.radius,
+          padding: style.padding,
         ),
-        child: Padding(
-          padding: style.padding!,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
-            children: [
-              SizedBox(
-                height: 24,
-                child: IconTheme.merge(
-                  data: IconThemeData(color: style.foreground, size: 20),
-                  child: Center(
-                    child:
-                        icon ??
-                        GlyphIcon(switch (color) {
-                          CColor.accent || CColor.neutral => Glyph.info,
-                          CColor.success => Glyph.check,
-                          CColor.warning || CColor.danger => Glyph.alert,
-                        }),
-                  ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            SizedBox(
+              height: 24,
+              child: IconTheme.merge(
+                data: const IconThemeData(size: 20),
+                child: Center(
+                  child:
+                      leading ??
+                      GlyphIcon(switch (meaning) {
+                        CColor.success => Glyph.check,
+                        CColor.warning || CColor.danger => Glyph.alert,
+                        _ => Glyph.info,
+                      }),
                 ),
               ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DefaultTextStyle(
-                      style: theme.typography.base.medium.copyWith(
-                        color: style.foreground,
-                      ),
-                      child: title,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: style.title),
+                  if (description != null)
+                    Text(
+                      description,
+                      style: style.description!.copyWith(color: colors.muted),
                     ),
-                    if (description != null)
-                      DefaultTextStyle(
-                        style: theme.typography.sm.copyWith(
-                          color: colors.muted,
-                        ),
-                        child: description,
-                      ),
-                  ],
-                ),
+                ],
               ),
-              ?action,
-            ],
-          ),
+            ),
+            ?trailing,
+          ],
         ),
       ),
     );

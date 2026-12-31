@@ -76,7 +76,7 @@ class _TextMagnifierState extends State<TextMagnifier>
 
       return Stack(
         children: [
-          SpringBuilder(
+          CSpringBuilder(
             target: top,
             builder: (context, top, child) =>
                 Positioned(left: left, top: top, child: child!),

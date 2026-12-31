@@ -1,34 +1,49 @@
-// Internal, not exported.
-// ignore_for_file: public_member_api_docs
-
 import 'dart:async';
 
 import 'package:camber/src/foundation/motion.dart';
-import 'package:flutter/physics.dart';
+import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 /// Rebuilds with a value that springs to [target] whenever it changes.
 ///
+/// ```dart
+/// CSpringBuilder(
+///   target: open ? 1 : 0,
+///   spring: const CSpring(ms: 500, bounce: .3),
+///   builder: (context, value, child) =>
+///       Transform.rotate(angle: value * math.pi, child: child),
+///   child: chevron,
+/// );
+/// ```
+///
 /// Interrupting it keeps the current speed. With reduced motion it jumps.
-class SpringBuilder extends StatefulWidget {
+class CSpringBuilder extends StatefulWidget {
+  /// Creates a value that follows [target].
   const new({
     required this.target,
     required this.builder,
-    this.spring,
+    this.spring = CSpring.press,
     this.child,
     super.key,
   });
 
+  /// Where the value goes.
   final double target;
+
+  /// Builds with the current value, which can overshoot [target].
   final ValueWidgetBuilder<double> builder;
-  final SpringDescription? spring;
+
+  /// How it moves.
+  final CSpring spring;
+
+  /// A part of the result that doesn't depend on the value.
   final Widget? child;
 
   @override
-  State<SpringBuilder> createState() => _SpringBuilderState();
+  State<CSpringBuilder> createState() => _SpringBuilderState();
 }
 
-class _SpringBuilderState extends State<SpringBuilder>
+class _SpringBuilderState extends State<CSpringBuilder>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController.unbounded(
     vsync: this,
@@ -36,7 +51,7 @@ class _SpringBuilderState extends State<SpringBuilder>
   );
 
   @override
-  void didUpdateWidget(SpringBuilder oldWidget) {
+  void didUpdateWidget(CSpringBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.target != widget.target) {
       _controller.springTo(context, widget.target, spring: widget.spring);
@@ -58,26 +73,23 @@ class _SpringBuilderState extends State<SpringBuilder>
   );
 }
 
+/// Internal. Moves a controller the way the theme wants it.
 extension SpringTo on AnimationController {
   /// Springs to [target], or jumps when the device asks for reduced motion.
   void springTo(
     BuildContext context,
     double target, {
-    SpringDescription? spring,
+    CSpring spring = CSpring.press,
     VoidCallback? then,
   }) {
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+    final movement = spring.resolve(motionOf(context));
+    if (movement.ms == 0 ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
       value = target;
       then?.call();
       return;
     }
-    final simulation = SpringSimulation(
-      spring ?? CSprings.snappy,
-      value,
-      target,
-      velocity,
-      snapToEnd: true,
-    );
+    final simulation = movement.simulate(value, target, velocity: velocity);
     unawaited(animateWith(simulation).then((_) => then?.call()));
   }
 }

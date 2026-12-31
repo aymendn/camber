@@ -2,14 +2,17 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:camber/src/components/button.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
-import 'package:camber/src/primitives/focus_ring.dart';
+import 'package:camber/src/primitives/barrier_route.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/sheet_layout.dart';
 import 'package:camber/src/primitives/sheet_motion.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -35,31 +38,34 @@ enum CSheetBarrier {
   none,
 }
 
-/// The look of a sheet.
+/// The look of a [CSheet], or of any other sheet.
 @immutable
 class CSheetStyle extends CStyle<CSheetStyle> {
   /// Creates a partial style.
   const new({
-    this.background,
-    this.barrierColor,
-    this.radius,
-    this.padding,
+    this.panel,
+    this.grabber,
+    this.title,
+    this.description,
+    this.barrier,
     this.margin,
     this.maxWidth,
-    this.shadows,
   });
 
-  /// The fill.
-  final Color? background;
+  /// The sheet itself. Its padding goes around the content of a [CSheet].
+  final CPartStyle? panel;
+
+  /// The handle at the top.
+  final CPartStyle? grabber;
+
+  /// The font of the title.
+  final TextStyle? title;
+
+  /// The font of the description.
+  final TextStyle? description;
 
   /// The color over the page behind.
-  final Color? barrierColor;
-
-  /// The corner radius.
-  final double? radius;
-
-  /// The space around the content of a [CSheet].
-  final EdgeInsetsGeometry? padding;
+  final CColor? barrier;
 
   /// The space around a [CSheetVariant.floating] sheet.
   final double? margin;
@@ -67,31 +73,26 @@ class CSheetStyle extends CStyle<CSheetStyle> {
   /// The width on large screens.
   final double? maxWidth;
 
-  /// The elevation.
-  final List<BoxShadow>? shadows;
-
   @override
-  CSheetStyle merge(CSheetStyle? other) => other == null
-      ? this
-      : CSheetStyle(
-          background: other.background ?? background,
-          barrierColor: other.barrierColor ?? barrierColor,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          margin: other.margin ?? margin,
-          maxWidth: other.maxWidth ?? maxWidth,
-          shadows: other.shadows ?? shadows,
-        );
+  CSheetStyle merge(CSheetStyle closer) => CSheetStyle(
+    panel: CPartStyle.merge(panel, closer.panel),
+    grabber: CPartStyle.merge(grabber, closer.grabber),
+    title: title?.merge(closer.title) ?? closer.title,
+    description: description?.merge(closer.description) ?? closer.description,
+    barrier: closer.barrier ?? barrier,
+    margin: closer.margin ?? margin,
+    maxWidth: closer.maxWidth ?? maxWidth,
+  );
 
   @override
   List<Object?> get props => [
-    background,
-    barrierColor,
-    radius,
-    padding,
+    panel,
+    grabber,
+    title,
+    description,
+    barrier,
     margin,
     maxWidth,
-    ...?shadows,
   ];
 }
 
@@ -106,7 +107,7 @@ class CSheetStyle extends CStyle<CSheetStyle> {
 ///   listenable: sheet,
 ///   builder: (context, child) =>
 ///       Opacity(opacity: sheet.progress, child: child),
-///   child: const Icon(...),
+///   child: closeIcon,
 /// );
 /// ```
 class CSheetController extends ChangeNotifier {
@@ -160,70 +161,7 @@ class CSheetController extends ChangeNotifier {
   }
 }
 
-/// Shows a sheet from the bottom of the screen and returns what it is popped
-/// with.
-///
-/// It uses the theme at [context], including scoped overrides, and follows it
-/// if it changes while the sheet is open. See [CSheetRoute] for the options.
-///
-/// ```dart
-/// final updated = await showCSheet<bool>(
-///   context: context,
-///   builder: (context) => CSheet(
-///     title: const Text('Keep yourself safe'),
-///     description: const Text('Update to the latest version.'),
-///     actions: [
-///       CButton(
-///         onPressed: () => Navigator.pop(context, true),
-///         child: const Text('Update now'),
-///       ),
-///     ],
-///   ),
-/// );
-/// ```
-Future<T?> showCSheet<T>({
-  required BuildContext context,
-  required WidgetBuilder builder,
-  List<CDetent> detents = const [.fit],
-  int initialDetent = 0,
-  CSheetVariant variant = CSheetVariant.attached,
-  CSheetBarrier barrier = CSheetBarrier.dim,
-  bool dismissible = true,
-  bool draggable = true,
-  bool? grabber,
-  CSheetController? controller,
-  ValueChanged<int>? onDetentChanged,
-  CSheetStyle? style,
-  String barrierLabel = 'Dismiss',
-  String grabberLabel = 'Resize',
-  RouteSettings? routeSettings,
-}) {
-  final navigator = Navigator.of(context, rootNavigator: true);
-  return navigator.push(
-    CSheetRoute<T>(
-      builder: builder,
-      detents: detents,
-      initialDetent: initialDetent,
-      variant: variant,
-      barrier: barrier,
-      dismissible: dismissible,
-      draggable: draggable,
-      grabber: grabber,
-      sheetController: controller,
-      onDetentChanged: onDetentChanged,
-      style: style,
-      barrierLabel: barrierLabel,
-      grabberLabel: grabberLabel,
-      capturedThemes: InheritedTheme.capture(
-        from: context,
-        to: navigator.context,
-      ),
-      settings: routeSettings,
-    ),
-  );
-}
-
-/// The route behind [showCSheet], for pushing a sheet on a navigator yourself.
+/// The route behind [CSheet.show], for pushing a sheet on a navigator yourself.
 ///
 /// Sheets stack: one opened from another covers it, and closing it brings the
 /// other one back. To close all of them:
@@ -231,7 +169,7 @@ Future<T?> showCSheet<T>({
 /// ```dart
 /// Navigator.popUntil(context, (route) => route is! CSheetRoute);
 /// ```
-class CSheetRoute<T> extends PopupRoute<T> {
+class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
   /// Creates a route.
   new({
     required this.builder,
@@ -245,8 +183,6 @@ class CSheetRoute<T> extends PopupRoute<T> {
     this.sheetController,
     this.onDetentChanged,
     this.style,
-    this.barrierLabel = 'Dismiss',
-    this.grabberLabel = 'Resize',
     this.capturedThemes,
     super.settings,
   }) : grabber = grabber ?? draggable,
@@ -294,13 +230,6 @@ class CSheetRoute<T> extends PopupRoute<T> {
   /// Changes the look of this sheet only.
   final CSheetStyle? style;
 
-  /// Read by screen readers for the area outside of the sheet.
-  @override
-  final String barrierLabel;
-
-  /// Read by screen readers for the handle, if there are several [detents].
-  final String grabberLabel;
-
   /// The themes to use inside, from [InheritedTheme.capture].
   final CapturedThemes? capturedThemes;
 
@@ -311,6 +240,9 @@ class CSheetRoute<T> extends PopupRoute<T> {
 
   @override
   Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
 
   @override
   bool get barrierDismissible => dismissible;
@@ -339,6 +271,7 @@ class CSheetRoute<T> extends PopupRoute<T> {
       dismissible: dismissible,
       draggable: draggable,
       still: MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false,
+      spring: CSpring.move.resolve(motionOf(navigator!.context)),
       onDetentChanged: onDetentChanged,
       onDismiss: _dismiss,
     );
@@ -453,7 +386,7 @@ class _SheetScope extends InheritedWidget {
     if (scope != null) return scope;
     throw FlutterError(
       'There is no sheet around this widget.\n'
-      'Show it with showCSheet, and use the context of its builder.',
+      'Show it with CSheet.show, and use the context of its builder.',
     );
   }
 
@@ -464,22 +397,29 @@ class _SheetScope extends InheritedWidget {
 
 CSheetStyle _resolveStyle(BuildContext context, CSheetRoute<dynamic> route) {
   final theme = CTheme.of(context);
-  final colors = theme.colors;
   final blur = route.barrier == CSheetBarrier.blur;
-  return theme.resolveStyle(
+  return theme.style(
     CSheetStyle(
-      background: colors.overlay,
-      barrierColor: blur
-          ? colors.backdrop.withValues(alpha: colors.backdrop.a * .4)
-          : colors.backdrop,
-      radius: theme.radii.xxl,
-      padding: const EdgeInsets.all(20),
+      panel: const .new(
+        background: .overlay,
+        foreground: .foreground,
+        shadow: .overlay,
+        radius: .xl,
+        padding: .all(20),
+      ),
+      grabber: .new(
+        background: CColor.foreground.withOpacity(.22),
+        radius: .full,
+        size: const Size(36, 5),
+        hovered: .new(background: CColor.foreground.withOpacity(.42)),
+      ),
+      title: theme.text.lg.medium,
+      description: theme.text.base,
+      barrier: blur ? CColor.backdrop.withOpacity(.4) : CColor.backdrop,
       margin: 12,
       maxWidth: 560,
-      shadows: theme.shadows.overlay,
     ),
-    when: [route.variant, route.barrier],
-    style: route.style,
+    route.style,
   );
 }
 
@@ -490,7 +430,7 @@ class _Barrier extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _resolveStyle(context, route).barrierColor!;
+    final color = _resolveStyle(context, route).barrier!.of(context);
     final open = route.animation!;
     final covered = route.secondaryAnimation!;
     return Stack(
@@ -520,7 +460,7 @@ class _Barrier extends StatelessWidget {
         ),
         ModalBarrier(
           dismissible: route.dismissible,
-          semanticsLabel: route.barrierLabel,
+          semanticsLabel: CLabels.of(context).dismiss,
         ),
       ],
     );
@@ -562,7 +502,9 @@ class _SurfaceState extends State<_Surface> {
     final media = MediaQuery.of(context);
     final floating = _route.variant == CSheetVariant.floating;
     final margin = floating ? style.margin! : 0.0;
-    final radius = Radius.circular(math.max(0, style.radius!));
+    final panel = style.panel!;
+    final look = CLook.resolve(panel, theme);
+    final corners = panel.radius!.resolve(theme.radius);
 
     return _SheetScope(
       route: _route,
@@ -604,20 +546,13 @@ class _SurfaceState extends State<_Surface> {
                   // Goes on below the screen, for when the sheet is pulled up
                   // or the keyboard is translucent.
                   bottom: floating ? 0 : -media.size.height,
-                  child: DecoratedBox(
-                    decoration: boxShape(
-                      radius: style.radius!,
-                      color: style.background,
-                      shadows: style.shadows,
-                    ),
-                  ),
+                  child: DecoratedBox(decoration: look.decoration(corners)),
                 ),
                 RepaintBoundary(
                   child: ClipRSuperellipse(
-                    borderRadius: BorderRadius.vertical(
-                      top: radius,
-                      bottom: floating ? radius : Radius.zero,
-                    ),
+                    borderRadius: floating
+                        ? corners
+                        : BorderRadius.vertical(top: corners.topLeft),
                     child: MediaQuery(
                       data: media
                           .removeViewInsets(removeBottom: true)
@@ -631,14 +566,11 @@ class _SurfaceState extends State<_Surface> {
                             ),
                           ),
                       child: DefaultTextStyle(
-                        style: theme.typography.base.copyWith(
-                          color: theme.colors.foreground,
-                        ),
+                        style: theme.text.base
+                            .merge(panel.text)
+                            .copyWith(color: look.foreground),
                         child: IconTheme.merge(
-                          data: IconThemeData(
-                            color: theme.colors.foreground,
-                            size: 20,
-                          ),
+                          data: IconThemeData(color: look.foreground, size: 20),
                           child: _content,
                         ),
                       ),
@@ -673,60 +605,112 @@ class _Grabber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = CTheme.of(context).colors.foreground;
-    Widget bar(double strength) => DecoratedBox(
-      decoration: boxShape(
-        radius: 3,
-        color: foreground.withValues(alpha: .22 + .2 * strength),
-      ),
-      child: const SizedBox(width: 36, height: 5),
-    );
+    final style = _resolveStyle(context, route).grabber!;
     const padding = EdgeInsets.fromLTRB(16, 8, 16, 11);
     final count = route.detents.length;
-    if (count == 1) return Padding(padding: padding, child: bar(0));
+    if (count == 1) {
+      return Padding(
+        padding: padding,
+        child: CSurface(style: style),
+      );
+    }
     return CPressable(
-      semanticLabel: route.grabberLabel,
+      semanticLabel: CLabels.of(context).resize,
       onPressed: () => route._motion.settle((route._motion.detent + 1) % count),
       builder: (context, state) => Padding(
         padding: padding,
-        child: FocusRing(
-          visible: state.focus,
-          radius: 3,
-          child: bar(math.max(state.hover, state.press).clamp(0, 1)),
-        ),
+        child: CSurface(style: style, state: state),
       ),
     );
   }
 }
 
-/// The usual content of a sheet: a header, a body and actions.
+/// A panel from the bottom of the screen, with a header, a body and actions.
 ///
-/// The header and the actions stay in place while the body scrolls. Show it
-/// with [showCSheet].
+/// ```dart
+/// final update = await CSheet.show<bool>(
+///   context,
+///   builder: (context) => CSheet(
+///     title: 'Keep yourself safe',
+///     description: 'Update to the latest version.',
+///     actions: [
+///       CButton('Update now', onPressed: () => Navigator.pop(context, true)),
+///     ],
+///   ),
+/// );
+/// ```
+///
+/// The header and the actions stay in place while the body scrolls.
 class CSheet extends StatelessWidget {
-  /// Creates the content.
+  /// Creates the content. Open it with [show].
   const new({
-    this.icon,
+    this.leading,
     this.title,
     this.description,
+    this.header,
     this.child,
     this.actions = const [],
     this.centered = false,
     this.closeButton = false,
     this.childScrolls = false,
     this.childPadding,
-    this.closeLabel = 'Close',
     super.key,
   }) : assert(child != null || !childScrolls, 'There is no child to scroll.');
 
-  /// Shown above the title.
-  final Widget? icon;
+  /// Opens a sheet and returns what it is popped with.
+  ///
+  /// It uses the theme at [context], including the parts of it that a [CTheme]
+  /// changes, and follows it while the sheet is open. The [builder] can return
+  /// a [CSheet] or anything else. See [CSheetRoute] for the options.
+  static Future<T?> show<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    List<CDetent> detents = const [.fit],
+    int initialDetent = 0,
+    CSheetVariant variant = CSheetVariant.attached,
+    CSheetBarrier barrier = CSheetBarrier.dim,
+    bool dismissible = true,
+    bool draggable = true,
+    bool? grabber,
+    CSheetController? controller,
+    ValueChanged<int>? onDetentChanged,
+    CSheetStyle? style,
+    RouteSettings? routeSettings,
+  }) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    return navigator.push(
+      CSheetRoute<T>(
+        builder: builder,
+        detents: detents,
+        initialDetent: initialDetent,
+        variant: variant,
+        barrier: barrier,
+        dismissible: dismissible,
+        draggable: draggable,
+        grabber: grabber,
+        sheetController: controller,
+        onDetentChanged: onDetentChanged,
+        style: style,
+        capturedThemes: InheritedTheme.capture(
+          from: context,
+          to: navigator.context,
+        ),
+        settings: routeSettings,
+      ),
+    );
+  }
+
+  /// Shown above the title, usually a large icon.
+  final Widget? leading;
 
   /// What the sheet is about.
-  final Widget? title;
+  final String? title;
 
   /// More detail.
-  final Widget? description;
+  final String? description;
+
+  /// Anything else that stays in place above the body, such as a search field.
+  final Widget? header;
 
   /// Any other content. It scrolls if it doesn't fit.
   final Widget? child;
@@ -749,14 +733,13 @@ class CSheet extends StatelessWidget {
   /// lines up with the title.
   final EdgeInsetsGeometry? childPadding;
 
-  /// Read by screen readers for the close button.
-  final String closeLabel;
-
   @override
   Widget build(BuildContext context) {
     final scope = _SheetScope.of(context);
     final media = MediaQuery.of(context);
-    final padding = scope.style.padding!.resolve(Directionality.of(context));
+    final padding = (scope.style.panel!.padding ?? EdgeInsets.zero).resolve(
+      Directionality.of(context),
+    );
     final safe = media.padding.bottom;
     // Clears the home indicator without doubling the space.
     final bottom = safe == 0
@@ -764,7 +747,11 @@ class CSheet extends StatelessWidget {
         : math.max(padding.bottom, safe + 8);
     final child = this.child;
     final hasHeader =
-        icon != null || title != null || description != null || closeButton;
+        leading != null ||
+        title != null ||
+        description != null ||
+        this.header != null ||
+        closeButton;
     final hasActions = actions.isNotEmpty;
     final top = padding.top + (scope.route.grabber ? 8 : 0);
 
@@ -779,7 +766,7 @@ class CSheet extends StatelessWidget {
               ? 28
               : bottom,
         ),
-        child: _header(context),
+        child: _header(context, scope.style),
       );
     }
 
@@ -860,10 +847,9 @@ class CSheet extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context) {
-    final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final icon = this.icon;
+  Widget _header(BuildContext context, CSheetStyle style) {
+    final colors = context.colors;
+    final leading = this.leading;
     final title = this.title;
     final description = this.description;
     final align = centered ? TextAlign.center : TextAlign.start;
@@ -873,61 +859,64 @@ class CSheet extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
-        if (icon != null)
+        if (leading != null)
           Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 20),
-            child: icon,
+            child: leading,
           ),
         if (title != null)
           Semantics(
             header: true,
             namesRoute: true,
-            child: DefaultTextStyle(
-              style: theme.typography.lg.medium.copyWith(
-                color: colors.foreground,
-              ),
-              textAlign: align,
-              child: title,
-            ),
+            child: Text(title, style: style.title, textAlign: align),
           ),
         if (description != null)
           Padding(
             padding: EdgeInsets.only(top: title == null ? 0 : 6),
-            child: DefaultTextStyle(
-              style: theme.typography.base.copyWith(color: colors.muted),
+            child: Text(
+              description,
+              style: style.description!.copyWith(color: colors.muted),
               textAlign: align,
-              child: description,
             ),
           ),
       ],
     );
-    if (!closeButton) return text;
+    Widget withHeader(Widget text) => header == null
+        ? text
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [text, header!],
+          );
+    if (!closeButton) return withHeader(text);
 
     const size = 32.0;
     final close = CButton.icon(
-      variant: CButtonVariant.tertiary,
+      const GlyphIcon(Glyph.close),
+      variant: CVariant.soft,
       size: CSize.sm,
-      semanticLabel: closeLabel,
-      style: CButtonStyle(
+      label: CLabels.of(context).close,
+      style: const .new(
         height: size,
-        radius: size / 2,
+        radius: .full,
         iconSize: 18,
-        foreground: colors.muted,
+        foreground: .muted,
       ),
-      icon: const GlyphIcon(Glyph.close),
       onPressed: () => Navigator.pop(context),
     );
-    return Row(
-      crossAxisAlignment: icon == null && description == null
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        // Keeps centered text in the center.
-        if (centered) const SizedBox(width: size),
-        Expanded(child: text),
-        close,
-      ],
+    return withHeader(
+      Row(
+        crossAxisAlignment: leading == null && description == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          // Keeps centered text in the center.
+          if (centered) const SizedBox(width: size),
+          Expanded(child: text),
+          close,
+        ],
+      ),
     );
   }
 }

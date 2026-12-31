@@ -1,71 +1,130 @@
+import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/motion.dart';
+import 'package:camber/src/foundation/typography.dart';
+import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme_data.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// Changes a theme into another one.
-typedef CThemeTransform = CThemeData Function(CThemeData theme);
+/// Light, dark, or whatever the device is set to.
+enum CThemeMode {
+  /// Follow the device setting.
+  system,
 
-/// Sets the theme for the widgets below it.
-///
-/// Use [CTheme.override] to change a few things for part of the screen, and the
-/// default constructor to replace the theme completely.
+  /// Always light.
+  light,
+
+  /// Always dark.
+  dark,
+}
+
+/// Changes the theme for the widgets below it.
 ///
 /// ```dart
-/// CTheme.override(
-///   (theme) => theme.withAccent(brandRed),
-///   child: const CheckoutSection(),
-/// );
+/// CTheme(data: .new(accent: .pink), child: checkout)  // part of the screen
+/// CTheme(mode: .dark, child: hero)                    // always dark
 /// ```
+///
+/// Everything you leave out follows the theme above, also when that changes.
+/// For the whole app, use `CApp(theme: …)`.
 class CTheme extends StatefulWidget {
-  /// Replaces the theme with [data].
-  new({required CThemeData data, required this.child, super.key})
-    : _transform = ((_) => data);
+  /// Puts [data] on top of the theme above.
+  const new({required this.child, this.data, this.mode, super.key});
 
-  /// Derives a theme from the one above.
-  ///
-  /// The transform runs again whenever the theme above changes, so an override
-  /// stays in step with light and dark mode instead of freezing a copy. It can
-  /// be written inline: dependents only rebuild if the *result* differs.
-  const new override(this._transform, {required this.child, super.key});
+  /// What changes. Null changes nothing.
+  final CThemeData? data;
 
-  final CThemeTransform _transform;
+  /// Light or dark. Null means the same as above.
+  final CThemeMode? mode;
 
   /// The widgets that use this theme.
   final Widget child;
 
   /// The nearest theme. The calling widget rebuilds when it changes.
   ///
-  /// Without any theme above, it follows the platform's light or dark mode.
-  static CThemeData of(BuildContext context) =>
+  /// Without any theme above, it follows the device.
+  static CThemeValues of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_ThemeScope>()?.data ??
-      _platformDefault(context);
+      _deviceDefault(context);
 
-  static CThemeData _platformDefault(BuildContext context) =>
-      MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark
-      ? CThemeData.dark()
-      : CThemeData.light();
+  /// The final style of your own component: its [defaults], then the styles in
+  /// `CThemeData.styles`, then its [own] style.
+  static S style<S extends CStyle<S>>(
+    BuildContext context,
+    S defaults, [
+    S? own,
+  ]) => of(context).style(defaults, own);
+
+  /// Your own value of type [T] from `CThemeData.extensions`.
+  static T extension<T extends Object>(BuildContext context) =>
+      of(context).extension<T>();
+
+  static CThemeValues _deviceDefault(BuildContext context) => CThemeValues(
+    MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.light,
+    highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
+  );
 
   @override
   State<CTheme> createState() => _CThemeState();
 }
 
+/// The theme, one word away.
+extension CThemeContext on BuildContext {
+  /// The colors at this place, as Flutter colors.
+  CColors get colors => CTheme.of(this).colors;
+
+  /// The text styles at this place.
+  CTextValues get text => CTheme.of(this).text;
+}
+
+/// Internal. [parent] with [change] on top.
+CThemeValues applyTheme(
+  BuildContext context,
+  CThemeValues parent,
+  CThemeChange change,
+) => switch (change) {
+  (data: null, mode: null) => parent,
+  (:final data, :final mode) => parent.apply(
+    data,
+    brightness: switch (mode) {
+      null => null,
+      CThemeMode.light => Brightness.light,
+      CThemeMode.dark => Brightness.dark,
+      CThemeMode.system => MediaQuery.maybePlatformBrightnessOf(context),
+    },
+  ),
+};
+
+/// Internal. What one [CTheme] changes.
+typedef CThemeChange = ({CThemeData? data, CThemeMode? mode});
+
+/// Internal. The motion at [context], without rebuilding when it changes.
+CMotion motionOf(BuildContext context) =>
+    context.getInheritedWidgetOfExactType<_ThemeScope>()?.data.motion ??
+    CMotion.standard;
+
 class _CThemeState extends State<CTheme> {
-  late final _layer = _ThemeLayer(widget._transform);
+  late final _layer = _ThemeLayer(_change);
+  CThemeValues? _values;
+
+  CThemeChange get _change => (data: widget.data, mode: widget.mode);
 
   @override
   void didUpdateWidget(CTheme oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _layer.transform = widget._transform;
+    _layer.change = _change;
   }
 
   @override
   Widget build(BuildContext context) {
     final parent = context.dependOnInheritedWidgetOfExactType<_ThemeScope>();
     _layer.parent = parent?.layer;
+    final above = parent?.data ?? CTheme._deviceDefault(context);
+    final values = applyTheme(context, above, _change);
     return _ThemeScope.themed(
-      context,
       parent: parent?.data,
-      data: widget._transform(parent?.data ?? CTheme._platformDefault(context)),
+      // The old one has its styles worked out already.
+      data: values == _values ? _values! : _values = values,
       layer: _layer,
       child: widget.child,
     );
@@ -77,15 +136,15 @@ class _CThemeState extends State<CTheme> {
 /// Outlives its [CTheme], so an overlay opened from a page that is gone can
 /// still follow the rest of the chain.
 class _ThemeLayer extends ChangeNotifier {
-  new(this._transform);
+  new(this._change);
 
   _ThemeLayer? parent;
 
-  CThemeTransform get transform => _transform;
-  CThemeTransform _transform;
-  set transform(CThemeTransform value) {
-    if (_transform == value) return;
-    _transform = value;
+  CThemeChange get change => _change;
+  CThemeChange _change;
+  set change(CThemeChange value) {
+    if (_change == value) return;
+    _change = value;
     if (!hasListeners) return;
     // Overlays live in another part of the tree, which can't be marked for
     // rebuild while this part is building.
@@ -102,10 +161,9 @@ class _ThemeScope extends InheritedTheme {
   const new({required this.data, required this.layer, required super.child});
 
   /// A scope that also makes plain `Text` and `Icon` widgets follow the theme.
-  static Widget themed(
-    BuildContext context, {
-    required CThemeData? parent,
-    required CThemeData data,
+  static Widget themed({
+    required CThemeValues? parent,
+    required CThemeValues data,
     required _ThemeLayer? layer,
     required Widget child,
   }) {
@@ -113,16 +171,14 @@ class _ThemeScope extends InheritedTheme {
     // not undo the text style of the card around it.
     final restyle =
         parent == null ||
-        parent.typography != data.typography ||
+        parent.text != data.text ||
         parent.colors.foreground != data.colors.foreground;
     final foreground = data.colors.foreground;
     return _ThemeScope(
       data: data,
       layer: layer,
       child: DefaultTextStyle.merge(
-        style: restyle
-            ? data.typography.base.copyWith(color: foreground)
-            : null,
+        style: restyle ? data.text.base.copyWith(color: foreground) : null,
         child: IconTheme.merge(
           data: restyle
               ? IconThemeData(color: foreground, size: 20)
@@ -133,7 +189,7 @@ class _ThemeScope extends InheritedTheme {
     );
   }
 
-  final CThemeData data;
+  final CThemeValues data;
   final _ThemeLayer? layer;
 
   @override
@@ -153,7 +209,7 @@ class _FollowTheme extends StatefulWidget {
   const new({required this.layer, required this.fallback, required this.child});
 
   final _ThemeLayer? layer;
-  final CThemeData fallback;
+  final CThemeValues fallback;
   final Widget child;
 
   @override
@@ -209,12 +265,11 @@ class _FollowThemeState extends State<_FollowTheme> {
     final ambient = CTheme.of(context);
     var data = _chain.isEmpty
         ? widget.fallback
-        : CTheme._platformDefault(context);
+        : CTheme._deviceDefault(context);
     for (final layer in _chain) {
-      data = layer.transform(data);
+      data = applyTheme(context, data, layer.change);
     }
     return _ThemeScope.themed(
-      context,
       parent: ambient,
       data: data,
       layer: widget.layer,

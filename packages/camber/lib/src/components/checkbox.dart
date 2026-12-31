@@ -1,10 +1,10 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/components/form.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
-import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
-import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -13,63 +13,37 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CCheckboxStyle extends CStyle<CCheckboxStyle> {
   /// Creates a partial style.
-  const new({
-    this.background,
-    this.activeBackground,
-    this.checkColor,
-    this.border,
-    this.size,
-    this.radius,
-    this.shadows,
-  });
+  const new({this.box, this.check, this.label});
 
-  /// The box while unchecked.
-  final Color? background;
+  /// The box. It is `selected` while checked.
+  final CPartStyle? box;
 
-  /// The box while checked.
-  final Color? activeBackground;
+  /// The check mark. Readable on the box by default.
+  final CColor? check;
 
-  /// The check mark.
-  final Color? checkColor;
-
-  /// The outline while unchecked.
-  final BorderSide? border;
-
-  /// The width and height.
-  final double? size;
-
-  /// The corner radius.
-  final double? radius;
-
-  /// The elevation while unchecked.
-  final List<BoxShadow>? shadows;
+  /// The font of the label.
+  final TextStyle? label;
 
   @override
-  CCheckboxStyle merge(CCheckboxStyle? other) => other == null
-      ? this
-      : CCheckboxStyle(
-          background: other.background ?? background,
-          activeBackground: other.activeBackground ?? activeBackground,
-          checkColor: other.checkColor ?? checkColor,
-          border: other.border ?? border,
-          size: other.size ?? size,
-          radius: other.radius ?? radius,
-          shadows: other.shadows ?? shadows,
-        );
+  CCheckboxStyle merge(CCheckboxStyle closer) => CCheckboxStyle(
+    box: CPartStyle.merge(box, closer.box),
+    check: closer.check ?? check,
+    label: label?.merge(closer.label) ?? closer.label,
+  );
 
   @override
-  List<Object?> get props => [
-    background,
-    activeBackground,
-    checkColor,
-    border,
-    size,
-    radius,
-    ...?shadows,
-  ];
+  List<Object?> get props => [box, check, label];
 }
 
 /// Selects any number of options, or confirms something.
+///
+/// ```dart
+/// CCheckbox(
+///   label: 'I agree',
+///   value: agreed,
+///   onChanged: (value) => setState(() => agreed = value),
+/// )
+/// ```
 class CCheckbox extends StatelessWidget {
   /// Creates a checkbox. It is disabled while [onChanged] is null.
   const new({
@@ -77,13 +51,33 @@ class CCheckbox extends StatelessWidget {
     required this.onChanged,
     this.label,
     this.description,
-    this.invalid = false,
+    this.error,
+    this.validator,
+    this.color,
     this.semanticLabel,
     this.style,
     this.focusNode,
     this.autofocus = false,
     super.key,
-  });
+  }) : _child = null;
+
+  /// Creates a checkbox with any widget as its label.
+  const new custom({
+    required Widget this._child,
+    required this.value,
+    required this.onChanged,
+    this.error,
+    this.validator,
+    this.color,
+    this.semanticLabel,
+    this.style,
+    this.focusNode,
+    this.autofocus = false,
+    super.key,
+  }) : label = null,
+       description = null;
+
+  final Widget? _child;
 
   /// Whether the box is checked. Null means partly checked.
   final bool? value;
@@ -92,13 +86,19 @@ class CCheckbox extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   /// Shown next to the box. Pressing it also toggles the box.
-  final Widget? label;
+  final String? label;
 
   /// Shown below the [label].
-  final Widget? description;
+  final String? description;
 
-  /// Whether to highlight the box as an error.
-  final bool invalid;
+  /// What is wrong. Also highlights the box.
+  final String? error;
+
+  /// Returns what is wrong with the value, or null. See [CValidators].
+  final FormFieldValidator<bool>? validator;
+
+  /// The box while checked. The accent by default.
+  final CColor? color;
 
   /// Read by screen readers. Give one if there is no [label].
   final String? semanticLabel;
@@ -113,99 +113,90 @@ class CCheckbox extends StatelessWidget {
   final bool autofocus;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => validated<bool>(
+    value: value,
+    validator: validator,
+    error: error,
+    builder: _build,
+  );
+
+  Widget _build(BuildContext context, String? error) {
     final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final tone = colors.tone(invalid ? CColor.danger : CColor.accent);
-    final style = theme.resolveStyle(
+    final color = error == null ? this.color : CColor.danger;
+    final style = theme.style(
       CCheckboxStyle(
-        background: colors.field,
-        activeBackground: tone.solid,
-        checkColor: tone.foreground,
-        border: BorderSide(color: invalid ? tone.solid : colors.controlBorder),
-        size: 24,
-        radius: theme.radii.md,
-        shadows: theme.shadows.field,
+        box: .new(
+          background: .field,
+          border: .new(.from(theme.colors.controlBorder)),
+          shadow: .field,
+          radius: .sm,
+          size: const .square(24),
+          selected: const .new(
+            background: .accent,
+            border: .none,
+            shadow: .none,
+          ),
+          // The whole row fades already.
+          disabled: const .new(opacity: 1),
+        ),
+        label: theme.text.base.medium,
       ),
-      style: this.style,
+      this.style,
+      const [],
+      color == null
+          ? null
+          : CCheckboxStyle(
+              box: .new(
+                border: error == null ? null : .new(color),
+                selected: .new(color: color, border: .none),
+              ),
+            ),
     );
+    final box = style.box!;
     final onChanged = this.onChanged;
 
-    return Opacity(
-      opacity: onChanged == null ? theme.disabledOpacity : 1,
-      child: CPressable(
-        onPressed: onChanged == null
-            ? null
-            : () => onChanged(!(value ?? false)),
-        button: false,
-        selected: value ?? true,
-        pressedScale: 1,
-        semanticLabel: semanticLabel,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        builder: (context, state) => Semantics(
-          checked: value ?? false,
-          mixed: value == null,
-          child: ControlRow(
-            label: label,
-            description: description,
-            control: Transform.scale(
-              scale: 1 - .08 * state.press,
-              child: FocusRing(
-                visible: state.focus,
-                radius: style.radius!,
-                child: _Box(value: value, style: style),
+    return ErrorBelow(
+      error: error,
+      child: Opacity(
+        opacity: onChanged == null ? theme.disabledOpacity : 1,
+        child: CPressable(
+          onPressed: onChanged == null
+              ? null
+              : () => onChanged(!(value ?? false)),
+          button: false,
+          selected: value ?? true,
+          pressedScale: 1,
+          semanticLabel: semanticLabel,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          builder: (context, state) => Semantics(
+            checked: value ?? false,
+            mixed: value == null,
+            child: ControlRow(
+              label: label,
+              labelStyle: style.label,
+              description: description,
+              control: Transform.scale(
+                scale: 1 - .08 * state.press,
+                child: CSurface(
+                  style: box,
+                  state: state,
+                  child: Transform.scale(
+                    scale: .7 + .3 * state.selected,
+                    child: GlyphIcon(
+                      value == null ? Glyph.minus : Glyph.check,
+                      size: (box.size?.shortestSide ?? 24) * .67,
+                      color: style.check?.of(context),
+                      progress: state.selected,
+                    ),
+                  ),
+                ),
               ),
+              child: _child,
             ),
           ),
         ),
       ),
     );
   }
-}
-
-class _Box extends StatelessWidget {
-  const new({required this.value, required this.style});
-
-  final bool? value;
-  final CCheckboxStyle style;
-
-  @override
-  Widget build(BuildContext context) => SpringBuilder(
-    target: value ?? true ? 1 : 0,
-    builder: (context, progress, _) {
-      final t = progress.clamp(0.0, 1.0);
-      return DecoratedBox(
-        decoration: boxShape(
-          radius: style.radius!,
-          color: style.background,
-          border: style.border,
-          shadows: style.shadows,
-        ),
-        child: SizedBox.square(
-          dimension: style.size,
-          child: Opacity(
-            opacity: t,
-            child: Transform.scale(
-              scale: .8 + .2 * progress,
-              child: DecoratedBox(
-                decoration: boxShape(
-                  radius: style.radius!,
-                  color: style.activeBackground,
-                ),
-                child: Center(
-                  child: GlyphIcon(
-                    value == null ? Glyph.minus : Glyph.check,
-                    size: style.size! * .67,
-                    color: style.checkColor,
-                    progress: t,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }

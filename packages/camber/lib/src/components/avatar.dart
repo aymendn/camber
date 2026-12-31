@@ -1,7 +1,8 @@
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -13,49 +14,75 @@ class CAvatarStyle extends CStyle<CAvatarStyle> {
   const new({
     this.background,
     this.foreground,
-    this.size,
+    this.border,
     this.radius,
-    this.textStyle,
+    this.size,
+    this.text,
+    this.sizes,
   });
 
   /// The fill behind the initials.
-  final Color? background;
+  final CColor? background;
 
   /// The initials.
-  final Color? foreground;
+  final CColor? foreground;
+
+  /// The outline.
+  final CBorder? border;
+
+  /// The corners. [CRadius.xl] by default, which is round.
+  final CRadius? radius;
 
   /// The width and height.
   final double? size;
 
-  /// The corner radius.
-  final double? radius;
+  /// The font of the initials.
+  final TextStyle? text;
 
-  /// The initials. Its color is ignored in favor of [foreground].
-  final TextStyle? textStyle;
-
-  @override
-  CAvatarStyle merge(CAvatarStyle? other) => other == null
-      ? this
-      : CAvatarStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          size: other.size ?? size,
-          radius: other.radius ?? radius,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-        );
+  /// More changes for one size.
+  final Map<CSize, CAvatarStyle>? sizes;
 
   @override
-  List<Object?> get props => [background, foreground, size, radius, textStyle];
+  CAvatarStyle merge(CAvatarStyle closer) => CAvatarStyle(
+    background: closer.background ?? background,
+    foreground: closer.foreground ?? foreground,
+    border: closer.border ?? border,
+    radius: closer.radius ?? radius,
+    size: closer.size ?? size,
+    text: text?.merge(closer.text) ?? closer.text,
+    sizes: mergeStyles(sizes, closer.sizes),
+  );
+
+  @override
+  CAvatarStyle select(List<Enum> when) {
+    final part = sizes?[when.first];
+    return part == null ? this : merge(part);
+  }
+
+  @override
+  List<Object?> get props => [
+    background,
+    foreground,
+    border,
+    radius,
+    size,
+    text,
+    sizes,
+  ];
 }
 
 /// A person or thing, as a picture or initials.
+///
+/// ```dart
+/// CAvatar('Ada Lovelace', image: NetworkImage(url))
+/// ```
 class CAvatar extends StatelessWidget {
   /// Creates an avatar.
-  const new({
-    required this.name,
+  const new(
+    this.name, {
     this.image,
     this.size = CSize.md,
-    this.color = CColor.neutral,
+    this.color,
     this.style,
     super.key,
   });
@@ -69,8 +96,8 @@ class CAvatar extends StatelessWidget {
   /// 40, 48 or 64 across.
   final CSize size;
 
-  /// The color of the initials.
-  final CColor color;
+  /// Tints the initials. Gray by default.
+  final CColor? color;
 
   /// Changes the look of this avatar only.
   final CAvatarStyle? style;
@@ -85,56 +112,60 @@ class CAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final tone = theme.colors.tone(color);
     final (extent, text) = switch (size) {
-      CSize.sm => (40.0, theme.typography.xs),
-      CSize.md => (48.0, theme.typography.sm),
-      CSize.lg => (64.0, theme.typography.base),
+      CSize.sm => (40.0, theme.text.xs),
+      CSize.md => (48.0, theme.text.sm),
+      CSize.lg => (64.0, theme.text.base),
     };
-    final style = theme.resolveStyle(
+    final paint = CVariant.soft.paint(theme.colors, color);
+    final style = theme.style(
       CAvatarStyle(
-        background: color == CColor.neutral ? tone.solid : tone.soft,
-        foreground: tone.softForeground,
+        background: paint.background,
+        foreground: paint.foreground,
         size: extent,
-        radius: theme.radii.xxl,
-        textStyle: text.medium,
+        radius: CRadius.xl,
+        text: text.medium,
       ),
-      when: [size, color],
-      style: this.style,
+      this.style,
+      [size],
+      color == null
+          ? null
+          : CAvatarStyle(
+              background: paint.background,
+              foreground: paint.foreground,
+            ),
     );
     final initials = Center(
-      child: Text(
-        _initials,
-        style: style.textStyle!.copyWith(color: style.foreground),
-        textScaler: TextScaler.noScaling,
-      ),
+      child: Text(_initials, textScaler: TextScaler.noScaling),
     );
     final image = this.image;
     return Semantics(
       label: name,
       image: true,
       excludeSemantics: true,
-      child: SizedBox.square(
-        dimension: style.size,
-        child: DecoratedBox(
-          decoration: boxShape(radius: style.radius!, color: style.background),
-          child: image == null
-              ? initials
-              : ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(style.radius!),
-                  child: Image(
-                    image: image,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => initials,
-                    frameBuilder: (_, child, frame, _) => AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: frame == null
-                          ? initials
-                          : SizedBox.expand(child: child),
-                    ),
-                  ),
-                ),
+      child: CSurface(
+        style: .new(
+          background: style.background,
+          foreground: style.foreground,
+          border: style.border,
+          radius: style.radius,
+          size: Size.square(style.size!),
+          text: style.text,
         ),
+        clip: image != null,
+        child: image == null
+            ? initials
+            : Image(
+                image: image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => initials,
+                frameBuilder: (_, child, frame, _) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: frame == null
+                      ? initials
+                      : SizedBox.expand(child: child),
+                ),
+              ),
       ),
     );
   }

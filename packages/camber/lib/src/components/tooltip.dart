@@ -1,6 +1,6 @@
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/popup.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -9,81 +9,39 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CTooltipStyle extends CStyle<CTooltipStyle> {
   /// Creates a partial style.
-  const new({
-    this.background,
-    this.foreground,
-    this.radius,
-    this.padding,
-    this.maxWidth,
-    this.textStyle,
-    this.shadows,
-  });
+  const new({this.panel, this.maxWidth});
 
-  /// The fill.
-  final Color? background;
-
-  /// The text.
-  final Color? foreground;
-
-  /// The corner radius.
-  final double? radius;
-
-  /// The space around the text.
-  final EdgeInsetsGeometry? padding;
+  /// The box around the text.
+  final CPartStyle? panel;
 
   /// The width at which text wraps.
   final double? maxWidth;
 
-  /// The text. Its color is ignored in favor of [foreground].
-  final TextStyle? textStyle;
-
-  /// The elevation.
-  final List<BoxShadow>? shadows;
+  @override
+  CTooltipStyle merge(CTooltipStyle closer) => CTooltipStyle(
+    panel: CPartStyle.merge(panel, closer.panel),
+    maxWidth: closer.maxWidth ?? maxWidth,
+  );
 
   @override
-  CTooltipStyle merge(CTooltipStyle? other) => other == null
-      ? this
-      : CTooltipStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          maxWidth: other.maxWidth ?? maxWidth,
-          textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
-          shadows: other.shadows ?? shadows,
-        );
-
-  @override
-  List<Object?> get props => [
-    background,
-    foreground,
-    radius,
-    padding,
-    maxWidth,
-    textStyle,
-    ...?shadows,
-  ];
+  List<Object?> get props => [panel, maxWidth];
 }
 
 /// Explains what something does, on hover, keyboard focus or long press.
 ///
 /// ```dart
 /// CTooltip(
-///   message: 'Archive',
+///   'Archive',
 ///   excludeFromSemantics: true, // The button says the same.
-///   child: CButton.icon(
-///     semanticLabel: 'Archive',
-///     icon: const Icon(...),
-///     onPressed: archive,
-///   ),
+///   child: CButton.icon(archiveIcon, label: 'Archive', onPressed: archive),
 /// );
 /// ```
 class CTooltip extends StatefulWidget {
   /// Creates a tooltip.
-  const new({
-    required this.message,
+  const new(
+    this.message, {
     required this.child,
-    this.side = CPopupSide.top,
+    this.side = CSide.top,
     this.delay = const Duration(milliseconds: 500),
     this.excludeFromSemantics = false,
     this.style,
@@ -97,7 +55,7 @@ class CTooltip extends StatefulWidget {
   final Widget child;
 
   /// Which side to show it on, if there is room.
-  final CPopupSide side;
+  final CSide side;
 
   /// How long the pointer has to rest on [child]. Moving on to another tooltip
   /// shows that one right away.
@@ -127,17 +85,19 @@ class _CTooltipState extends State<CTooltip> {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final style = theme.resolveStyle(
+    final style = theme.style(
       CTooltipStyle(
-        background: theme.colors.overlay,
-        foreground: theme.colors.foreground,
-        radius: theme.radii.lg,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        panel: .new(
+          background: .overlay,
+          foreground: .foreground,
+          shadow: .overlay,
+          radius: const .scaled(.5),
+          padding: const .symmetric(horizontal: 10, vertical: 6),
+          text: theme.text.xs.medium,
+        ),
         maxWidth: 280,
-        textStyle: theme.typography.xs.medium,
-        shadows: theme.shadows.overlay,
       ),
-      style: widget.style,
+      widget.style,
     );
     final direction = Directionality.of(context);
     final padding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
@@ -166,7 +126,7 @@ class _CTooltipState extends State<CTooltip> {
           Offset.zero & info.overlaySize,
         ),
         side: widget.side,
-        align: CPopupAlign.center,
+        align: CAlign.center,
         gap: 6,
         direction: direction,
       ).offset,
@@ -176,20 +136,7 @@ class _CTooltipState extends State<CTooltip> {
           scale: Tween<double>(begin: .92, end: 1).animate(animation),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: style.maxWidth!),
-            child: DecoratedBox(
-              decoration: boxShape(
-                radius: style.radius!,
-                color: style.background,
-                shadows: style.shadows,
-              ),
-              child: Padding(
-                padding: style.padding!,
-                child: Text(
-                  widget.message,
-                  style: style.textStyle!.copyWith(color: style.foreground),
-                ),
-              ),
-            ),
+            child: CSurface(style: style.panel!, child: Text(widget.message)),
           ),
         ),
       ),

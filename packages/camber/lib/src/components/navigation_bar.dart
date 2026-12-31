@@ -1,14 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:camber/src/components/badge.dart';
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/bar_surface.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/semantics.dart' show SemanticsRole;
@@ -18,58 +20,42 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
   /// Creates a partial style.
-  const new({
-    this.background,
-    this.foreground,
-    this.activeForeground,
-    this.indicator,
-    this.badge,
-  });
+  const new({this.bar, this.item, this.indicator, this.badge});
 
-  /// The fill behind the destinations.
-  final Color? background;
+  /// The bar itself. Its background is the one of the page by default.
+  final CPartStyle? bar;
 
-  /// Inactive icons and labels.
-  final Color? foreground;
-
-  /// The selected icon and label.
-  final Color? activeForeground;
+  /// The icon and label of each destination.
+  final CPartStyle? item;
 
   /// The sliding shape behind the selected icon.
-  final Color? indicator;
+  final CPartStyle? indicator;
 
-  /// The fill of dots and counts.
-  final Color? badge;
-
-  @override
-  CNavigationBarStyle merge(CNavigationBarStyle? other) => other == null
-      ? this
-      : CNavigationBarStyle(
-          background: other.background ?? background,
-          foreground: other.foreground ?? foreground,
-          activeForeground: other.activeForeground ?? activeForeground,
-          indicator: other.indicator ?? indicator,
-          badge: other.badge ?? badge,
-        );
+  /// Dots and counts.
+  final CBadgeStyle? badge;
 
   @override
-  List<Object?> get props => [
-    background,
-    foreground,
-    activeForeground,
-    indicator,
-    badge,
-  ];
+  CNavigationBarStyle merge(CNavigationBarStyle closer) => CNavigationBarStyle(
+    bar: CPartStyle.merge(bar, closer.bar),
+    item: CPartStyle.merge(item, closer.item),
+    indicator: CPartStyle.merge(indicator, closer.indicator),
+    badge: closer.badge == null
+        ? badge
+        : badge?.merge(closer.badge!) ?? closer.badge,
+  );
+
+  @override
+  List<Object?> get props => [bar, item, indicator, badge];
 }
 
-/// One section in a [CNavigationBar].
+/// One section of an app, in a [CNavigationBar] or `CSidebar`.
 @immutable
-class CNavigationDestination<T> {
+class CDestination<T extends Object> {
   /// Creates a destination.
-  const new({
+  const new(
+    this.label, {
     required this.value,
     required this.icon,
-    required this.label,
     this.selectedIcon,
     this.badge,
     this.semanticLabel,
@@ -101,12 +87,12 @@ class CNavigationDestination<T> {
 ///   value: section,
 ///   onChanged: select,
 ///   destinations: [
-///     CNavigationDestination(value: 0, icon: mail, label: 'Inbox', badge: 3),
-///     CNavigationDestination(value: 1, icon: star, label: 'Saved'),
+///     CDestination('Inbox', value: Section.inbox, icon: mail, badge: 3),
+///     CDestination('Saved', value: Section.saved, icon: star),
 ///   ],
 /// );
 /// ```
-class CNavigationBar<T> extends StatelessWidget {
+class CNavigationBar<T extends Object> extends StatelessWidget {
   /// Creates a bottom bar. A wide `CScaffold` shows it as a rail.
   const new({
     required this.value,
@@ -119,11 +105,12 @@ class CNavigationBar<T> extends StatelessWidget {
   /// The selected destination.
   final T value;
 
-  /// Also called on reselect, so the current section can scroll to the top.
+  /// Also called on reselect. A `CScaffold` then scrolls its page to the top
+  /// by itself.
   final ValueChanged<T> onChanged;
 
   /// The sections in reading order, each with a distinct value.
-  final List<CNavigationDestination<T>> destinations;
+  final List<CDestination<T>> destinations;
 
   /// Changes the look of this bar only.
   final CNavigationBarStyle? style;
@@ -143,16 +130,21 @@ class CNavigationBar<T> extends StatelessWidget {
     final theme = CTheme.of(context);
     final colors = theme.colors;
     final accent = colors.tone(CColor.accent);
-    final style = theme.resolveStyle(
+    final page = scope?.color;
+    final style = theme.style(
       CNavigationBarStyle(
-        background: scope?.color ?? colors.background,
-        foreground: colors.muted,
-        activeForeground: accent.softForeground,
-        indicator: accent.soft,
-        badge: colors.danger,
+        bar: .new(background: page == null ? .background : .from(page)),
+        item: .new(
+          foreground: .muted,
+          text: theme.text.xs.semibold,
+          selected: .new(foreground: .from(accent.softForeground)),
+        ),
+        indicator: .new(background: .from(accent.soft), radius: .lg),
+        badge: const CBadgeStyle(background: CColor.danger),
       ),
-      style: this.style,
+      this.style,
     );
+    final background = style.bar!.background!.of(context);
     final height = destinationHeight(context);
     final tabs = SizedBox(
       height: height * (rail ? count : 1),
@@ -164,9 +156,9 @@ class CNavigationBar<T> extends StatelessWidget {
           builder: (context, constraints) {
             final width = constraints.maxWidth / (rail ? 1 : count);
             final pill = math.min<double>(58, width - 6);
-            return SpringBuilder(
+            return CSpringBuilder(
               target: selected.toDouble(),
-              spring: CSprings.bouncy,
+              spring: CSpring.pop,
               builder: (context, position, child) => Stack(
                 fit: StackFit.expand,
                 children: [
@@ -175,12 +167,7 @@ class CNavigationBar<T> extends StatelessWidget {
                     top: 7 + (rail ? position * height : 0),
                     width: pill,
                     height: 32,
-                    child: DecoratedBox(
-                      decoration: boxShape(
-                        color: style.indicator,
-                        radius: theme.radii.xl,
-                      ),
-                    ),
+                    child: CSurface(style: style.indicator!),
                   ),
                   child!,
                 ],
@@ -196,7 +183,10 @@ class CNavigationBar<T> extends StatelessWidget {
                         destination: destination,
                         selected: index == selected,
                         style: style,
-                        onPressed: () => onChanged(destination.value),
+                        onPressed: () {
+                          if (index == selected) scope?.scrollToTop?.call();
+                          onChanged(destination.value);
+                        },
                       ),
                     ),
                 ],
@@ -209,7 +199,7 @@ class CNavigationBar<T> extends StatelessWidget {
     if (rail) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: style.background,
+          color: background,
           border: BorderDirectional(
             end: BorderSide(color: colors.separator, width: 0),
           ),
@@ -226,7 +216,7 @@ class CNavigationBar<T> extends StatelessWidget {
     return BarSurface(
       overlap: scope?.overlap ?? false,
       bottom: true,
-      color: style.background!,
+      color: background,
       child: SafeArea(top: false, child: tabs),
     );
   }
@@ -241,7 +231,7 @@ class _Item extends StatelessWidget {
     super.key,
   });
 
-  final CNavigationDestination<dynamic> destination;
+  final CDestination<Object> destination;
   final bool selected;
   final CNavigationBarStyle style;
   final VoidCallback onPressed;
@@ -259,7 +249,7 @@ class _Item extends StatelessWidget {
           destination.semanticLabel ??
           switch (badge) {
             null => label,
-            0 => '$label, new',
+            0 => '$label, ${CLabels.of(context).newItems}',
             _ => '$label, $badge',
           },
       builder: (context, state) => Semantics(
@@ -271,16 +261,19 @@ class _Item extends StatelessWidget {
             child: FocusRing(
               visible: state.focus,
               gap: 0,
-              radius: theme.radii.lg,
-              child: SpringBuilder(
+              radius: theme.radius * .5,
+              child: CSpringBuilder(
                 target: selected ? 1 : 0,
-                spring: CSprings.bouncy,
+                spring: CSpring.pop,
                 builder: (context, active, _) {
-                  final color = Color.lerp(
-                    style.foreground,
-                    style.activeForeground,
-                    (active + state.hover * .65 + state.press).clamp(0, 1),
-                  );
+                  final color = CLook.resolve(
+                    style.item!,
+                    theme,
+                    CPressState(
+                      selected: (active + state.hover * .65 + state.press)
+                          .clamp(0, 1),
+                    ),
+                  ).foreground;
                   return Column(
                     children: [
                       const SizedBox(height: 4),
@@ -292,11 +285,8 @@ class _Item extends StatelessWidget {
                               count: badge == 0 ? null : badge,
                               visible: badge != null,
                               style: CBadgeStyle(
-                                background: style.badge,
-                                foreground: CColors.foregroundFor(style.badge!),
-                                ring: style.background,
-                                ringWidth: 1,
-                              ),
+                                border: CBorder(style.bar!.background!),
+                              ).merge(style.badge!),
                               child: SizedBox(
                                 height: 24,
                                 // A number needs more room than a dot.
@@ -327,9 +317,7 @@ class _Item extends StatelessWidget {
                         child: Text(
                           label,
                           maxLines: 1,
-                          style: theme.typography.xs.semibold.copyWith(
-                            color: color,
-                          ),
+                          style: style.item!.text!.copyWith(color: color),
                         ),
                       ),
                     ],

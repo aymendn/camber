@@ -2,14 +2,17 @@ import 'package:flutter/widgets.dart';
 
 /// Internal. A filled box with Camber's corners.
 ShapeDecoration boxShape({
-  required double radius,
+  double radius = 0,
+  BorderRadius? corners,
   Color? color,
   BorderSide? border,
   List<BoxShadow>? shadows,
 }) => ShapeDecoration(
   color: color,
   shadows: shadows,
-  shape: CShape(radius, side: border ?? BorderSide.none),
+  shape: corners == null
+      ? CShape(radius, side: border ?? BorderSide.none)
+      : CShape.only(corners, side: border ?? BorderSide.none),
 );
 
 /// Continuous corners like native iOS shapes, turning into a true capsule when
@@ -19,16 +22,24 @@ ShapeDecoration boxShape({
 /// would look squared off.
 @immutable
 class CShape extends OutlinedBorder {
-  /// Creates a shape with the same [radius] on all corners.
-  const new(this.radius, {super.side});
+  /// Creates a shape with the same radius on all corners.
+  const new(double this._radius, {super.side}) : _corners = null;
 
-  /// The corner radius. Anything above half the height gives a capsule.
-  final double radius;
+  /// Creates a shape with its own radius on each corner.
+  const new only(BorderRadius this._corners, {super.side}) : _radius = null;
+
+  final double? _radius;
+  final BorderRadius? _corners;
+
+  /// The radius of each corner. Anything above half the height gives a capsule.
+  BorderRadius get corners => _corners ?? BorderRadius.circular(_radius!);
 
   /// The matching border for a box the size of [rect].
   OutlinedBorder _for(Rect rect) {
-    final corners = BorderRadius.circular(radius < 0 ? 0 : radius);
-    return radius >= rect.shortestSide / 2 - .5
+    final corners = this.corners;
+    final radius = corners.topLeft.x;
+    return corners == BorderRadius.circular(radius) &&
+            radius >= rect.shortestSide / 2 - .5
         ? RoundedRectangleBorder(side: side, borderRadius: corners)
         : RoundedSuperellipseBorder(side: side, borderRadius: corners);
   }
@@ -60,15 +71,15 @@ class CShape extends OutlinedBorder {
 
   @override
   CShape copyWith({BorderSide? side}) =>
-      CShape(radius, side: side ?? this.side);
+      CShape.only(corners, side: side ?? this.side);
 
   @override
-  CShape scale(double t) => CShape(radius * t, side: side.scale(t));
+  CShape scale(double t) => CShape.only(corners * t, side: side.scale(t));
 
   @override
   bool operator ==(Object other) =>
-      other is CShape && other.radius == radius && other.side == side;
+      other is CShape && other.corners == corners && other.side == side;
 
   @override
-  int get hashCode => Object.hash(radius, side);
+  int get hashCode => Object.hash(corners, side);
 }

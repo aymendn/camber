@@ -9,20 +9,24 @@ void main() {
   CToastEntry show(
     String title, {
     Duration? duration = const Duration(seconds: 4),
-    CToastPosition position = CToastPosition.top,
+    CSide side = CSide.top,
     bool dismissible = true,
-    Widget? description,
-  }) => showCToast(
-    context: page,
+    String? description,
+  }) => CToast.show(
+    page,
+    title,
     duration: duration,
-    position: position,
+    side: side,
     dismissible: dismissible,
-    toast: CToast(title: Text(title), description: description),
+    description: description,
   );
 
-  Rect box(WidgetTester tester, String title) => tester.getRect(
-    find.ancestor(of: find.text(title), matching: find.byType(CToast)),
+  final toasts = find.byWidgetPredicate(
+    (widget) => '${widget.runtimeType}' == '_Toast',
   );
+
+  Rect box(WidgetTester tester, String title) =>
+      tester.getRect(find.ancestor(of: find.text(title), matching: toasts));
 
   double opacity(WidgetTester tester, String title) => tester
       .widgetList<Opacity>(
@@ -48,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsNothing);
     // And the next one starts over.
-    show('Again', position: CToastPosition.bottom);
+    show('Again', side: CSide.bottom);
     await tester.pumpAndSettle();
     expect(box(tester, 'Again').bottom, 788);
     await tester.pump(const Duration(seconds: 4));
@@ -58,7 +62,7 @@ void main() {
 
   testWidgets('stacks, and brings back the ones behind', (tester) async {
     await pumpPage(tester, const SizedBox());
-    show('One', duration: null, description: const Text('With more\nlines'));
+    show('One', duration: null, description: 'With more\nlines');
     show('Two', duration: null);
     final three = show('Three', duration: null);
     final four = show('Four', duration: null);
@@ -98,7 +102,7 @@ void main() {
     expect(opacity(tester, 'One'), 0);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    expect(find.byType(CToast), findsNothing);
+    expect(toasts, findsNothing);
   });
 
   testWidgets('can be swiped away, but only towards the edge', (tester) async {
@@ -123,14 +127,10 @@ void main() {
 
   testWidgets('changes in place', (tester) async {
     await pumpPage(tester, const SizedBox());
-    final toast = showCToast(
-      context: page,
-      duration: null,
-      toast: const CToast(loading: true, title: Text('Uploading')),
-    );
+    final toast = CToast.show(page, 'Uploading', loading: true);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(CSpinner), findsOneWidget);
-    toast.update(const CToast(color: CColor.success, title: Text('Done')));
+    toast.update('Done', color: .success);
     await tester.pumpAndSettle();
     expect(find.byType(CSpinner), findsNothing);
     expect(find.text('Done'), findsOneWidget);
@@ -139,7 +139,7 @@ void main() {
     expect(find.text('Done'), findsNothing);
     // Too late, but harmless.
     toast
-      ..update(const SizedBox())
+      ..update('Late')
       ..close();
   });
 
@@ -160,13 +160,11 @@ void main() {
 
   testWidgets('works with the context of the navigator', (tester) async {
     await pumpPage(tester, const SizedBox());
-    showCToast(
-      context: tester.element(find.byType(Navigator)),
-      toast: Builder(
-        builder: (context) => CButton(
-          onPressed: CToastEntry.of(context).close,
-          child: const Text('Undo'),
-        ),
+    CToast.custom(
+      tester.element(find.byType(Navigator)),
+      child: Builder(
+        builder: (context) =>
+            CButton('Undo', onPressed: CToastEntry.of(context).close),
       ),
     );
     await tester.pumpAndSettle();
@@ -178,8 +176,10 @@ void main() {
   testWidgets('keeps the theme it was shown with', (tester) async {
     await pumpPage(
       tester,
-      CTheme.override(
-        (theme) => theme.withStyle(const CToastStyle(background: red)),
+      CTheme(
+        data: const .new(
+          styles: [CToastStyle(panel: .new(background: .from(red)))],
+        ),
         child: Builder(
           builder: (context) {
             page = context;
@@ -191,12 +191,7 @@ void main() {
     show('Red', duration: null);
     await tester.pumpAndSettle();
     final surface = tester.widget<DecoratedBox>(
-      find
-          .descendant(
-            of: find.byType(CToast),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
+      find.descendant(of: toasts, matching: find.byType(DecoratedBox)).first,
     );
     expect((surface.decoration as ShapeDecoration).color, red);
   });

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/primitives/drag_spring.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
@@ -16,14 +18,14 @@ class CRefreshStyle extends CStyle<CRefreshStyle> {
   const new({this.color, this.track});
 
   /// The moving arc.
-  final Color? color;
+  final CColor? color;
 
   /// The circle behind the arc.
-  final Color? track;
+  final CColor? track;
 
   @override
-  CRefreshStyle merge(CRefreshStyle? other) =>
-      CRefreshStyle(color: other?.color ?? color, track: other?.track ?? track);
+  CRefreshStyle merge(CRefreshStyle closer) =>
+      CRefreshStyle(color: closer.color ?? color, track: closer.track ?? track);
 
   @override
   List<Object?> get props => [color, track];
@@ -49,7 +51,7 @@ class CRefresh extends StatefulWidget {
     required this.onRefresh,
     required this.child,
     this.controller,
-    this.semanticLabel = 'Refresh',
+    this.semanticLabel,
     this.style,
     super.key,
   });
@@ -64,7 +66,7 @@ class CRefresh extends StatefulWidget {
   final CRefreshController? controller;
 
   /// The name of the screen reader action.
-  final String semanticLabel;
+  final String? semanticLabel;
 
   /// Changes the look of this indicator only.
   final CRefreshStyle? style;
@@ -222,9 +224,9 @@ class _CRefreshState extends State<CRefresh> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
-    final style = theme.resolveStyle(
-      CRefreshStyle(color: theme.colors.accent, track: theme.colors.separator),
-      style: widget.style,
+    final style = theme.style(
+      const CRefreshStyle(color: .accent, track: .separator),
+      widget.style,
     );
     final outer = ScrollConfiguration.of(context);
     if (outer != _outer) {
@@ -241,7 +243,9 @@ class _CRefreshState extends State<CRefresh> with TickerProviderStateMixin {
     return Semantics(
       container: true,
       customSemanticsActions: {
-        CustomSemanticsAction(label: widget.semanticLabel): _request,
+        CustomSemanticsAction(
+          label: widget.semanticLabel ?? CLabels.of(context).refresh,
+        ): _request,
       },
       child: Listener(
         onPointerDown: (event) =>
@@ -276,7 +280,8 @@ class _CRefreshState extends State<CRefresh> with TickerProviderStateMixin {
                     ),
                     if (gap > 0)
                       Positioned(
-                        top: 0,
+                        // Below the bar of the page, not behind it.
+                        top: MediaQuery.paddingOf(context).top,
                         left: 0,
                         right: 0,
                         height: gap,
@@ -286,7 +291,11 @@ class _CRefreshState extends State<CRefresh> with TickerProviderStateMixin {
                               turns: _turn,
                               child: CustomPaint(
                                 size: const Size.square(24),
-                                painter: _Arc(style, progress),
+                                painter: _Arc(
+                                  progress,
+                                  color: style.color!.of(context),
+                                  track: style.track!.of(context),
+                                ),
                               ),
                             ),
                           ),
@@ -321,9 +330,11 @@ class _PullPhysics extends AlwaysScrollableScrollPhysics {
 }
 
 class _Arc extends CustomPainter {
-  const new(this.style, this.progress);
-  final CRefreshStyle style;
+  const new(this.progress, {required this.color, required this.track});
+
   final double progress;
+  final Color color;
+  final Color track;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -334,10 +345,10 @@ class _Arc extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
-      ..color = style.track!;
+      ..color = track;
     canvas
       ..drawOval(rect, paint)
-      ..drawArc(rect, start, sweep, false, paint..color = style.color!)
+      ..drawArc(rect, start, sweep, false, paint..color = color)
       ..drawCircle(
         rect.center + Offset.fromDirection(start + sweep, rect.width / 2),
         1.25 + progress,
@@ -347,5 +358,7 @@ class _Arc extends CustomPainter {
 
   @override
   bool shouldRepaint(_Arc oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.style != style;
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.track != track;
 }

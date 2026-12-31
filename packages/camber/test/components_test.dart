@@ -16,7 +16,7 @@ Widget _app(Widget child, {CThemeData? theme, double textScale = 1}) =>
       builder: (context, page) => MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: TextScaler.linear(textScale)),
-        child: CTheme(data: theme ?? CThemeData.light(), child: page!),
+        child: CTheme(data: theme, mode: CThemeMode.light, child: page!),
       ),
       home: Center(child: child),
     );
@@ -35,9 +35,9 @@ void main() {
       var taps = 0;
       Widget button({bool enabled = true, bool loading = false}) => _app(
         CButton(
+          'Save',
           onPressed: enabled ? () => taps++ : null,
           loading: loading,
-          child: const Text('Save'),
         ),
       );
       await tester.pumpWidget(button());
@@ -59,13 +59,7 @@ void main() {
     testWidgets('works from the keyboard', (tester) async {
       var taps = 0;
       await tester.pumpWidget(
-        _app(
-          CButton(
-            autofocus: true,
-            onPressed: () => taps++,
-            child: const Text('Save'),
-          ),
-        ),
+        _app(CButton('Save', autofocus: true, onPressed: () => taps++)),
       );
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -79,9 +73,10 @@ void main() {
       await tester.pumpWidget(
         _app(
           CButton.icon(
+            const SizedBox(),
             onPressed: () {},
-            semanticLabel: 'Add',
-            icon: const SizedBox(),
+            label: 'Add',
+            variant: .filled,
           ),
         ),
       );
@@ -100,21 +95,16 @@ void main() {
     testWidgets('takes a color change at once, without a tween', (
       tester,
     ) async {
-      Widget button(CThemeData theme) => _app(
-        CButton(onPressed: () {}, child: const Text('Save')),
-        theme: theme,
-      );
-      await tester.pumpWidget(button(CThemeData.light()));
-      await tester.pumpWidget(button(CThemeData.light(accent: _red)));
+      Widget button(CThemeData theme) =>
+          _app(CButton('Save', onPressed: () {}), theme: theme);
+      await tester.pumpWidget(button(const CThemeData()));
+      await tester.pumpWidget(button(const CThemeData(accent: .from(_red))));
       expect(_fill(tester, find.byType(CButton)), isSameColorAs(_red));
     });
 
     testWidgets('grows with large text', (tester) async {
       await tester.pumpWidget(
-        _app(
-          CButton(onPressed: () {}, child: const Text('Save')),
-          textScale: 3,
-        ),
+        _app(CButton('Save', onPressed: () {}), textScale: 3),
       );
       expect(tester.getSize(find.byType(CButton)).height, greaterThan(70));
       expect(tester.takeException(), isNull);
@@ -135,12 +125,12 @@ void main() {
               CSwitch(
                 value: on,
                 onChanged: (value) => setState(() => on = value),
-                label: const Text('Wifi'),
+                label: 'Wifi',
               ),
               CCheckbox(
                 value: checked,
                 onChanged: (value) => setState(() => checked = value),
-                label: const Text('Agree'),
+                label: 'Agree',
               ),
             ],
           ),
@@ -178,14 +168,11 @@ void main() {
           builder: (context, setState) => CRadioGroup<String>(
             value: value,
             onChanged: (next) => setState(() => value = next),
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CRadio(value: 'a', label: Text('A')),
-                CRadio(value: 'b', label: Text('B')),
-                CRadio(value: 'c', label: Text('C'), enabled: false),
-              ],
-            ),
+            options: const [
+              COption('A', value: 'a'),
+              COption('B', value: 'b'),
+              COption('C', value: 'c', enabled: false),
+            ],
           ),
         ),
       ),
@@ -217,10 +204,7 @@ void main() {
               child: CTabs<int>(
                 value: value,
                 onChanged: (_) {},
-                tabs: [
-                  for (var i = 0; i < 20; i++)
-                    CTab(value: i, child: Text('Tab $i')),
-                ],
+                tabs: [for (var i = 0; i < 20; i++) CTab('Tab $i', value: i)],
               ),
             );
           },
@@ -249,10 +233,7 @@ void main() {
           builder: (context, setState) => CTabs<int>(
             value: value,
             onChanged: (next) => setState(() => value = next),
-            tabs: const [
-              CTab(value: 1, child: Text('One')),
-              CTab(value: 2, child: Text('Two')),
-            ],
+            tabs: const [CTab('One', value: 1), CTab('Two', value: 2)],
           ),
         ),
       ),
@@ -302,7 +283,7 @@ void main() {
 
     final handle = tester.ensureSemantics();
     await tester.pump();
-    expect(tester.getSemantics(slider), isSemantics(value: '20%'));
+    expect(find.semantics.byValue('20%'), findsOne);
     tester.semantics.performAction(
       find.semantics.byValue('20%'),
       SemanticsAction.increase,
@@ -332,9 +313,7 @@ void main() {
     expect(find.text('Never shared'), findsNothing);
   });
 
-  testWidgets('showCDialog returns a result and can be dismissed', (
-    tester,
-  ) async {
+  testWidgets('a dialog returns a result and can be dismissed', (tester) async {
     late BuildContext context;
     await tester.pumpWidget(
       _app(
@@ -346,15 +325,12 @@ void main() {
         ),
       ),
     );
-    Future<bool?> open() => showCDialog<bool>(
-      context: context,
+    Future<bool?> open() => CDialog.show<bool>(
+      context,
       builder: (context) => CDialog(
-        title: const Text('Delete?'),
+        title: 'Delete?',
         actions: [
-          CButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Yes'),
-          ),
+          CButton('Yes', onPressed: () => Navigator.pop(context, true)),
         ],
       ),
     );
@@ -380,31 +356,29 @@ void main() {
       _app(
         Column(
           children: [
-            CButton(
-              key: const ValueKey('outside'),
-              onPressed: () {},
-              child: const Text('A'),
-            ),
-            CTheme.override(
-              (theme) => theme
-                  .withStyle(const CButtonStyle(height: 70))
-                  .withStyle(
-                    const CButtonStyle(background: _red),
-                    when: CButtonVariant.primary,
+            CButton('A', key: const ValueKey('outside'), onPressed: () {}),
+            CTheme(
+              data: const .new(
+                styles: [
+                  CButtonStyle(
+                    height: 70,
+                    variants: {.filled: .new(background: .from(_red))},
                   ),
+                ],
+              ),
               child: Column(
                 children: [
                   CButton(
+                    'B',
                     key: const ValueKey('primary'),
                     onPressed: () {},
-                    child: const Text('B'),
                   ),
                   CButton(
+                    'C',
                     key: const ValueKey('ghost'),
-                    variant: CButtonVariant.ghost,
                     style: const CButtonStyle(height: 50),
                     onPressed: () {},
-                    child: const Text('C'),
+                    variant: .ghost,
                   ),
                 ],
               ),

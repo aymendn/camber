@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'package:camber/src/foundation/motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 /// Where a sheet is, and everything that moves it.
@@ -20,6 +19,7 @@ class SheetMotion extends ChangeNotifier {
     required this.dismissible,
     required this.draggable,
     required this.still,
+    required this.spring,
     required this.onDetentChanged,
     required this.onDismiss,
   }) : _driver = AnimationController.unbounded(vsync: vsync) {
@@ -34,6 +34,9 @@ class SheetMotion extends ChangeNotifier {
 
   /// Whether the device asks for reduced motion.
   final bool still;
+
+  /// How it moves, already resolved.
+  final CSpring spring;
 
   final ValueChanged<int>? onDetentChanged;
 
@@ -132,14 +135,12 @@ class SheetMotion extends ChangeNotifier {
       return;
     }
     _driver.animateWith(
-      SpringSimulation(
-        CSprings.smooth,
+      spring.simulate(
         extent,
         extents[index],
-        velocity,
+        velocity: velocity,
         // The last fraction of a pixel would take as long as all the others.
         tolerance: const Tolerance(distance: .1, velocity: 2),
-        snapToEnd: true,
       ),
     );
   }
@@ -194,6 +195,7 @@ class SheetMotion extends ChangeNotifier {
   /// Moves off screen. The returned simulation ends when the sheet is gone.
   Simulation close(double velocity) {
     final exit = _ExitSimulation(
+      spring,
       extent,
       velocity == 0 ? _driver.velocity : velocity,
     );
@@ -206,15 +208,20 @@ class SheetMotion extends ChangeNotifier {
 
 /// A spring that ends at 0 without slowing down first, since nobody sees the
 /// sheet come to rest below the screen.
-class _ExitSimulation extends SpringSimulation {
-  new(double from, double velocity)
-    : super(CSprings.smooth, from, -from * .15 - 20, velocity);
+class _ExitSimulation extends Simulation {
+  new(CSpring spring, double from, double velocity)
+    : _spring = spring.simulate(from, -from * .15 - 20, velocity: velocity);
+
+  final Simulation _spring;
 
   @override
-  double x(double time) => math.max(0, super.x(time));
+  double dx(double time) => _spring.dx(time);
 
   @override
-  bool isDone(double time) => super.x(time) <= 0;
+  double x(double time) => math.max(0, _spring.x(time));
+
+  @override
+  bool isDone(double time) => _spring.x(time) <= 0;
 }
 
 /// Lets one drag move the sheet and scroll the list in it, without lifting the

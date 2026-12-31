@@ -2,37 +2,75 @@
 // ignore_for_file: public_member_api_docs
 
 import 'package:camber/src/components/menu.dart';
-import 'package:camber/src/foundation/colors.dart';
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-CMenuStyle resolveMenuStyle(BuildContext context, CMenuStyle? style) {
+CMenuStyle resolveMenuStyle(
+  BuildContext context, {
+  CMenuStyle? outer,
+  CMenuStyle? own,
+}) {
   final theme = CTheme.of(context);
-  final colors = theme.colors;
-  return theme.resolveStyle(
+  return theme.style(
     CMenuStyle(
-      background: colors.overlay,
-      foreground: colors.foreground,
-      highlight: colors.neutral,
-      radius: theme.radii.xl,
-      padding: 6,
-      itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      itemRadius: theme.radii.xl - 6,
+      panel: const .new(
+        background: .overlay,
+        foreground: .foreground,
+        shadow: .overlay,
+        radius: .lg,
+        padding: .all(6),
+      ),
+      item: .new(
+        // Follows the corners of the panel around it.
+        radius: .all((theme.radius - 6).clamp(0, double.infinity)),
+        padding: EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: theme.scaled(8),
+        ),
+        text: theme.text.base.medium,
+        hovered: const .new(background: .neutral),
+      ),
+      section: theme.text.sm.medium,
       minWidth: 200,
       maxWidth: 320,
       maxHeight: 420,
-      textStyle: theme.typography.base.medium,
-      shadows: theme.shadows.overlay,
     ),
-    style: style,
+    own,
+    const [],
+    outer,
   );
+}
+
+/// What items need to know about the menu or select around them.
+class MenuScope extends InheritedWidget {
+  const new({
+    required this.style,
+    required this.close,
+    required super.child,
+    super.key,
+  });
+
+  final CMenuStyle style;
+  final VoidCallback close;
+
+  static MenuScope of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<MenuScope>();
+    if (scope != null) return scope;
+    throw FlutterError('There is no CMenu around this item.');
+  }
+
+  static CMenuStyle styleOf(BuildContext context) => of(context).style;
+
+  @override
+  bool updateShouldNotify(MenuScope oldWidget) => style != oldWidget.style;
 }
 
 /// The raised surface around the rows of a menu or select.
@@ -67,45 +105,42 @@ class _MenuPanelState extends State<MenuPanel> {
   Widget build(BuildContext context) {
     final style = widget.style;
     final header = widget.header;
-    final radius = style.radius!;
+    final panel = style.panel!;
     return IntrinsicWidth(
-      child: DecoratedBox(
-        decoration: boxShape(
-          radius: radius,
-          color: style.background,
-          shadows: style.shadows,
-        ),
-        child: ClipRSuperellipse(
-          borderRadius: BorderRadius.circular(radius < 0 ? 0 : radius),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ?header,
-              Flexible(
-                child: RawScrollbar(
-                  controller: _scroll,
-                  thickness: 4,
-                  radius: const Radius.circular(2),
-                  crossAxisMargin: 3,
-                  mainAxisMargin: 12,
-                  thumbColor: style.foreground!.withValues(alpha: .2),
-                  child: ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(context)
-                        .copyWith(scrollbars: false),
-                    child: SingleChildScrollView(
-                      controller: _scroll,
-                      padding: EdgeInsets.all(style.padding!),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: widget.children,
-                      ),
+      child: CSurface(
+        style: withoutPadding(panel),
+        clip: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?header,
+            Flexible(
+              child: RawScrollbar(
+                controller: _scroll,
+                thickness: 4,
+                radius: const Radius.circular(2),
+                crossAxisMargin: 3,
+                mainAxisMargin: 12,
+                thumbColor: CLook.resolve(
+                  panel,
+                  CTheme.of(context),
+                ).foreground.withValues(alpha: .2),
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context)
+                      .copyWith(scrollbars: false),
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding: panel.padding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: widget.children,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -140,29 +175,31 @@ void _toEdge({required bool last}) {
 class MenuRow extends StatefulWidget {
   const new({
     required this.style,
-    required this.child,
+    required this.label,
     required this.onPressed,
     this.leading,
     this.description,
     this.trailing,
     this.selected,
-    this.danger = false,
+    this.color,
     this.enabled = true,
     this.expanded,
     this.exclusive = false,
     this.role = SemanticsRole.none,
     this.focusNode,
+    this.highlighted,
+    this.onHighlight,
     super.key,
   });
 
   final CMenuStyle style;
-  final Widget child;
+  final String label;
   final VoidCallback onPressed;
   final Widget? leading;
-  final Widget? description;
+  final String? description;
   final Widget? trailing;
   final bool? selected;
-  final bool danger;
+  final CColor? color;
   final bool enabled;
 
   /// Whether the items below this one are visible, if it has any.
@@ -172,6 +209,10 @@ class MenuRow extends StatefulWidget {
   final bool exclusive;
   final SemanticsRole role;
   final FocusNode? focusNode;
+
+  /// Replaces the focus as the highlight, for when that stays elsewhere.
+  final bool? highlighted;
+  final VoidCallback? onHighlight;
 
   @override
   State<MenuRow> createState() => _MenuRowState();
@@ -191,9 +232,17 @@ class _MenuRowState extends State<MenuRow> {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final style = widget.style;
-    final danger = colors.tone(CColor.danger);
-    final foreground = widget.danger ? danger.softForeground : style.foreground;
+    final color = widget.color;
+    final tone = color == null ? null : colors.tone(color);
+    final item = tone == null
+        ? widget.style.item!
+        : CPartStyle.merge(
+            widget.style.item,
+            .new(
+              foreground: .from(tone.softForeground),
+              hovered: .new(background: .from(tone.soft)),
+            ),
+          )!;
     final leading = widget.leading;
     final description = widget.description;
     final trailing = widget.trailing;
@@ -210,71 +259,66 @@ class _MenuRowState extends State<MenuRow> {
           inMutuallyExclusiveGroup: widget.exclusive ? true : null,
           child: MouseRegion(
             onEnter: (_) {
-              if (widget.enabled) _node.requestFocus();
+              if (!widget.enabled) return;
+              if (widget.highlighted == null) return _node.requestFocus();
+              widget.onHighlight?.call();
             },
-            onExit: (_) => _node.unfocus(),
+            onExit: (_) {
+              if (widget.highlighted == null) _node.unfocus();
+            },
             child: CPressable(
               focusNode: _node,
               onPressed: widget.enabled ? widget.onPressed : null,
               selected: widget.selected,
               button: widget.selected == null,
-              builder: (context, state) => DecoratedBox(
-                decoration: boxShape(
-                  radius: style.itemRadius! < 0 ? 0 : style.itemRadius!,
-                  color: CStateColors.resolve(
-                    (widget.danger ? danger.soft : style.highlight!).withValues(
-                      alpha: 0,
-                    ),
-                    const {},
-                    highlight: (_) =>
-                        widget.danger ? danger.soft : style.highlight,
-                  ).at(hover: state.focus, press: state.press),
+              builder: (context, state) => CSurface(
+                style: item,
+                ring: false,
+                // The Opacity around it fades disabled rows already.
+                state: CPressState(
+                  hover: switch (widget.highlighted) {
+                    null => state.focus,
+                    final highlighted => highlighted ? 1 : 0,
+                  },
+                  focus: state.focus,
+                  press: state.press,
+                  selected: state.selected,
                 ),
-                child: Padding(
-                  padding: style.itemPadding!,
-                  child: IconTheme.merge(
-                    data: IconThemeData(color: foreground, size: 20),
-                    child: Row(
-                      spacing: 10,
-                      children: [
-                        ?leading,
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              DefaultTextStyle(
-                                style: style.textStyle!.copyWith(
-                                  color: foreground,
+                child: IconTheme.merge(
+                  data: const IconThemeData(size: 20),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      ?leading,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(widget.label),
+                            if (description != null)
+                              Text(
+                                description,
+                                style: theme.text.sm.copyWith(
+                                  color: colors.muted,
                                 ),
-                                child: widget.child,
                               ),
-                              if (description != null)
-                                DefaultTextStyle(
-                                  style: theme.typography.sm.copyWith(
-                                    color: colors.muted,
-                                  ),
-                                  child: description,
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
-                        if (trailing != null)
-                          DefaultTextStyle(
-                            style: theme.typography.sm.copyWith(
-                              color: colors.muted,
-                            ),
-                            child: trailing,
-                          ),
-                        if (widget.selected != null)
-                          GlyphIcon(
-                            Glyph.check,
-                            color: selected
-                                ? colors.accent
-                                : const Color(0x00000000),
-                            size: 18,
-                          ),
-                      ],
-                    ),
+                      ),
+                      if (trailing != null)
+                        DefaultTextStyle(
+                          style: theme.text.sm.copyWith(color: colors.muted),
+                          child: trailing,
+                        ),
+                      if (widget.selected != null)
+                        GlyphIcon(
+                          Glyph.check,
+                          color: selected
+                              ? colors.accent
+                              : const Color(0x00000000),
+                          size: 18,
+                        ),
+                    ],
                   ),
                 ),
               ),

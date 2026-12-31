@@ -1,5 +1,12 @@
+import 'package:camber/src/components/button.dart';
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
+import 'package:camber/src/foundation/motion.dart';
+import 'package:camber/src/foundation/transition.dart';
 import 'package:camber/src/foundation/typography.dart';
-import 'package:camber/src/primitives/shape.dart';
+import 'package:camber/src/primitives/barrier_route.dart';
+import 'package:camber/src/primitives/spring_route.dart';
+import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -9,127 +16,114 @@ import 'package:flutter/widgets.dart';
 class CDialogStyle extends CStyle<CDialogStyle> {
   /// Creates a partial style.
   const new({
-    this.background,
-    this.radius,
-    this.padding,
+    this.panel,
+    this.title,
+    this.description,
+    this.barrier,
     this.maxWidth,
-    this.shadows,
   });
 
-  /// The fill.
-  final Color? background;
+  /// The dialog itself.
+  final CPartStyle? panel;
 
-  /// The corner radius.
-  final double? radius;
+  /// The font of the title.
+  final TextStyle? title;
 
-  /// The space around the content.
-  final EdgeInsetsGeometry? padding;
+  /// The font of the description.
+  final TextStyle? description;
+
+  /// The color over the page behind. Set it in the theme, because it is there
+  /// before the dialog is.
+  final CColor? barrier;
 
   /// The width on large screens.
   final double? maxWidth;
 
-  /// The elevation.
-  final List<BoxShadow>? shadows;
+  @override
+  CDialogStyle merge(CDialogStyle closer) => CDialogStyle(
+    panel: CPartStyle.merge(panel, closer.panel),
+    title: title?.merge(closer.title) ?? closer.title,
+    description: description?.merge(closer.description) ?? closer.description,
+    barrier: closer.barrier ?? barrier,
+    maxWidth: closer.maxWidth ?? maxWidth,
+  );
 
   @override
-  CDialogStyle merge(CDialogStyle? other) => other == null
-      ? this
-      : CDialogStyle(
-          background: other.background ?? background,
-          radius: other.radius ?? radius,
-          padding: other.padding ?? padding,
-          maxWidth: other.maxWidth ?? maxWidth,
-          shadows: other.shadows ?? shadows,
-        );
-
-  @override
-  List<Object?> get props => [
-    background,
-    radius,
-    padding,
-    maxWidth,
-    ...?shadows,
-  ];
+  List<Object?> get props => [panel, title, description, barrier, maxWidth];
 }
 
-/// Shows a dialog over the page and returns what it is popped with.
-///
-/// It uses the theme at [context], including scoped overrides, and follows it
-/// if it changes while the dialog is open.
-///
-/// ```dart
-/// final confirmed = await showCDialog<bool>(
-///   context: context,
-///   builder: (context) => CDialog(
-///     title: const Text('Delete this file?'),
-///     actions: [
-///       CButton(
-///         variant: .danger,
-///         onPressed: () => Navigator.pop(context, true),
-///         child: const Text('Delete'),
-///       ),
-///     ],
-///   ),
-/// );
-/// ```
-Future<T?> showCDialog<T>({
-  required BuildContext context,
-  required WidgetBuilder builder,
-  bool dismissible = true,
-  String barrierLabel = 'Dismiss',
-}) {
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  return navigator.push(
-    RawDialogRoute<T>(
-      barrierDismissible: dismissible,
-      barrierLabel: barrierLabel,
-      // Drawn below instead, where it can follow the theme.
-      barrierColor: null,
-      transitionDuration: const Duration(milliseconds: 260),
-      pageBuilder: (context, _, _) => Builder(builder: builder),
-      transitionBuilder: (context, animation, _, child) =>
-          themes.wrap(_DialogTransition(animation: animation, child: child)),
+class _DialogRoute<T> extends RawDialogRoute<T>
+    with SpringRoute<T>, BarrierRoute<T> {
+  new({
+    required this.transition,
+    required this.themes,
+    required super.pageBuilder,
+    super.barrierDismissible,
+    super.barrierLabel,
+    super.barrierColor,
+    super.settings,
+  });
+
+  final CTransition transition;
+  final CapturedThemes themes;
+
+  @override
+  CSpring get spring => transition.spring;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => themes.wrap(
+    _DialogTransition(
+      animation: animation,
+      springAnimation: springAnimation,
+      transition: transition,
+      child: child,
     ),
   );
 }
 
 class _DialogTransition extends StatelessWidget {
-  const new({required this.animation, required this.child});
+  const new({
+    required this.animation,
+    required this.springAnimation,
+    required this.transition,
+    required this.child,
+  });
 
   final Animation<double> animation;
+  final Animation<double> springAnimation;
+  final CTransition transition;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
     return Stack(
       fit: StackFit.expand,
       children: [
         IgnorePointer(
           child: FadeTransition(
             opacity: animation,
-            child: ColoredBox(color: CTheme.of(context).colors.backdrop),
+            child: ColoredBox(
+              color: CTheme.of(context)
+                  .style(const CDialogStyle(barrier: CColor.backdrop))
+                  .barrier!
+                  .of(context),
+            ),
           ),
         ),
-        FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: still
-                ? const AlwaysStoppedAnimation(1)
-                : Tween<double>(begin: .95, end: 1).animate(curved),
-            child: SafeArea(
-              child: AnimatedPadding(
-                duration: const Duration(milliseconds: 120),
-                padding:
-                    MediaQuery.viewInsetsOf(context) + const EdgeInsets.all(20),
-                child: Center(child: child),
-              ),
+        transition.build(
+          context,
+          springAnimation,
+          SafeArea(
+            child: AnimatedPadding(
+              duration: const Duration(milliseconds: 120),
+              padding:
+                  MediaQuery.viewInsetsOf(context) + const EdgeInsets.all(20),
+              child: Center(child: child),
             ),
           ),
         ),
@@ -138,9 +132,22 @@ class _DialogTransition extends StatelessWidget {
   }
 }
 
-/// The content of a dialog. Show it with [showCDialog].
+/// A question or a short task, on top of the page.
+///
+/// ```dart
+/// if (await CDialog.confirm(context, title: 'Delete this file?')) delete();
+///
+/// CDialog.show<void>(
+///   context,
+///   builder: (context) => CDialog(
+///     title: 'Rename',
+///     child: CTextField(label: 'Name', controller: name),
+///     actions: [CButton('Save', onPressed: () => Navigator.pop(context))],
+///   ),
+/// );
+/// ```
 class CDialog extends StatelessWidget {
-  /// Creates a dialog.
+  /// Creates the content. Open it with [show].
   const new({
     this.title,
     this.description,
@@ -150,11 +157,81 @@ class CDialog extends StatelessWidget {
     super.key,
   });
 
+  /// Opens a dialog and returns what it is popped with.
+  ///
+  /// It uses the theme at [context], including the parts of it that a [CTheme]
+  /// changes, and follows it while the dialog is open.
+  ///
+  /// Pass a [transition] to change how it arrives. `CMotion.dialog` in the
+  /// theme changes all of them.
+  static Future<T?> show<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    CTransition? transition,
+    bool dismissible = true,
+    RouteSettings? routeSettings,
+  }) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    return navigator.push(
+      _DialogRoute<T>(
+        transition: transition ?? motionOf(context).dialog,
+        barrierDismissible: dismissible,
+        barrierLabel: CLabels.of(context).dismiss,
+        // Drawn below instead, where it can follow the theme.
+        barrierColor: null,
+        settings: routeSettings,
+        pageBuilder: (context, _, _) => Builder(builder: builder),
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+      ),
+    );
+  }
+
+  /// Asks something, and returns whether the user agreed.
+  ///
+  /// ```dart
+  /// final delete = await CDialog.confirm(
+  ///   context,
+  ///   title: 'Delete this file?',
+  ///   description: 'You can not undo this.',
+  ///   confirm: 'Delete',
+  ///   color: .danger,
+  /// );
+  /// ```
+  static Future<bool> confirm(
+    BuildContext context, {
+    required String title,
+    String? description,
+    String? confirm,
+    String? cancel,
+    CColor? color,
+  }) async {
+    final agreed = await show<bool>(
+      context,
+      builder: (context) => CDialog(
+        title: title,
+        description: description,
+        actions: [
+          CButton(
+            cancel ?? CLabels.of(context).cancel,
+            variant: CVariant.soft,
+            onPressed: () => Navigator.pop(context, false),
+          ),
+          CButton(
+            confirm ?? CLabels.of(context).ok,
+            color: color,
+            onPressed: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+    return agreed ?? false;
+  }
+
   /// What the dialog is about.
-  final Widget? title;
+  final String? title;
 
   /// More detail.
-  final Widget? description;
+  final String? description;
 
   /// Any other content. It scrolls if it doesn't fit.
   final Widget? child;
@@ -169,20 +246,25 @@ class CDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final style = theme.resolveStyle(
+    final style = theme.style(
       CDialogStyle(
-        background: colors.overlay,
-        radius: theme.radii.xl,
-        padding: const EdgeInsets.all(20),
+        panel: .new(
+          background: .overlay,
+          foreground: .foreground,
+          shadow: .overlay,
+          radius: .lg,
+          padding: const .all(20),
+          text: theme.text.base,
+        ),
+        title: theme.text.lg.medium,
+        description: theme.text.base,
         maxWidth: 420,
-        shadows: theme.shadows.overlay,
       ),
-      style: this.style,
+      this.style,
     );
     final title = this.title;
     final description = this.description;
     final child = this.child;
-    final body = theme.typography.base;
 
     return Semantics(
       scopesRoute: true,
@@ -190,57 +272,41 @@ class CDialog extends StatelessWidget {
       explicitChildNodes: true,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: style.maxWidth!),
-        child: DecoratedBox(
-          decoration: boxShape(
-            radius: style.radius!,
-            color: style.background,
-            shadows: style.shadows,
-          ),
-          child: DefaultTextStyle(
-            style: body.copyWith(color: colors.foreground),
-            child: IconTheme.merge(
-              data: IconThemeData(color: colors.foreground, size: 20),
-              child: Padding(
-                padding: style.padding!,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (title != null)
-                      DefaultTextStyle(
-                        style: theme.typography.lg.medium.copyWith(
-                          color: colors.foreground,
-                        ),
-                        child: title,
-                      ),
-                    if (description != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: DefaultTextStyle(
-                          style: body.copyWith(color: colors.muted),
-                          child: description,
-                        ),
-                      ),
-                    if (child != null)
-                      Flexible(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: child,
-                        ),
-                      ),
-                    if (actions.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 20),
-                        child: Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: actions,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+        child: CSurface(
+          style: style.panel!,
+          child: IconTheme.merge(
+            data: const IconThemeData(size: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (title != null) Text(title, style: style.title),
+                if (description != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      description,
+                      style: style.description!.copyWith(color: colors.muted),
+                    ),
+                  ),
+                if (child != null)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: child,
+                    ),
+                  ),
+                if (actions.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: actions,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

@@ -1,28 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:camber/src/foundation/motion.dart';
+import 'package:camber/src/foundation/transition.dart';
+import 'package:camber/src/primitives/spring_route.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-
-/// How a page comes in and leaves.
-enum CPageTransition {
-  /// [slide] on iOS, [rise] on Android, and [fade] everywhere else.
-  adaptive,
-
-  /// Slides in from the side and pushes the previous page back. Swiping from
-  /// the edge of the screen goes back.
-  slide,
-
-  /// Fades in while moving up a little. Follows the back gesture of Android.
-  rise,
-
-  /// Only fades.
-  fade,
-}
 
 /// A page that comes in the way users of each platform expect.
 ///
@@ -30,19 +15,16 @@ enum CPageTransition {
 /// Navigator.push(context, CPageRoute(builder: (context) => const Details()));
 /// ```
 ///
-/// To use it for named routes and the home page as well, pass [CPageRoute.from]
-/// to your app:
-///
-/// ```dart
-/// WidgetsApp(pageRouteBuilder: CPageRoute.from);
-/// ```
+/// `CApp` also uses it for named routes and the home page. In a [WidgetsApp] of
+/// your own, pass [CPageRoute.from] as the `pageRouteBuilder`.
 ///
 /// For routers with a list of pages, such as go_router, use [CPage].
-class CPageRoute<T> extends PageRoute<T> with _CPageRouteMixin<T> {
+class CPageRoute<T> extends PageRoute<T>
+    with SpringRoute<T>, _CPageRouteMixin<T> {
   /// Creates a route.
   new({
     required this.builder,
-    this.transition = CPageTransition.adaptive,
+    this.transition,
     this.maintainState = true,
     super.settings,
     super.fullscreenDialog,
@@ -55,8 +37,10 @@ class CPageRoute<T> extends PageRoute<T> with _CPageRouteMixin<T> {
   /// Builds the page.
   final WidgetBuilder builder;
 
+  /// How the page comes in and leaves. By default, `CMotion.page` in the theme
+  /// decides.
   @override
-  final CPageTransition transition;
+  final CTransition? transition;
 
   @override
   final bool maintainState;
@@ -70,7 +54,7 @@ class CPage<T> extends Page<T> {
   /// Creates a page.
   const new({
     required this.child,
-    this.transition = CPageTransition.adaptive,
+    this.transition,
     this.maintainState = true,
     this.fullscreenDialog = false,
     super.key,
@@ -84,8 +68,9 @@ class CPage<T> extends Page<T> {
   /// The content.
   final Widget child;
 
-  /// How the page comes in and leaves.
-  final CPageTransition transition;
+  /// How the page comes in and leaves. By default, `CMotion.page` in the theme
+  /// decides.
+  final CTransition? transition;
 
   /// See [ModalRoute.maintainState].
   final bool maintainState;
@@ -97,13 +82,14 @@ class CPage<T> extends Page<T> {
   Route<T> createRoute(BuildContext context) => _PageBasedRoute<T>(this);
 }
 
-class _PageBasedRoute<T> extends PageRoute<T> with _CPageRouteMixin<T> {
+class _PageBasedRoute<T> extends PageRoute<T>
+    with SpringRoute<T>, _CPageRouteMixin<T> {
   new(CPage<T> page) : super(settings: page);
 
   CPage<T> get _page => settings as CPage<T>;
 
   @override
-  CPageTransition get transition => _page.transition;
+  CTransition? get transition => _page.transition;
 
   @override
   bool get maintainState => _page.maintainState;
@@ -115,26 +101,29 @@ class _PageBasedRoute<T> extends PageRoute<T> with _CPageRouteMixin<T> {
   Widget buildContent(BuildContext context) => _page.child;
 }
 
-mixin _CPageRouteMixin<T> on PageRoute<T> {
-  CPageTransition get transition;
+mixin _CPageRouteMixin<T> on PageRoute<T>, SpringRoute<T> {
+  CTransition? get transition;
 
   Widget buildContent(BuildContext context);
-
-  /// The speed the page was let go with, in screen widths per second.
-  double _velocity = 0;
 
   bool get _still =>
       MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false;
 
-  CPageTransition get _transition => switch (transition) {
-    _ when _still => CPageTransition.fade,
-    CPageTransition.adaptive => switch (defaultTargetPlatform) {
-      TargetPlatform.iOS => CPageTransition.slide,
-      TargetPlatform.android => CPageTransition.rise,
-      _ => CPageTransition.fade,
-    },
-    final transition => transition,
-  };
+  CTransition get _transition {
+    final wanted = transition ?? motionOf(navigator!.context).page;
+    return _still
+        ? CTransition.fade
+        : wanted != CTransition.adaptive
+        ? wanted
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.iOS => CTransition.slide,
+            TargetPlatform.android => CTransition.rise,
+            _ => CTransition.fade,
+          };
+  }
+
+  @override
+  CSpring get spring => _transition.spring;
 
   @override
   Color? get barrierColor => null;
@@ -151,22 +140,6 @@ mixin _CPageRouteMixin<T> on PageRoute<T> {
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) =>
       nextRoute is _CPageRouteMixin && !nextRoute.fullscreenDialog;
-
-  @override
-  Simulation? createSimulation({required bool forward}) {
-    if (_transition != CPageTransition.slide) return null;
-    final velocity = _velocity;
-    _velocity = 0;
-    return SpringSimulation(
-      CSprings.smooth,
-      controller!.value,
-      forward ? 1 : 0,
-      velocity,
-      // A pixel or less isn't worth waiting for.
-      tolerance: const Tolerance(velocity: .01),
-      snapToEnd: true,
-    );
-  }
 
   @override
   Widget buildPage(
@@ -186,18 +159,18 @@ mixin _CPageRouteMixin<T> on PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final page = switch (_transition) {
-      CPageTransition.slide => _SlideTransition(
-        animation: animation,
-        vertical: fullscreenDialog,
-        child: fullscreenDialog ? child : _EdgeSwipe(route: this, child: child),
-      ),
-      CPageTransition.rise => _RiseTransition(route: this, child: child),
-      _ => FadeTransition(
-        opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
-        child: child,
-      ),
-    };
+    final transition = _transition;
+    final page = transition == CTransition.slide
+        ? _SlideTransition(
+            animation: animation,
+            vertical: fullscreenDialog,
+            child: fullscreenDialog
+                ? child
+                : _EdgeSwipe(route: this, child: child),
+          )
+        : transition == CTransition.rise
+        ? _RiseTransition(route: this, child: child)
+        : transition.build(context, springAnimation, child);
     // How this page makes room is up to the one that covers it.
     return _Covered(animation: secondaryAnimation, route: this, child: page);
   }
@@ -215,7 +188,7 @@ mixin _CPageRouteMixin<T> on PageRoute<T> {
         : velocity.abs() > 1
         ? velocity < 0
         : controller.value > .5;
-    _velocity = -velocity;
+    releaseVelocity = -velocity;
     if (stays) {
       controller.animateWith(createSimulation(forward: true)!);
     } else if (isCurrent) {
@@ -283,7 +256,7 @@ class _Covered extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (route._transition != CPageTransition.slide) return child;
+    if (route._transition != CTransition.slide) return child;
     final colors = CTheme.of(context).colors;
     return SlideTransition(
       position: animation.drive(
@@ -447,13 +420,10 @@ class _RiseTransitionState extends State<_RiseTransition>
     final animation = _route.animation!;
     final back = Curves.easeOut.transform(_back ?? 0);
     return FadeTransition(
-      opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+      opacity: animation,
       child: SlideTransition(
         position: animation.drive(
-          Tween(
-            begin: Offset(0, _back == null ? .04 : 0),
-            end: Offset.zero,
-          ).chain(CurveTween(curve: Curves.easeOutCubic)),
+          Tween(begin: Offset(0, _back == null ? .04 : 0), end: Offset.zero),
         ),
         // Goes back by itself when the gesture is cancelled.
         child: TweenAnimationBuilder<double>(
