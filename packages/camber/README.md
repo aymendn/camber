@@ -155,6 +155,46 @@ final accepted = await CSheet.show<bool>(
 
 `detents` are the heights a sheet rests at. Lists inside move together with it.
 
+## Commands and previews
+
+Use an enum or another application type for command values. Dismissing the palette returns null.
+
+```dart
+final action = await CCommandPalette.show<String>(
+  context,
+  commands: const [
+    CCommand('new', 'New document', keywords: ['file']),
+    CCommand('save', 'Save changes'),
+  ],
+);
+```
+
+`CHoverCard(child: avatar, content: (context) => profile)` opens on hover, focus or long press. Use `CAvatarGroup(children: avatars, maxVisible: 3)` to show three portraits and the remaining count.
+
+## Editing and arranging content
+
+```dart
+CChipInput(value: tags, onChanged: (next) => setState(() => tags = next))
+CColorPicker(value: color, onChanged: (next) => setState(() => color = next))
+```
+
+Enter or a comma adds a tag. Backspace removes the last tag when the draft is empty. Set `showAlpha: true` to edit opacity.
+
+```dart
+CSortableList<String>(
+  items: chapters,
+  itemKey: ValueKey.new,
+  itemBuilder: (_, title) => CCard(title: title),
+  onChanged: (next) => setState(() => chapters = next),
+)
+```
+
+Give each row a stable, unique key. Use `shrinkWrap: true` for a short list inside a scrolling page.
+
+`CResizablePanels(first: files, second: editor, initialFraction: .3)` gives the first pane 30% of the available space. Give the split a bounded width and height. Pass `fraction` and `onChanged` to store the split yourself.
+
+Use `CTimeline(items: events)` with a `CTimelineItem` for each event. Add a timestamp with `trailing` and custom content with `child`.
+
 ## Motion
 
 ```dart

@@ -188,6 +188,7 @@ Read the page of a component before you use it for the first time. Each has samp
 **Actions**
 
 - [Button](references/button.md): Use a button to run an action, such as saving a draft or opening a dialog.
+- [Command palette](references/command-palette.md): Find an action by name or keyword and run it from the keyboard.
 
 **Forms**
 
@@ -202,6 +203,8 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Number field](references/number-field.md): Enter a number directly or adjust it with step buttons.
 - [Autocomplete](references/autocomplete.md): Suggest options while people type, and still accept any text.
 - [Toggle group](references/toggle-group.md): A row of buttons that stay on, in any combination.
+- [Color picker](references/color-picker.md): Choose a color by hue, saturation and brightness, with optional opacity.
+- [Chip input](references/chip-input.md): Turn typed or pasted text into removable tags.
 
 **Dates**
 
@@ -216,11 +219,13 @@ Read the page of a component before you use it for the first time. Each has samp
 - [App bar](references/app-bar.md): Give a page a title, a way back and a place for common actions.
 - [Navigation bar](references/navigation-bar.md): Switch between two to five top-level sections of an app.
 - [Sidebar](references/sidebar.md): The navigation of an app on large screens.
+- [Resizable panels](references/resizable-panels.md): Let people divide space between two panes by dragging a divider.
 
 **Gestures**
 
 - [Pull to refresh](references/pull-to-refresh.md): Reload a vertical scroll view by pulling down at the top.
 - [Swipe actions](references/swipe-actions.md): Reveal row actions with a horizontal swipe.
+- [Sortable list](references/sortable-list.md): Drag rows into a new order and get the updated list.
 
 **Navigation**
 
@@ -239,6 +244,7 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Popover](references/popover.md): Attach extra information or a small form to a trigger.
 - [Tooltip](references/tooltip.md): Explain an unfamiliar control on hover, keyboard focus or long press.
 - [Drawer](references/drawer.md): Open a panel from the side of the screen.
+- [Hover card](references/hover-card.md): Preview a person, link or other item on hover, focus or long press.
 
 **Display**
 
@@ -252,6 +258,8 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Table](references/table.md): Show rows of data that can be sorted, selected and opened.
 - [Tree](references/tree.md): Show rows inside of rows, such as files in folders.
 - [Carousel](references/carousel.md): Swipe through slides, one at a time.
+- [Timeline](references/timeline.md): Show events in sequence with markers, timestamps and details.
+- [Avatar group](references/avatar-group.md): Show overlapping portraits and a count of the people left out.
 
 **Feedback**
 

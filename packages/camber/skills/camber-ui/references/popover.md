@@ -36,6 +36,7 @@ Creates a popover.
 | `side`<br>`CSide` | `CSide.bottom` | Which side to open on, if there is room. |
 | `align`<br>`CAlign` | `CAlign.center` | How the popover lines up with the button. |
 | `gap`<br>`double` | `8` | The space between the button and the popover. |
+| `takesFocus`<br>`bool` | `true` | Move keyboard focus into the panel when opened. |
 | `style`<br>`CPopoverStyle?` | `null` | Changes the look of this popover only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
