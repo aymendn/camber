@@ -11,29 +11,50 @@ demo: 0
 
 ```dart
 CMenu(
-  builder: (_, menu) => CButton(
-    onPressed: menu.toggle,
-    child: const Text('Options'),
-  ),
   items: [
-    CMenuItem(onPressed: rename, child: const Text('Rename')),
-    CMenuItem(onPressed: delete, danger: true,
-      child: const Text('Delete')),
+    CMenuItem('Rename', onPressed: rename),
+    CMenuItem('Delete', color: .danger, onPressed: delete),
   ],
+  builder: (context, menu) => CButton('Options', onPressed: menu.toggle),
 )
 ```
 
 ## Organize actions
 
-Use `CMenuSection` for titled groups, `CMenuSeparator` for a break and `CSubmenu` for related choices. Set `onPressed: null` for an unavailable command.
+```dart
+CMenuSection('Sort by', [
+  CMenuItem('Name', selected: byName, onPressed: sortByName),
+  CMenuItem('Date', selected: !byName, onPressed: sortByDate),
+])
+```
+
+`CMenuSection` titles a group, `CMenuSeparator` draws a line and `CSubmenu` holds related choices. Set `onPressed: null` for an unavailable command.
 
 ## Keep a choice open
 
 Use `selected` and `closeOnPress: false` for a toggle. Keep the trigger focusable so people can open the menu from the keyboard.
 
+## Open it with a right click
+
+`CContextMenu` opens at the pointer, or after holding a finger on its child. It takes the same items:
+
+```dart
+CContextMenu(
+  items: [
+    CMenuItem('Open', onPressed: open),
+    CMenuItem('Delete', color: .danger, onPressed: delete),
+  ],
+  child: FileCard(file),
+)
+```
+
+Nobody sees that it is there, so offer the same actions somewhere else too.
+
 ## API
 
 <Api name="CMenu"/>
+
+<Api name="CContextMenu"/>
 
 <Api name="CMenuItem"/>
 

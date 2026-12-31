@@ -56,9 +56,14 @@ const _accents = {
 };
 
 const themeCode = '''
-themes.mode = CThemeMode.light;
-themes.theme = CThemeFamily.accent(const Color(0xFF2954F5))
-    .map((t) => t.copyWith(radii: const CRadii(8)));''';
+CApp(
+  mode: .light,
+  theme: const CThemeData(
+    accent: .new(0xFF2954F5),
+    radius: 24,
+  ),
+  home: const HomePage(),
+)''';
 
 class ThemeControls extends StatelessComponent {
   const new({super.key});
@@ -79,14 +84,14 @@ class ThemeControls extends StatelessComponent {
     ]),
     const label([
       .text('Radius '),
-      span(id: 'amount', [.text('8')]),
+      span(id: 'amount', [.text('24')]),
       .element(
         tag: 'input',
         attributes: {
           'type': 'range',
           'min': '0',
-          'max': '12',
-          'value': '8',
+          'max': '36',
+          'value': '24',
           'aria-label': 'Corner radius',
         },
       ),

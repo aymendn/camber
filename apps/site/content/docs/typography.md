@@ -10,22 +10,29 @@ description: "Use the theme’s type scale to keep text sizes and line heights c
 `xs`, `sm`, `base`, `lg`, `xl` and `xxl` use 12, 14, 16, 18, 24 and 34 logical pixels. The styles inherit color. Add `.medium` or `.semibold` for emphasis.
 
 ```dart
-Text('Billing', style: CTheme.of(context).typography.xl.semibold)
+Text('Billing', style: context.text.xl.semibold)
 ```
 
-## Supply a font
+## Use your own font
 
-Native iOS and macOS apps use the system font. Other platforms, including the web, use the bundled Inter family.
-
-Declare your family and assets under `flutter.fonts` in the app’s `pubspec.yaml`. Use the same family name in `CTypography`. Include the weights you use, and add fallback families for scripts your primary font lacks.
+Declare the font under `flutter.fonts` in the app’s `pubspec.yaml`, and use its name in the theme:
 
 ```dart
-themes.theme = themes.theme.map((t) => t.copyWith(
-  typography: const CTypography(
-    fontFamily: 'Brand Sans',
-    fontFamilyFallback: ['Noto Sans'],
-  ),
-));
+const CThemeData(
+  font: 'Brand Sans',
+  headingFont: 'Brand Display',
+  codeFont: 'Brand Mono',
+)
+```
+
+Without a font, iOS and macOS apps use the system font. Other platforms, including the web, use Inter, which comes with the package.
+
+## Change a size
+
+```dart
+const CThemeData(
+  typography: .new(xl: TextStyle(fontSize: 28, letterSpacing: -.5)),
+)
 ```
 
 Test long labels with larger system text before fixing a container’s height.

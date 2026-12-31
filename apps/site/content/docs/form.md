@@ -1,0 +1,66 @@
+---
+title: Form
+group: Forms
+order: 0
+description: "Check a group of fields together and submit them once they are valid."
+example: form
+demo: 0
+---
+
+## Usage
+
+```dart
+CForm(
+  onSubmit: () => api.signUp(email, password),
+  child: Column(
+    spacing: 16,
+    children: [
+      CTextField(
+        label: 'Email',
+        validator: CValidators.email(),
+        onChanged: (value) => email = value,
+      ),
+      CTextField.password(
+        validator: CValidators.minLength(8),
+        onChanged: (value) => password = value,
+      ),
+      const CButton.submit('Create account'),
+    ],
+  ),
+)
+```
+
+Fields say what is wrong after the first try, then keep up while the user types. The first one with a problem gets the focus. The button shows progress until `onSubmit` is done.
+
+## Check values
+
+`CValidators` has `required`, `email`, `minLength` and `pattern`, each with an optional message. Combine them with `all`. A validator is a function that returns what is wrong, or `null`:
+
+```dart
+CNumberField(
+  label: 'Guests',
+  value: guests,
+  validator: (int? value) => value! > 8 ? 'We have eight seats' : null,
+  onChanged: (value) => setState(() => guests = value),
+)
+```
+
+Every field takes one, also selects, checkboxes, radios and dates.
+
+## Show errors from a server
+
+Set `error` on the field. It stays until you remove it.
+
+## Submit from elsewhere
+
+Pass a `CFormController` and call `submit`, `validate` or `reset`.
+
+## Add your own field
+
+Wrap any widget in a `CFormField`. Its builder receives the error to show.
+
+## API
+
+<Api name="CForm"/>
+
+<Api name="CFormField"/>

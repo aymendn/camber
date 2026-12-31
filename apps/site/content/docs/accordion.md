@@ -13,7 +13,7 @@ demo: 0
 const CAccordion(
   items: [
     CAccordionItem(
-      title: Text('When will it arrive?'),
+      'When will it arrive?',
       child: Text('Allow two business days.'),
     ),
   ],
@@ -23,6 +23,10 @@ const CAccordion(
 ## Start expanded
 
 Set `initiallyOpen: const {0}` to show the first item. Use `multiple: true` to keep several sections open.
+
+## Choose the look
+
+`.plain` separates items with lines. `variant: .surface` puts them on a card.
 
 ## Track changes
 

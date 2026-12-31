@@ -9,9 +9,21 @@ demo: 0
 
 ## Usage
 
+A [scaffold](docs/scaffold/) has it built in:
+
+```dart
+CScaffold.list(
+  title: 'Inbox',
+  onRefresh: loadMail,
+  itemCount: mail.length,
+  itemBuilder: (context, i) => CListItem(mail[i].subject),
+)
+```
+
+Around any other scroll view, use `CRefresh`:
+
 ```dart
 CRefresh(
-  controller: refresh,
   onRefresh: loadMail,
   child: ListView(children: messages),
 )
@@ -19,11 +31,11 @@ CRefresh(
 
 ## Finish the refresh
 
-Return a `Future<void>` that completes after loading and updating the content. The scroll view can hold less than a screen of rows.
+Return a future that completes after loading and updating the content. The scroll view can hold less than a screen of rows.
 
 ## Provide a keyboard action
 
-Keep a `CRefreshController` in state and wire a button to `refresh.refresh`. Calls during a refresh join the same operation. Localize `semanticLabel`.
+Keep a `CRefreshController` in state, pass it as `controller` and call `refresh` from a button. Calls during a refresh join the same operation.
 
 ## API
 

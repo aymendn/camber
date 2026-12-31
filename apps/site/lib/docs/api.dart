@@ -13,7 +13,7 @@ class Api {
       if (file.path.endsWith('.dart')) _read(file);
     }
     // Follow super parameters such as Page.key and PageRoute.settings.
-    for (final file in ['framework', 'navigator', 'pages', 'routes']) {
+    for (final file in ['form', 'framework', 'navigator', 'pages', 'routes']) {
       final uri = Uri.parse('package:flutter/src/widgets/$file.dart');
       _read(File.fromUri(Isolate.resolvePackageUriSync(uri)!));
     }

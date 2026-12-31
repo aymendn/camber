@@ -11,24 +11,22 @@ demo: 0
 
 ```dart
 const CAlert(
+  'Storage nearly full',
+  description: 'Free up space to upload files.',
   color: .warning,
-  title: Text('Storage nearly full'),
-  description: Text('Free up space to upload files.'),
 )
 ```
 
 ## Explain the condition
 
-Name the problem in `title` and put the next step in `description`. Include the meaning in words so it survives without color.
+Name the problem in the title and put the next step in `description`. `color` picks a fitting icon. Include the meaning in words so it survives without color.
 
 ## Offer a fix
 
-Pass a button to `action` for an immediate remedy. Remove the alert when the underlying condition clears.
+Pass a button to `trailing` for an immediate remedy. Remove the alert when the underlying condition clears.
 
 ## API
 
 <Api name="CAlert"/>
-
-<Api name="CColor"/>
 
 <Api name="CAlertStyle"/>

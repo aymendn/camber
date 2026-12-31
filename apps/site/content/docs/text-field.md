@@ -14,9 +14,21 @@ CTextField(
   label: 'Email',
   placeholder: 'name@example.com',
   keyboardType: TextInputType.emailAddress,
-  onChanged: updateEmail,
+  onChanged: (value) => email = value,
 )
 ```
+
+## Ready-made fields
+
+```dart
+CTextField.password(onChanged: (value) => password = value)
+```
+
+```dart
+CTextField.search(placeholder: 'Search orders', onChanged: filter)
+```
+
+The password has a button to show it, and the search one to clear it.
 
 ## Make a text area
 
@@ -27,19 +39,20 @@ const CTextField(
   label: 'Delivery instructions',
   minLines: 2,
   maxLines: 6,
+  maxLength: 500,
 )
 ```
 
 ## Validate and edit
 
-Set `error` to explain how to fix invalid input. It replaces `description`, so keep the field’s name in `label`. Use `readOnly` for text people may select without editing.
+In a [form](docs/form/), set `validator`. Elsewhere, set `error` to explain how to fix the input. It replaces `description`, so keep the field’s name in `label`.
 
-Pass a `TextEditingController` when you need to set or clear the text from outside. Create it once in state and dispose it when the screen closes.
+Start with `initialValue`. Pass a `TextEditingController` only when you need to change the text from outside.
 
 ## API
 
 <Api name="CTextField"/>
 
-<Api name="CTextFieldVariant"/>
+<Api name="CFieldVariant"/>
 
-<Api name="CTextFieldStyle"/>
+<Api name="CFieldStyle"/>

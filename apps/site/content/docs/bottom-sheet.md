@@ -10,41 +10,44 @@ demo: 0
 ## Usage
 
 ```dart
-final saved = await showCSheet<bool>(
-  context: context,
+final saved = await CSheet.show<bool>(
+  context,
   builder: (context) => CSheet(
-    title: const Text('Save this address?'),
-    closeButton: true,
+    title: 'Save this address?',
     actions: [
-      CButton(
-        onPressed: () => Navigator.pop(context, true),
-        child: const Text('Save address'),
-      ),
+      CButton('Save address', onPressed: () => Navigator.pop(context, true)),
     ],
   ),
 );
 ```
 
-The function pushes a route on the root navigator and follows the theme where you called it. Check `saved == true` before writing changes. A dismissal without a result returns `null`.
+It opens above every other page and follows the theme where you called it. Without a choice, the result is `null`.
 
 ## Pick resting heights
 
-A detent is a height where the sheet can stop. List them smallest first. The default `.fit` measures the content. Use `.peek` for just the header and actions, `.height(280)` for logical pixels or `.fraction(1)` for the available height below the status bar. `initialDetent` is a zero-based index.
+`detents` are the heights where the sheet can stop, smallest first:
+
+- `.fit` is as tall as the content, and the default.
+- `.peek` shows just the header and actions.
+- `.height(280)` is in logical pixels.
+- `.fraction(.5)` is half of the space below the status bar.
+
+`initialDetent` is the index of the one it opens at.
 
 ## Scroll a long list
 
-`CSheet` pins the header and actions and scrolls a plain child automatically. For a list that already scrolls, set `childScrolls` and leave its controller unset. A single drag can then expand the panel and continue through the list.
+`CSheet` pins the header and actions and scrolls its child. For a child that already scrolls, set `childScrolls` and don’t give it a controller. One drag then expands the sheet and continues through the list.
 
 ```dart
-showCSheet<void>(
-  context: context,
+CSheet.show<void>(
+  context,
   detents: const [.fraction(.5), .fraction(1)],
   builder: (context) => CSheet(
-    title: const Text('Stops'),
+    title: 'Stops',
     childScrolls: true,
     child: ListView.builder(
       itemCount: 50,
-      itemBuilder: (_, i) => Text('Stop ${i + 1}'),
+      itemBuilder: (context, i) => CListItem('Stop ${i + 1}'),
     ),
   ),
 );
@@ -52,28 +55,26 @@ showCSheet<void>(
 
 ## Move the sheet from code
 
-Inside the builder, call `CSheetController.of(context).animateTo(1)` from a button to expand to the second detent. Use `onDetentChanged` to track the chosen index. For external control, create a `CSheetController`, pass it as `controller` and dispose it with its owner.
+Inside the builder, call `CSheetController.of(context).animateTo(1)` to go to the second height. Use `onDetentChanged` to follow along. From outside, create a `CSheetController`, pass it as `controller` and dispose it with its owner.
 
 ## Control dismissal
 
-`draggable: false` stops dragging. `dismissible: false` prevents dismissal by swiping down, tapping outside or going back. Provide a button that calls `Navigator.pop` in that case. With multiple stops, the handle also works as a button. Localize `grabberLabel`, `barrierLabel` and the sheet’s `closeLabel`.
+`draggable: false` stops dragging. `dismissible: false` prevents closing by swiping down, tapping outside or going back, so give the sheet a button that does.
 
 ## Keep the background usable
 
-Use `barrier: .none` over an interactive map. The default `.dim` darkens the background and `.blur` softens it. `variant: .floating` adds space around the sheet.
+Use `barrier: .none` over an interactive map. `.dim` darkens the background and `.blur` softens it. `variant: .floating` puts space around the sheet.
 
 ## API
 
-<Api name="showCSheet"/>
-
 <Api name="CSheet"/>
-
-<Api name="CSheetRoute"/>
 
 <Api name="CDetent"/>
 
 <Api name="CSheetVariant"/>
 
 <Api name="CSheetBarrier"/>
+
+<Api name="CSheetRoute"/>
 
 <Api name="CSheetStyle"/>

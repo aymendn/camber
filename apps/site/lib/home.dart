@@ -28,24 +28,16 @@ const _links = [
   ]),
 ];
 
-const _dependency =
-    '''
-dependencies:
-  camber:
-    git:
-      url: $_repo.git
-      path: packages/camber''';
-
-const _setup = '''
-final themes = CThemeController();
-
-WidgetsApp(
-  color: const Color(0xFF0A0A0B),
-  pageRouteBuilder: CPageRoute.from,
-  builder: (context, child) =>
-      CThemeRoot(controller: themes, child: child!),
-  home: const Home(),
-)''';
+/// The shortest app, also checked by a test.
+const setupCode = '''
+void main() => runApp(
+  CApp(
+    home: CScaffold(
+      title: 'Hello',
+      children: [CButton('Save', onPressed: save)],
+    ),
+  ),
+);''';
 
 class Home extends StatelessComponent {
   const new({super.key});
@@ -95,7 +87,9 @@ class Home extends StatelessComponent {
             div([
               h2([.text('Make it yours')]),
               p([
-                .text('Change the accent, corners or mode across every card.'),
+                .text(
+                  'One value for the accent or the corners changes every card.',
+                ),
               ]),
             ]),
             pre([
@@ -133,21 +127,20 @@ class Home extends StatelessComponent {
             h2([.text('Get started')]),
             p([
               .text(
-                'Camber is in early development and isn’t on pub.dev yet. '
-                'Expect breaking changes.',
+                'Camber is in early development, so expect breaking changes.',
               ),
             ]),
             div(classes: 'pair', [
               div([
-                h3([.text('Add Camber to pubspec.yaml')]),
+                h3([.text('Add Camber to your app')]),
                 pre([
-                  code([.text(_dependency)]),
+                  code([.text('flutter pub add camber')]),
                 ]),
               ]),
               div([
-                h3([.text('Wrap your navigator in CThemeRoot')]),
+                h3([.text('Start with a page')]),
                 pre([
-                  code([.text(_setup)]),
+                  code([.text(setupCode)]),
                 ]),
               ]),
             ]),

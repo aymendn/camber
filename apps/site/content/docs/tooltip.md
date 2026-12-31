@@ -11,13 +11,9 @@ demo: 0
 
 ```dart
 CTooltip(
-  message: 'Archive',
+  'Archive',
   excludeFromSemantics: true,
-  child: CButton.icon(
-    semanticLabel: 'Archive',
-    icon: archiveIcon,
-    onPressed: archive,
-  ),
+  child: CButton.icon(archiveIcon, label: 'Archive', onPressed: archive),
 )
 ```
 

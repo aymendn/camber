@@ -11,9 +11,9 @@ demo: 0
 
 ```dart
 CCheckbox(
-  label: const Text('Include receipts'),
+  label: 'Include receipts',
   value: receipts,
-  onChanged: (v) => setState(() => receipts = v),
+  onChanged: (value) => setState(() => receipts = value),
 )
 ```
 
@@ -21,9 +21,20 @@ CCheckbox(
 
 For a “Select all” row, derive `value` from the children. Pass `true` when all are selected, `false` when none are selected and `null` for a mixed group. The callback receives a boolean.
 
-## Explain errors
+## Require an answer
 
-Set `invalid` and put the correction in `description`. Supply `semanticLabel` when the box has no visible label. A null `onChanged` disables the control.
+Inside of a [form](docs/form/), use a validator. Outside of one, set `error`.
+
+```dart
+CCheckbox(
+  label: 'I agree to the terms',
+  value: agreed,
+  validator: CValidators.required(),
+  onChanged: (value) => setState(() => agreed = value),
+)
+```
+
+Use `CCheckbox.custom` for a label with links. A null `onChanged` disables the control.
 
 ## API
 

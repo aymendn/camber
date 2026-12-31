@@ -10,46 +10,70 @@ demo: 0
 ## Usage
 
 ```dart
-CButton(
-  onPressed: save,
-  child: const Text('Save changes'),
-)
+CButton('Save changes', onPressed: save)
 ```
 
-## Choose the emphasis
+## Choose the weight
 
-Use `.primary` for the main action. Pair it with `.secondary` or `.ghost` for alternatives. Use `.danger` for a destructive action and name the consequence, such as “Delete file”.
+`.filled` is for the main action. Pair it with `.soft`, `.outline` or `.ghost` for the others.
 
-## Prevent repeat presses
+```dart
+CButton('Cancel', variant: .soft, onPressed: cancel)
+```
 
-Pass `null` to `onPressed` when the action is unavailable. While a request runs, set `loading` to show a spinner and ignore presses without changing the button’s width.
+## Change the color
+
+Any color works with every variant. Text, hover and press colors follow. For a destructive action, use `.danger` and name the consequence.
+
+```dart
+CButton('Delete file', color: .danger, onPressed: delete)
+```
+
+## Wait for something
+
+When `onPressed` returns a future, the button shows a spinner and ignores presses until it is done. Its width stays the same. Set `loading` to control that yourself, and pass `null` to `onPressed` to disable the button.
+
+```dart
+CButton('Save changes', onPressed: () => api.save())
+```
+
+`CButton.submit('Sign in')` submits the [form](docs/form/) around it.
+
+## Add icons
+
+```dart
+CButton('Continue', trailing: arrowIcon, onPressed: next)
+```
+
+`CButton.icon` is only an icon. Its label is for screen readers, so describe the action.
+
+```dart
+CButton.icon(closeIcon, label: 'Close preview', onPressed: close)
+```
+
+## Style every detail
 
 ```dart
 CButton(
-  loading: saving,
-  onPressed: formIsValid ? save : null,
-  expand: true,
-  child: const Text('Save changes'),
+  'Upgrade',
+  onPressed: upgrade,
+  style: const .new(
+    color: .violet,
+    radius: .full,
+    padding: .symmetric(horizontal: 28),
+    hovered: .new(scale: 1.02),
+    pressed: .new(scale: .95),
+  ),
 )
 ```
 
-## Label icon buttons
-
-`CButton.icon` requires a semantic label. Describe the action so a screen reader can announce it. For a text button, put icons in `leading` or `trailing` and keep the visible label.
-
-```dart
-CButton.icon(
-  icon: closeIcon,
-  semanticLabel: 'Close preview',
-  onPressed: close,
-)
-```
+Put the same style into the [theme](docs/theming/) to change every button.
 
 ## API
 
 <Api name="CButton"/>
 
-<Api name="CButtonVariant"/>
+<Api name="CVariant"/>
 
 <Api name="CSize"/>
 

@@ -10,19 +10,31 @@ demo: 0
 ## Usage
 
 ```dart
-CTabs<int>(
+CTabs(
   value: tab,
-  onChanged: (v) => setState(() => tab = v),
+  onChanged: (value) => setState(() => tab = value),
   tabs: const [
-    CTab(value: 0, child: Text('Current')),
-    CTab(value: 1, child: Text('Archived')),
+    CTab('Current', value: 0),
+    CTab('Archived', value: 1, badge: 3),
   ],
 )
 ```
 
 ## Connect the content
 
-Use the same value to select the content below the tabs. With consecutive integers, `IndexedStack(index: tab, children: views)` keeps each view’s state alive.
+Use the same value to select the content below the tabs. A [tab view](docs/tab-view/) does it for you, with swiping:
+
+```dart
+CTabView(
+  value: tab,
+  onChanged: (value) => setState(() => tab = value),
+  children: const {0: CurrentOrders(), 1: ArchivedOrders()},
+)
+```
+
+## Choose the look
+
+`.segmented` is for a few short choices. `variant: .underline` scrolls sideways when there are many.
 
 ## Fit the labels
 

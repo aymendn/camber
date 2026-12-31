@@ -2,7 +2,7 @@
 title: Select
 group: Forms
 order: 3
-description: "Choose one value from a list without keeping every option on screen."
+description: "Choose one value or several from a list without keeping every option on screen."
 example: select
 demo: 0
 ---
@@ -10,36 +10,61 @@ demo: 0
 ## Usage
 
 ```dart
-CSelect<String>(
+CSelect(
   label: 'Delivery',
-  value: shipping,
   placeholder: 'Choose a method',
+  value: shipping,
   options: const [
-    CSelectOption(value: 'std', label: 'Standard'),
-    CSelectOption(value: 'exp', label: 'Express'),
+    COption('Standard', value: 'std', description: 'Four days'),
+    COption('Express', value: 'exp', description: 'Tomorrow'),
   ],
-  onChanged: (v) => setState(() => shipping = v),
+  onChanged: (value) => setState(() => shipping = value),
 )
 ```
 
-## Choose the presentation
+It opens a sheet below 600 logical pixels and a menu on wider screens. Set `presentation` to `.menu` or `.sheet` to keep one of them.
 
-`.adaptive` opens a sheet below 600 logical pixels and a menu on wider screens. Set `presentation` to `.menu` or `.sheet` to keep one layout across widths.
+## Pick more than one
+
+```dart
+CSelect.multiple(
+  label: 'Toppings',
+  value: toppings,
+  max: 3,
+  options: const [
+    COption('Olives', value: 'olives'),
+    COption('Basil', value: 'basil'),
+  ],
+  onChanged: (value) => setState(() => toppings = value),
+)
+```
 
 ## Find an option
 
-Keep values unique and use labels for display. Pass `null` as the value for an empty selection. For long lists, enable `searchable` and localize `searchPlaceholder` and `emptyLabel`.
+`searchable: true` adds a search field that filters by label. To search on a server, set `onSearch`:
 
-Set `enabled: false` on an unavailable option. Pass `onChanged: null` to disable the whole control.
+```dart
+CSelect(
+  label: 'City',
+  value: city,
+  options: const [],
+  onSearch: (text) async => [
+    for (final city in await api.cities(text)) COption(city, value: city),
+  ],
+  onChanged: (value) => setState(() => city = value),
+)
+```
+
+## Let people clear it
+
+With `onCleared`, there is a button to empty the field. `footer` puts something below the options, such as a button to add one.
 
 ## API
 
 <Api name="CSelect"/>
 
-<Api name="CSelectOption"/>
+<Api name="COption"/>
 
-<Api name="CSelectPresentation"/>
+<Api name="CPresentation"/>
 
-<Api name="CTextFieldStyle"/>
-
-<Api name="CMenuStyle"/>
+<Api name="CSelectStyle"/>

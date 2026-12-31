@@ -2,27 +2,18 @@
 title: Your first screen
 group: Start
 order: 3
-description: "Run a settings screen that follows the system theme and lets the user change one preference."
+description: "Run a settings screen with dark mode, in about thirty lines."
 ---
 
 ## Run the example
 
-Replace `lib/main.dart` in a sample project with the code below. Run `flutter run` and toggle reminders.
+Replace `lib/main.dart` in a new project with the code below, and run `flutter run`.
 
 ```dart
 import 'package:camber/camber.dart';
 import 'package:flutter/widgets.dart';
 
-void main() {
-  final themes = CThemeController();
-  runApp(WidgetsApp(
-    color: const Color(0xFF0A0A0B),
-    pageRouteBuilder: CPageRoute.from,
-    builder: (context, child) =>
-        CThemeRoot(controller: themes, child: child!),
-    home: const Settings(),
-  ));
-}
+void main() => runApp(const CApp(home: Settings()));
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -35,29 +26,39 @@ class _SettingsState extends State<Settings> {
   bool reminders = true;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    return ColoredBox(
-      color: theme.colors.background,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: CSwitch(
-            label: const Text('Daily reminders'),
-            value: reminders,
-            onChanged: (value) => setState(() {
-              reminders = value;
-            }),
-          ),
-        ),
+  Widget build(BuildContext context) => CScaffold(
+    title: 'Settings',
+    children: [
+      CSwitch(
+        label: 'Daily reminders',
+        value: reminders,
+        onChanged: (value) => setState(() => reminders = value),
       ),
-    );
-  }
+      CSwitch(
+        label: 'Dark mode',
+        value: context.themeMode == .dark,
+        onChanged: (dark) => context.themeMode = dark ? .dark : .light,
+      ),
+    ],
+  );
 }
 ```
 
-## What owns the state
+## What each part does
 
-`WidgetsApp` creates the navigator. Its builder places `CThemeRoot` above that navigator, so new routes share the same controller. Keep the controller alive across builds. If a widget owns it, dispose it with that widget.
+- [CApp](docs/app/) sets up the theme, pages and text of the app.
+- [CScaffold](docs/scaffold/) is a page. It takes care of the title, scrolling, safe areas and spacing.
+- The switches show the values you give them, and tell you when the user wants another one. Without `onChanged` they are disabled.
 
-The switch reads `reminders` each time the screen builds. This example keeps the preference in memory. Save it in your app’s settings store if it should survive a restart.
+## Make it yours
+
+Add a design to the app, and everything follows:
+
+```dart
+CApp(
+  theme: const CThemeData(accent: .green, radius: 12),
+  home: const Settings(),
+)
+```
+
+[Theming](docs/theming/) shows how far that goes.

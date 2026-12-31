@@ -13,14 +13,22 @@ demo: 0
 const CSeparator()
 ```
 
+## Add a word
+
+```dart
+const CSeparator(label: 'or')
+```
+
 ## Set the direction
 
 The default horizontal line fills the available width. For a vertical line, give its parent a finite height and set `axis: Axis.vertical`.
 
-## Match the surface
+## Change the line
 
-The line uses `theme.colors.separator` by default. Pass `color` for a local override. Add spacing around the line in its parent.
+`CSeparatorStyle` has the color, the thickness and an indent. Add spacing around the line in its parent.
 
 ## API
 
 <Api name="CSeparator"/>
+
+<Api name="CSeparatorStyle"/>

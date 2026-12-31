@@ -7,34 +7,42 @@ example: dialog
 demo: 0
 ---
 
-## Usage
+## Ask a question
 
 ```dart
-final remove = await showCDialog<bool>(
-  context: context,
+final delete = await CDialog.confirm(
+  context,
+  title: 'Delete this project?',
+  description: 'All of its files are deleted too.',
+  confirm: 'Delete',
+  color: .danger,
+);
+```
+
+The result is `true` only when the user agrees.
+
+## Show anything
+
+```dart
+final name = await CDialog.show<String>(
+  context,
   builder: (context) => CDialog(
-    title: const Text('Remove draft?'),
+    title: 'New folder',
     actions: [
-      CButton(
-        onPressed: () => Navigator.pop(context, true),
-        child: const Text('Remove'),
-      ),
+      CButton('Create', onPressed: () => Navigator.pop(context, folder)),
     ],
+    child: CTextField(label: 'Name', onChanged: (text) => folder = text),
   ),
 );
 ```
 
-## Handle dismissal
+Closing it without a choice returns `null`. With `dismissible: false`, only your buttons close it.
 
-Only remove the draft if `remove == true`. Dismissing the route without a result returns `null`. Give the dialog a visible cancel action if you turn off `dismissible`.
+## Change how it arrives
 
-## Keep the choice clear
-
-Use `description` for the consequence and `child` for a custom control. Localize `barrierLabel` for screen readers.
+Set `transition` for one dialog, or `CMotion.dialog` in the [theme](docs/motion/) for all of them.
 
 ## API
-
-<Api name="showCDialog"/>
 
 <Api name="CDialog"/>
 

@@ -11,9 +11,9 @@ demo: 1
 
 ```dart
 CSwitch(
+  label: 'Daily reminders',
   value: reminders,
-  label: const Text('Daily reminders'),
-  onChanged: (v) => setState(() => reminders = v),
+  onChanged: (value) => setState(() => reminders = value),
 )
 ```
 

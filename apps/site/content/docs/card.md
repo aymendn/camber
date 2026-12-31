@@ -11,18 +11,22 @@ demo: 0
 
 ```dart
 CCard(
-  onPressed: openInvoice,
-  child: const Text('Invoice 1042'),
+  title: 'Storage',
+  description: '12 of 50 GB used',
+  actions: [CButton('Upgrade', onPressed: upgrade)],
+  child: const CProgress(value: .24),
 )
 ```
 
-## Make the surface interactive
+Everything is optional, so `CCard(child: …)` is a plain surface with padding.
 
-Set `onPressed` when the whole card opens one destination. Leave it unset for a container with separate buttons.
+## Make the whole card a button
 
-## Nest surfaces
+Set `onPressed` when the card opens one destination. Leave it out for a card with buttons inside.
 
-Use `.secondary` or `.tertiary` to distinguish levels. Adjust the inset with `CCardStyle(padding: EdgeInsets.all(20))`.
+## Choose the look
+
+`.elevated` has a shadow, `.filled` is a quiet background for cards inside of cards, and `.outlined` has a line around it.
 
 ## API
 

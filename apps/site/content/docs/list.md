@@ -14,20 +14,29 @@ CList(
   header: 'Account',
   children: [
     CListItem(
-      title: const Text('Profile'),
+      'Profile',
+      description: 'Name, photo and email',
+      leading: personIcon,
       onPressed: openProfile,
     ),
+    CListItem('Sign out', color: .danger, onPressed: signOut),
   ],
 )
 ```
 
-## Design a row
+Rows that open something get an arrow at the end. Turn it off with `chevron: false`.
 
-Use `description` for supporting text. Pass `onPressed` for a whole-row action. If only a trailing switch is interactive, leave the row callback unset.
+## Put controls in a row
 
-## Wrap individual rows
+Use `trailing` for a value or a switch. If only the switch is interactive, leave out `onPressed`.
 
-`children` accepts widgets, so a [swipe action](docs/swipe-actions/) can wrap a `CListItem`. Put the group in a scrolling parent if it might exceed the screen.
+## Build your own row
+
+`CListItem.custom` takes any widget as its content and keeps the spacing and press effect. `children` accepts all widgets, so a [swipe action](docs/swipe-actions/) can wrap a row.
+
+## Long lists
+
+A list builds all of its rows, which is right for settings. Use [`CScaffold.list`](docs/scaffold/) for hundreds of them.
 
 ## API
 
@@ -36,4 +45,3 @@ Use `description` for supporting text. Pass `onPressed` for a whole-row action. 
 <Api name="CListItem"/>
 
 <Api name="CListStyle"/>
-

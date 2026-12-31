@@ -9,20 +9,35 @@ demo: 0
 
 ## Usage
 
+Most pages only need `title` and `actions` on the [scaffold](docs/scaffold/). Pass an app bar for more control:
+
 ```dart
-const CAppBar(title: Text('Messages'))
+CScaffold(
+  appBar: CAppBar('Lisbon', cover: photo, actions: [share]),
+  children: details,
+)
 ```
 
-## Add navigation
+## Size the title
 
-Use `CScaffold.appBar` for a fixed bar. Leave `leading` unset for automatic back navigation. Localize `semanticLabel` for the back button and put trailing controls in `actions`.
+The first page of a flow starts with a large title that folds into the bar. Pages after it have a compact one. Set `size` to `.large` or `.compact` to decide yourself.
 
-## Collapse a large title
+## Add more to the bar
 
-Start a `CustomScrollView` with `CAppBar.sliver(title: const Text('Messages'))`. Follow it with `SliverSafeArea(top: false, sliver: list)` so the list avoids the bottom bar without a second top inset.
+- `bottom` stays below the title while scrolling, for a search field or tabs.
+- `cover` fills the open bar and fades out while scrolling. The title and buttons turn white on top of it.
+- `CAppBar.custom` takes any widget as the title, such as a logo.
+
+A back button appears when there is a page to go back to. Localize it with `semanticLabel`, or replace it with `leading`.
+
+## Use your own scroll view
+
+Start a `CustomScrollView` with `CAppBar.sliver('Messages')`. Follow it with `SliverSafeArea(top: false, sliver: list)`.
 
 ## API
 
 <Api name="CAppBar"/>
 
 <Api name="CAppBarStyle"/>
+
+<Api name="CTitleSize"/>

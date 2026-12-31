@@ -10,19 +10,17 @@ demo: 0
 ## Usage
 
 ```dart
-CNavigationBar<int>(
+CNavigationBar(
   value: section,
-  onChanged: (v) => setState(() => section = v),
+  onChanged: (value) => setState(() => section = value),
   destinations: [
-    CNavigationDestination(
-      value: 0, icon: inboxIcon, label: 'Inbox',
-    ),
-    CNavigationDestination(
-      value: 1, icon: sentIcon, label: 'Sent',
-    ),
+    CDestination('Inbox', value: 0, icon: inboxIcon, badge: unread),
+    CDestination('Sent', value: 1, icon: sentIcon),
   ],
 )
 ```
+
+Put it into the `bottomBar` of a [scaffold](docs/scaffold/). On wide screens it becomes a rail at the side.
 
 ## Keep selection in sync
 
@@ -36,6 +34,6 @@ Use `badge: 0` for a dot, a positive count for a number or `null` to hide it. `s
 
 <Api name="CNavigationBar"/>
 
-<Api name="CNavigationDestination"/>
+<Api name="CDestination"/>
 
 <Api name="CNavigationBarStyle"/>

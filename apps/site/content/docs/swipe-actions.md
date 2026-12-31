@@ -11,16 +11,17 @@ demo: 0
 
 ```dart
 CSwipeActions(
-  key: ValueKey(messageId),
+  key: ValueKey(message.id),
   end: [
     CSwipeAction(
+      'Archive',
       icon: archiveIcon,
-      label: 'Archive',
-      onPressed: archive,
       dismisses: true,
+      onPressed: archive,
     ),
+    CSwipeAction('Delete', icon: trashIcon, color: .danger, onPressed: delete),
   ],
-  child: const CListItem(title: Text('Receipt')),
+  child: const CListItem('Receipt'),
 )
 ```
 

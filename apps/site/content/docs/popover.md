@@ -11,17 +11,15 @@ demo: 0
 
 ```dart
 CPopover(
-  builder: (_, popup) => CButton(
-    onPressed: popup.toggle,
-    child: const Text('Delivery details'),
-  ),
-  content: (_) => const Text('Arrives in two days.'),
+  content: (context) => const Text('Arrives in two days.'),
+  builder: (context, popup) =>
+      CButton('Delivery details', onPressed: popup.toggle),
 )
 ```
 
 ## Place the panel
 
-Choose a preferred `side` and `align`. Use `gap` to leave space between the trigger and the panel. Test near the screen edges.
+Choose a preferred `side` and `align`. It flips when there is no room. Use `gap` to leave space between the trigger and the panel.
 
 ## Close after an action
 
@@ -31,8 +29,8 @@ From inside `content`, call `CPopupController.of(context).close()` after a choic
 
 <Api name="CPopover"/>
 
-<Api name="CPopupSide"/>
+<Api name="CSide"/>
 
-<Api name="CPopupAlign"/>
+<Api name="CAlign"/>
 
 <Api name="CPopoverStyle"/>

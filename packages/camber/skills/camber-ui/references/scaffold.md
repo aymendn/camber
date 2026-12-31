@@ -1,0 +1,183 @@
+# Scaffold
+
+Build a whole page: bars, scrolling, safe areas, keyboard, padding and spacing.
+
+## Usage
+
+```dart
+CScaffold(
+  title: 'Profile',
+  footer: CButton('Save', onPressed: save),
+  children: [avatar, name, email],
+)
+```
+
+The page scrolls when its children don’t fit. When they do, `Expanded` and `Spacer` fill the rest of the screen. Children get padding, spacing and the full width of the page, and stay in a readable column on wide screens.
+
+## Choose a kind of page
+
+| Constructor | For |
+|---|---|
+| `CScaffold` | A few widgets, such as a form or settings. |
+| `CScaffold.list` | Many rows. Only visible ones are built, and `empty` shows when there are none. |
+| `CScaffold.slivers` | Lists, grids and sticky headers in one page. Pinned slivers stop below the app bar. |
+| `CScaffold.custom` | Anything else, such as a map. No scrolling and no padding. |
+
+```dart
+CScaffold.list(
+  title: 'Inbox',
+  onRefresh: load,
+  itemCount: mail.length,
+  itemBuilder: (context, i) => MessageRow(mail[i]),
+  empty: const Text('No mail'),
+)
+```
+
+## Add sections with a bottom bar
+
+Put a [navigation bar](navigation-bar.md) in a `CScaffold.custom`, and give each section a scaffold of its own. At 720 logical pixels wide the bar moves to the leading edge as a rail. Tapping the current section scrolls it to the top.
+
+```dart
+CScaffold.custom(
+  bottomBar: CNavigationBar(
+    value: section,
+    onChanged: select,
+    destinations: sections,
+  ),
+  child: pages[section],
+)
+```
+
+## Change the spacing
+
+Set `padding`, `spacing` or `align` on one page. Wrap a child in `CBleed` to reach the edges of the screen. To change every page, add a style to the theme:
+
+```dart
+const CThemeData(styles: [CScaffoldStyle(spacing: 12, maxWidth: 800)])
+```
+
+## Keep actions in reach
+
+`footer` stays at the bottom and moves up with the keyboard. `floating` hovers above the end of the page. Both animate when you add or remove them. Set `hideBarsOnScroll` to give long pages more room.
+
+## API
+
+### CScaffold
+
+A page. It takes care of the bars, scrolling, safe areas, keyboard, padding and spacing.
+
+Creates a page from a few `children`, below each other.  The page scrolls when they don't fit. When they do, `Expanded` and `Spacer` fill the rest of the screen, and `align` says where they go. Children are as wide as the page. Wrap one in `Center` or `Align` to keep its own width, or in `CBleed` to reach the edges of the screen.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `children`<br>`List<Widget>` | **Required** | The content, from top to bottom. |
+| `title`<br>`String?` | `null` | The title of the page. Short for an `appBar` with only a title, `leading` and `actions`. |
+| `leading`<br>`Widget?` | `null` | Replaces the automatic back button next to `title`. |
+| `actions`<br>`List<Widget>` | `const []` | Controls next to `title`. |
+| `appBar`<br>`CAppBar?` | `null` | The top bar, for more control than `title` gives. |
+| `bottomBar`<br>`Widget?` | `null` | Usually a `CNavigationBar`, which moves to a rail at the leading edge from 720 logical pixels wide. It goes behind the keyboard. |
+| `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
+| `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
+| `onRefresh`<br>`Future<void> Function()?` | `null` | Adds pull to refresh. |
+| `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the page. |
+| `align`<br>`MainAxisAlignment` | `MainAxisAlignment.start` | Where the content goes on a page it doesn't fill. |
+| `padding`<br>`EdgeInsetsGeometry?` | `null` | Replaces the padding of `style`. |
+| `spacing`<br>`double?` | `null` | Replaces the spacing of `style`. |
+| `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CScaffold.list
+
+Creates a page with any number of rows. Only visible ones are built.  It shows `empty` in the middle of the page while there are none.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `itemCount`<br>`int` | **Required** | The number of rows. |
+| `itemBuilder`<br>`NullableIndexedWidgetBuilder` | **Required** | Builds one row. |
+| `empty`<br>`Widget?` | `null` | Shown when `itemCount` is 0. |
+| `title`<br>`String?` | `null` | The title of the page. Short for an `appBar` with only a title, `leading` and `actions`. |
+| `leading`<br>`Widget?` | `null` | Replaces the automatic back button next to `title`. |
+| `actions`<br>`List<Widget>` | `const []` | Controls next to `title`. |
+| `appBar`<br>`CAppBar?` | `null` | The top bar, for more control than `title` gives. |
+| `bottomBar`<br>`Widget?` | `null` | Usually a `CNavigationBar`, which moves to a rail at the leading edge from 720 logical pixels wide. It goes behind the keyboard. |
+| `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
+| `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
+| `onRefresh`<br>`Future<void> Function()?` | `null` | Adds pull to refresh. |
+| `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the page. |
+| `padding`<br>`EdgeInsetsGeometry?` | `null` | Replaces the padding of `style`. |
+| `spacing`<br>`double?` | `null` | Replaces the spacing of `style`. |
+| `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CScaffold.slivers
+
+Creates a page from `slivers`.  They get the same padding and spacing as other pages. Wrap a sliver in `CBleed` to reach the edges of the screen. Pinned slivers stop below the app bar.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `slivers`<br>`List<Widget>` | **Required** | The content as slivers. |
+| `title`<br>`String?` | `null` | The title of the page. Short for an `appBar` with only a title, `leading` and `actions`. |
+| `leading`<br>`Widget?` | `null` | Replaces the automatic back button next to `title`. |
+| `actions`<br>`List<Widget>` | `const []` | Controls next to `title`. |
+| `appBar`<br>`CAppBar?` | `null` | The top bar, for more control than `title` gives. |
+| `bottomBar`<br>`Widget?` | `null` | Usually a `CNavigationBar`, which moves to a rail at the leading edge from 720 logical pixels wide. It goes behind the keyboard. |
+| `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
+| `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
+| `onRefresh`<br>`Future<void> Function()?` | `null` | Adds pull to refresh. |
+| `controller`<br>`ScrollController?` | `null` | Controls the scroll position of the page. |
+| `padding`<br>`EdgeInsetsGeometry?` | `null` | Replaces the padding of `style`. |
+| `spacing`<br>`double?` | `null` | Replaces the spacing of `style`. |
+| `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+#### CScaffold.custom
+
+Creates a page around any `child`, without scrolling or padding.  The child fills the screen, behind the bars. A `ListView` in it makes room for them by itself, and `SafeArea` does so for anything else.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `child`<br>`Widget` | **Required** | Fills the page. |
+| `title`<br>`String?` | `null` | The title of the page. Short for an `appBar` with only a title, `leading` and `actions`. |
+| `leading`<br>`Widget?` | `null` | Replaces the automatic back button next to `title`. |
+| `actions`<br>`List<Widget>` | `const []` | Controls next to `title`. |
+| `appBar`<br>`CAppBar?` | `null` | The top bar, for more control than `title` gives. |
+| `bottomBar`<br>`Widget?` | `null` | Usually a `CNavigationBar`, which moves to a rail at the leading edge from 720 logical pixels wide. It goes behind the keyboard. |
+| `footer`<br>`Widget?` | `null` | Stays at the bottom of the page, above the keyboard. For the main action of a page. |
+| `floating`<br>`Widget?` | `null` | Floats above the end of the page. |
+| `hideBarsOnScroll`<br>`bool` | `false` | Whether the bars make room while scrolling down. They come back when scrolling up. |
+| `style`<br>`CScaffoldStyle?` | `null` | Changes the look of this page only. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+
+
+### CScaffoldStyle
+
+The look of a `CScaffold`.
+
+Creates a partial style.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `background`<br>`CColor?` | `null` | The color behind the page and its bars. |
+| `padding`<br>`EdgeInsetsGeometry?` | `null` | The space around the content. By default 20 at the sides, 32 on wide screens, and 16 above and below. |
+| `spacing`<br>`double?` | `null` | The space between children. 16 by default. |
+| `maxWidth`<br>`double?` | `null` | The content stays centered and this wide on large screens. 640 by default. `double.infinity` turns it off. |
+| `motion`<br>`CSpring?` | `null` | How bars and floating actions come and go. |
+
+
+
+### CBleed
+
+Lets one child of a page ignore the page's side padding, such as a photo or a horizontal list.
+
+Creates a full-width child.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `child`<br>`Widget` | **Required** | The widget below this widget in the tree. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+

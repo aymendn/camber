@@ -12,7 +12,6 @@ demo: 0
 ```dart
 COtpField(
   label: 'Verification code',
-  length: 6,
   groupLength: 3,
   onCompleted: verify,
 )
@@ -20,14 +19,14 @@ COtpField(
 
 ## Match the code format
 
-`groupLength` adds visual separators. The callback receives the code without those separators. Set `digitsOnly: false` for codes that include letters, or `obscureText: true` for a PIN.
+`length` is six by default, and `groupLength` adds a gap between groups. Set `digitsOnly: false` for codes that include letters, or `obscureText: true` for a PIN.
 
 ## Handle completion
 
-The field supplies the one-time-code autofill hint. A paste can complete the field in one edit. Guard against duplicate requests if you verify automatically, then set `error` and let the user correct the code if verification fails.
+Codes can be pasted, or filled in by the system. If verification fails, set `error` and let the user correct the code.
 
 ## API
 
 <Api name="COtpField"/>
 
-<Api name="CTextFieldStyle"/>
+<Api name="COtpFieldStyle"/>

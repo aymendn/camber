@@ -14,22 +14,43 @@ CDateField(
   label: 'Departure',
   value: departure,
   firstDate: DateTime.now(),
-  onChanged: (v) => setState(() => departure = v),
+  onChanged: (value) => setState(() => departure = value),
 )
 ```
 
+It opens a calendar in a sheet on phones and in a popover on larger screens.
+
 ## Limit choices
 
-Use `firstDate` and `lastDate` for bounds and `isUnavailable` for exceptions. Explain a failed validation with `error`.
+Use `firstDate` and `lastDate` for bounds and `isUnavailable` for exceptions. With `onCleared`, there is a button to empty the field.
 
 ## Pick a pair
 
-Use `CDateField.range` with a nullable `CDateRange`. The picker stays open until both endpoints are chosen. The field and [calendar](docs/calendar/) share `CDateLabels`. Change `calendarStyle` separately from the field’s `style`.
+`CDateField.range` takes a `CDateRange`. The picker stays open until both days are chosen.
+
+```dart
+CDateField.range(
+  label: 'Vacation',
+  value: vacation,
+  onChanged: (value) => setState(() => vacation = value),
+)
+```
+
+## Add a time
+
+```dart
+CDateField(
+  label: 'Starts',
+  time: true,
+  value: start,
+  onChanged: (value) => setState(() => start = value),
+)
+```
+
+For a time alone, use a [time field](docs/time-field/).
 
 ## API
 
 <Api name="CDateField"/>
 
-<Api name="CCalendarStyle"/>
-
-<Api name="CTextFieldStyle"/>
+<Api name="CDateFieldStyle"/>

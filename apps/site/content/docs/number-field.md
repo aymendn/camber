@@ -10,18 +10,18 @@ demo: 0
 ## Usage
 
 ```dart
-CNumberField<int>(
+CNumberField(
   label: 'Guests',
   value: guests,
   min: 1,
   max: 8,
-  onChanged: (v) => setState(() => guests = v),
+  onChanged: (value) => setState(() => guests = value),
 )
 ```
 
 ## Choose precision
 
-Use `int` for whole quantities. Use `CNumberField<double>` with `decimals: 2` and `step: 0.25` for quarter units. Typed edits round and clamp to the bounds on submission or focus loss.
+Use an `int` for whole quantities. For a `double`, set `decimals: 2` and `step: 0.25` for quarter units. Typed numbers are rounded and kept inside the bounds when the user is done.
 
 ## Fit a row
 

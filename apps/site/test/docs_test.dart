@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:camber_site/docs/api.dart';
 import 'package:camber_site/docs/content.dart';
@@ -8,6 +9,8 @@ import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart';
 import 'package:jaspr/server.dart';
 import 'package:test/test.dart';
+
+import '../tool/skill.dart';
 
 void main() {
   Jaspr.initializeApp();
@@ -58,6 +61,17 @@ Future<void> save() async {
         'literal null',
       ]),
     );
+  });
+
+  test('the skill for coding agents has the current docs', () {
+    for (final MapEntry(key: path, value: text) in skillFiles().entries) {
+      final file = File(path);
+      expect(
+        file.existsSync() ? file.readAsStringSync() : null,
+        text,
+        reason: 'Run `dart run tool/skill.dart` to update $path.',
+      );
+    }
   });
 
   test('all pages render and local links resolve', () async {

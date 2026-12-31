@@ -12,33 +12,30 @@ demo: 0
 ```dart
 CCalendar(
   value: day,
-  onChanged: (v) => setState(() => day = v),
-  isUnavailable: (d) => d.weekday == DateTime.sunday,
+  onChanged: (value) => setState(() => day = value),
+  isUnavailable: (day) => day.weekday == DateTime.sunday,
 )
 ```
 
 ## Select a range
 
-Store a nullable `CDateRange`, a record with `start` and `end` dates. The user can choose either end first. The callback receives a complete range. A selection cannot cross an unavailable day. Choosing beyond one starts a new range.
+A `CDateRange` is a record with a `start` and an `end`. The user can choose either end first. A range cannot cross an unavailable day.
 
 ```dart
 CCalendar.range(
   value: stay,
   firstDate: DateTime.now(),
-  onChanged: (v) => setState(() => stay = v),
+  onChanged: (value) => setState(() => stay = value),
 )
 ```
 
-## Localize the grid
+## Translate it
 
-Install `CDateLabels` as a theme extension for both calendars and date fields. Supply twelve month names, full and short weekday names starting with Monday, navigation labels and a number formatter. `firstWeekday` changes the display order.
+Calendars and date fields take their words from the `CLabels` in the [theme](docs/theming/). `firstWeekday` changes the order of the days.
 
 ```dart
-CTheme.override(
-  (t) => t.withExtension(
-    const CDateLabels(firstWeekday: DateTime.monday),
-  ),
-  child: calendar,
+const CThemeData(
+  extensions: [CLabels(firstWeekday: DateTime.monday, today: 'Heute')],
 )
 ```
 
@@ -50,6 +47,6 @@ Move with the arrow keys and select with Enter or Space. Page Up and Page Down c
 
 <Api name="CCalendar"/>
 
-<Api name="CDateLabels"/>
+<Api name="CLabels"/>
 
 <Api name="CCalendarStyle"/>

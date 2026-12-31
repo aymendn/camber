@@ -88,11 +88,16 @@ class Doc {
   late final String html;
 
   void _compile(Api api) {
-    final expanded = source.replaceAllMapped(
-      RegExp(r'^<Api name="(\w+)"\s*/>$', multiLine: true),
-      (m) => api.describe(m[1]!),
-    );
-    if (expanded.contains('<Api ')) {
+    final expanded = source
+        .replaceAllMapped(
+          RegExp(r'^<Api name="(\w+)"\s*/>$', multiLine: true),
+          (m) => api.describe(m[1]!),
+        )
+        .replaceAllMapped(
+          RegExp(r'^<Screen name="(\w+)"\s*/>$', multiLine: true),
+          (m) => _screen(m[1]!),
+        );
+    if (expanded.contains('<Api ') || expanded.contains('<Screen ')) {
       throw FormatException('Invalid API tag in $slug');
     }
     raw = '# $title\n\n$description\n\n$expanded\n'
@@ -153,6 +158,12 @@ class Doc {
       (m) => m[0]!.replaceAll('\n', '&#10;'),
     );
   }
+}
+
+/// The code of a screen in the gallery, without the notes for its linter.
+String _screen(String name) {
+  final code = File('../gallery/lib/screens/$name.dart').readAsStringSync();
+  return '```dart\n${code.substring(code.indexOf('import ')).trim()}\n```';
 }
 
 /// Builds one set of documents and companion files per server process.

@@ -1,0 +1,138 @@
+# Your own component
+
+Make components that follow the theme like the ones that come with Camber.
+
+## Build one
+
+Start with a style that lists what can change, then draw it with a `CSurface`.
+
+```dart
+class PriceTagStyle extends CStyle<PriceTagStyle> {
+  const PriceTagStyle({this.tag});
+
+  final CPartStyle? tag;
+
+  @override
+  PriceTagStyle merge(PriceTagStyle closer) =>
+      PriceTagStyle(tag: CPartStyle.merge(tag, closer.tag));
+
+  @override
+  List<Object?> get props => [tag];
+}
+
+class PriceTag extends StatelessWidget {
+  const PriceTag(this.price, {this.style, super.key});
+
+  final String price;
+  final PriceTagStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = CTheme.style(
+      context,
+      const PriceTagStyle(
+        tag: .new(
+          background: .accent,
+          radius: .full,
+          padding: .symmetric(horizontal: 12, vertical: 4),
+        ),
+      ),
+      style,
+    );
+    return CSurface(style: look.tag!, child: Text(price));
+  }
+}
+```
+
+The text is white or black, whichever reads better on the background.
+
+## Use it like any other
+
+It now follows the theme, and takes a style from the app or in place:
+
+```dart
+const CThemeData(styles: [PriceTagStyle(tag: .new(background: .success))])
+```
+
+## Make it interactive
+
+`CPressable` handles touch, mouse, keyboard, focus and screen readers. Pass its state on, and the part’s `hovered`, `focused` and `pressed` styles work, with animation:
+
+```dart
+CPressable(
+  onPressed: open,
+  builder: (context, state) => CSurface(
+    style: const .new(
+      background: .surface,
+      radius: .lg,
+      padding: .all(16),
+      hovered: .new(border: .new(.accent)),
+    ),
+    state: state,
+    child: const Text('Open'),
+  ),
+)
+```
+
+## API
+
+### CSurface
+
+Draws a `CPartStyle`: the one box that every Camber component is made of.
+
+Creates a box.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `style`<br>`CPartStyle` | `const CPartStyle()` | How it looks. Everything you leave out is not drawn. |
+| `state`<br>`CPressState` | `CPressState.idle` | What it is going through, from the builder of a `CPressable`. |
+| `clip`<br>`bool` | `false` | Whether to cut off what goes over the corners, such as an image. |
+| `ring`<br>`bool` | `true` | Whether to draw the ring while it has the keyboard focus. |
+| `child`<br>`Widget?` | `null` | The content. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+
+
+### CPressable
+
+The base of everything that can be pressed.  It handles touch, mouse, keyboard and screen readers, and reports progress for each interaction. How that looks is up to the `builder`.
+
+Creates a pressable. It is disabled while `onPressed` is null.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `onPressed`<br>`VoidCallback?` | **Required** | Called when pressed, or activated from the keyboard. |
+| `builder`<br>`Widget Function(BuildContext context, CPressState state)` | **Required** | Builds the content for the current state. |
+| `pressedScale`<br>`double` | `.985` | The size while pressed, for something 300 wide. Smaller widgets shrink by more, so that the movement looks the same on all of them. |
+| `selected`<br>`bool?` | `null` | Adds `WidgetState.selected` when true. |
+| `button`<br>`bool` | `true` | Whether screen readers announce a button. Turn it off for controls that describe themselves, such as a switch. |
+| `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
+| `focusNode`<br>`FocusNode?` | `null` | Controls the keyboard focus. |
+| `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
+| `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
+
+
+
+### CPartStyle
+
+The look of one box of a component, such as the thumb of a switch or an item of a menu. The same type for every part of every component.
+
+Creates a partial style.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `background`<br>`CColor?` | `null` | The fill. |
+| `foreground`<br>`CColor?` | `null` | Text and icons. Without it, they get a color that is readable on the `background`. |
+| `border`<br>`CBorder?` | `null` | The outline. |
+| `shadow`<br>`CShadow?` | `null` | The elevation. |
+| `radius`<br>`CRadius?` | `null` | The corners. |
+| `padding`<br>`EdgeInsetsGeometry?` | `null` | The space around the content. |
+| `size`<br>`Size?` | `null` | The size. An infinite width or height is as large as possible. |
+| `text`<br>`TextStyle?` | `null` | The font. Its color is ignored in favor of `foreground`. |
+| `hovered`<br>`CStateStyle?` | `null` | While a mouse is over it. |
+| `focused`<br>`CStateStyle?` | `null` | While it has the keyboard focus. |
+| `pressed`<br>`CStateStyle?` | `null` | While it is held down. |
+| `selected`<br>`CStateStyle?` | `null` | While it is chosen, checked or on. |
+| `disabled`<br>`CStateStyle?` | `null` | While it can't be used. |
+
+

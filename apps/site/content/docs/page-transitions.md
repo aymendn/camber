@@ -1,7 +1,7 @@
 ---
 title: Page transitions
 group: Navigation
-order: 2
+order: 6
 description: "Push a screen with a transition and back gesture suited to the current platform."
 example: transitions
 demo: 0
@@ -10,18 +10,30 @@ demo: 0
 ## Usage
 
 ```dart
-Navigator.of(context).push(
-  CPageRoute<void>(builder: (context) => details),
+Navigator.push(
+  context,
+  CPageRoute<void>(builder: (context) => const Details()),
 );
 ```
 
 ## Choose a transition
 
-`.adaptive` slides on iOS, rises on Android and fades elsewhere. `.slide` supports a back swipe from the edge. `.rise` follows Android’s back gesture. Set `transition: .fade` for a simple crossfade.
+Without one, pages slide on iOS, where dragging from the edge goes back. On Android they rise and follow the back gesture. Elsewhere they fade. Set `transition` to `.slide`, `.rise`, `.fade` or `.zoom` to decide yourself.
 
-## Apply it across routes
+Describe your own by what the page looks like before it arrives:
 
-Pass `CPageRoute.from` as `WidgetsApp.pageRouteBuilder` for named routes. With a declarative router, return a `CPage` instead. See [using go_router](docs/go-router/).
+```dart
+CPageRoute<void>(
+  transition: const .new(opacity: 0, scale: .8, blur: 12),
+  builder: (context) => const Details(),
+)
+```
+
+To change every page, set `CMotion.page` in the [theme](docs/motion/).
+
+## Named routes and routers
+
+`CApp` uses the same transitions for `routes`. With a declarative router, return a `CPage`. See [using go_router](docs/go-router/). In a `WidgetsApp` of your own, pass `CPageRoute.from` as `pageRouteBuilder`.
 
 ## API
 
@@ -29,4 +41,4 @@ Pass `CPageRoute.from` as `WidgetsApp.pageRouteBuilder` for named routes. With a
 
 <Api name="CPage"/>
 
-<Api name="CPageTransition"/>
+<Api name="CTransition"/>

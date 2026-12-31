@@ -1,0 +1,44 @@
+---
+title: Stepper
+group: Navigation
+order: 5
+description: "Show how far someone is in a task with a few steps."
+example: stepper
+demo: 0
+---
+
+## Usage
+
+```dart
+CStepper(
+  step: step,
+  steps: const [CStep('Address'), CStep('Payment'), CStep('Review')],
+  onChanged: (value) => setState(() => step = value),
+)
+```
+
+`step` counts from 0. When it equals the number of steps, all of them are done. With `onChanged`, finished steps can be opened again.
+
+## Unfold the content
+
+A vertical stepper can hold the content of each step:
+
+```dart
+CStepper(
+  axis: .vertical,
+  step: step,
+  onChanged: (value) => setState(() => step = value),
+  steps: [
+    CStep('Address', child: AddressForm(onDone: next)),
+    CStep('Payment', child: PaymentForm(onDone: next)),
+  ],
+)
+```
+
+## API
+
+<Api name="CStepper"/>
+
+<Api name="CStep"/>
+
+<Api name="CStepperStyle"/>

@@ -10,11 +10,7 @@ demo: 0
 ## Usage
 
 ```dart
-const CProgress(
-  value: 0.6,
-  label: 'Uploading',
-  valueText: '3 of 5 files',
-)
+const CProgress(value: .6, label: 'Uploading', valueText: '3 of 5 files')
 ```
 
 ## Represent unknown progress

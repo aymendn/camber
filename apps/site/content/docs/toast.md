@@ -10,29 +10,39 @@ demo: 0
 ## Usage
 
 ```dart
-showCToast(
-  context: context,
-  toast: const CToast(
-    color: .success,
-    title: Text('Changes saved'),
-  ),
+CToast.show(context, 'Changes saved', color: .success);
+```
+
+## Offer a way back
+
+```dart
+CToast.show(
+  context,
+  'Message deleted',
+  action: .new('Undo', onPressed: restore),
 );
 ```
 
 ## Update an operation
 
-Keep the returned `CToastEntry`. Start with `duration: null` and a toast with `loading: true`. Call `entry.update(const CToast(title: Text('Uploaded')))` when finished or `entry.close()` to remove it.
+Keep what `show` returns. A toast that is `loading` stays until you change or close it.
+
+```dart
+final toast = CToast.show(context, 'Uploading…', loading: true);
+await upload();
+toast.update('Uploaded', color: .success);
+```
 
 ## Give people time
 
-The default duration is four seconds. An action stays available while a screen reader is on. For persistent messages, include `closeButton: true` and localize `closeLabel`.
+The default duration is four seconds, and `null` keeps the toast. One with an action stays while a screen reader is on. Outside of a widget, use `navigatorKey.currentContext!`.
+
+`CToast.custom` shows any widget.
 
 ## API
 
-<Api name="showCToast"/>
-
 <Api name="CToast"/>
 
-<Api name="CToastPosition"/>
+<Api name="CToastAction"/>
 
 <Api name="CToastStyle"/>

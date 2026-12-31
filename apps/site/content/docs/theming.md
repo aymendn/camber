@@ -2,126 +2,181 @@
 title: Theming
 group: Theming
 order: 1
-description: "Set defaults for the app, then change only the tokens or components that need to differ in one place."
+description: "Change one value for the whole app, or one detail of one button."
 ---
 
-## Read tokens
+## Change the whole app
 
-Call `CTheme.of(context)` inside `build`. The widget rebuilds when its nearest theme changes. Without an explicit theme, Camber picks light or dark from the platform.
+A `CThemeData` says what is different about your design. Leave out the rest.
 
 ```dart
-final theme = CTheme.of(context);
-return ColoredBox(
-  color: theme.colors.surface,
-  child: Text(
-    'Order total',
-    style: theme.typography.lg.semibold.copyWith(
-      color: theme.colors.foreground,
-    ),
+CApp(
+  theme: const CThemeData(
+    accent: .orange,
+    radius: 8,
+    density: .comfortable,
+    headingFont: 'Fraunces',
+    motion: .lively,
   ),
-);
-```
-
-Use `background` for the page, `surface` for a raised section, `foreground` for text and `muted` for secondary information. `radii` scales corners from one base value. `shadows` sets elevation. `CSpacing` supplies fixed gaps in logical pixels.
-
-## Theme the whole app
-
-Create the controller once. A family holds the light and dark themes. Pass `highContrastLight` and `highContrastDark` to `CThemeFamily` if you have separate high-contrast palettes.
-
-```dart
-final themes = CThemeController(
-  theme: CThemeFamily.accent(const Color(0xFF315ACD))
-      .map((t) => t.copyWith(radii: const CRadii(10))),
-);
-```
-
-Put `CThemeRoot` in the app builder so the navigator and its overlays inherit it. See [your first screen](docs/first-screen/) for a complete app.
-
-```dart
-WidgetsApp(
-  color: const Color(0xFF0A0A0B),
-  pageRouteBuilder: CPageRoute.from,
-  builder: (context, child) => CThemeRoot(
-    controller: themes,
-    transition: .reveal,
-    child: child!,
-  ),
-  home: const Settings(),
+  home: const HomePage(),
 )
 ```
 
-## Change one section
+Every component works out its look from these values, so one change reaches all of them. `radius` is the radius of buttons and cards, and smaller parts scale with it.
 
-`CTheme.override` runs its transform again when the parent changes. This keeps a section’s accent while the rest of its palette follows the app. Read the result from a descendant context.
+Try values in the [playground](playground/) and press **Copy this theme** to get the code.
+
+## Pick colors
+
+A `CColor` is a name, one of your own colors, or one for each mode:
 
 ```dart
-CTheme.override(
-  (t) => t.withAccent(const Color(0xFF7042AC)),
+const CThemeData(
+  accent: .violet,
+  success: .new(0xFF0F766E),
+  background: .adaptive(light: .new(0xFFFAF6F0), dark: .new(0xFF1A1410)),
+)
+```
+
+Hover colors, soft backgrounds and readable text are worked out from the one you pick. Use `.from(color)` for a Flutter `Color`, such as `Colors.red`.
+
+## Change only one mode
+
+`light`, `dark` and `highContrast` take the same values, on top of the others.
+
+```dart
+const CThemeData(
+  accent: .blue,
+  dark: .new(accent: .teal, background: .black),
+)
+```
+
+## Change all components of a kind
+
+Add styles to the theme. Set only what is different, for every button or for some of them:
+
+```dart
+const CThemeData(
+  styles: [
+    CButtonStyle(
+      radius: .full,
+      sizes: {.lg: .new(height: 60)},
+      variants: {.outline: .new(border: .new(.accent, width: 2))},
+    ),
+    CFieldStyle(radius: .sm),
+    CCardStyle(shadow: .none, border: .new(.border)),
+  ],
+)
+```
+
+`CFieldStyle` changes all fields at once, and `CMenuStyle` all menus.
+
+## Change one component
+
+`color` is enough most of the time. `style` takes the same type as the theme, down to each state:
+
+```dart
+CButton(
+  'Buy now',
+  onPressed: buy,
+  style: const .new(
+    color: .pink,
+    radius: .full,
+    hovered: .new(scale: 1.03),
+    pressed: .new(background: .black),
+  ),
+)
+```
+
+The styles are plain constants, so give one you use often a name.
+
+## Change part of the screen
+
+```dart
+CTheme(
+  data: const .new(accent: .violet, radius: 0),
   child: checkout,
 )
 ```
 
-Use `CTheme(data: fixedTheme, child: checkout)` when that section should keep an independent theme. A sheet opened with the section’s context follows its overrides even while open.
+Everything else keeps following the app. Dialogs and sheets opened from there look the same as the part they came from. `CTheme(mode: .dark, child: hero)` keeps a part dark.
 
-## Style one component kind
+## What wins
 
-Use `withStyle` to change every instance of a kind. Add `when` for a particular size, variant or color that the component supports.
+1. The component’s own look
+2. `styles` in the theme, in order
+3. Every `CTheme` around it, from the outside in
+4. Its own parameters, such as `color`
+5. Its `style`
 
-```dart
-themes.theme = themes.theme.map((t) => t
-    .withStyle(const CButtonStyle(radius: 12))
-    .withStyle(
-      const CButtonStyle(height: 60),
-      when: CSize.lg,
-    ));
-```
+Inside one style, the size wins over the general part, the variant over the size, and the state over all of them.
 
-Button styles merge in order, starting with the built-in defaults, then the general button style, size, variant and finally the instance. Unset fields keep the earlier value.
+## Style the parts
 
-## Style one instance
-
-Pass `style` directly. This button keeps the theme’s height and colors but has square corners.
+Components with more than one part name them in their style. Every part is a `CPartStyle`, so there is one thing to learn:
 
 ```dart
-CButton(
-  style: const CButtonStyle(radius: 0),
-  onPressed: save,
-  child: const Text('Save'),
+CSwitch(
+  value: on,
+  onChanged: toggle,
+  style: const .new(
+    track: .new(
+      background: .neutral,
+      selected: .new(background: .success),
+    ),
+    thumb: .new(radius: .sm),
+  ),
 )
 ```
 
-## Add your own tokens
-
-Store a value by type with `withExtension`. A record gives you value equality. Use a distinct type for each token set and register it in every theme that needs it.
+## Read the values
 
 ```dart
-typedef ChartTokens = ({Color gain, Color loss});
-
-final charts = CThemeData.light().withExtension<ChartTokens>((
-  gain: const Color(0xFF176040),
-  loss: const Color(0xFFAE2931),
-));
+Text(
+  'Order total',
+  style: context.text.lg.semibold.copyWith(color: context.colors.muted),
+)
 ```
 
-Below `CTheme(data: charts, child: chart)`, read `CTheme.of(context).extension<ChartTokens>().gain`. Use `maybeExtension<ChartTokens>()` if the tokens are optional. A second value of the same type replaces the first.
+`context.colors` has the final colors as Flutter colors, and `context.text` the text styles. `CTheme.of(context)` has everything.
 
-## Animate a change
+## Add your own values
 
-Change the controller from an event handler below the root. Set `mode` to `.system` to follow the device again.
+Put an object of your own type into `extensions`:
 
 ```dart
-final controller = CThemeController.of(context);
-controller.mode = .dark;
+class ChartColors {
+  const ChartColors({required this.gain, required this.loss});
+
+  final CColor gain;
+  final CColor loss;
+}
+
+const theme = CThemeData(
+  extensions: [ChartColors(gain: .green, loss: .red)],
+);
 ```
 
-The root fades by default. `.reveal` grows from the last touch and `.none` switches immediately. Use `controller.update(mode: .light, animate: false)` to skip a single transition. The root also skips animation when the device requests reduced motion.
+Read it with `CTheme.extension<ChartColors>(context).gain.resolve(context.colors)`.
 
 ## API
 
+<Api name="CThemeData"/>
+
+<Api name="CTheme"/>
+
+<Api name="CColor"/>
+
+<Api name="CPartStyle"/>
+
+<Api name="CStateStyle"/>
+
+<Api name="CRadius"/>
+
+<Api name="CBorder"/>
+
+<Api name="CShadow"/>
+
+<Api name="CDensity"/>
+
 <Api name="CThemeRoot"/>
-
-<Api name="CThemeFamily"/>
-
-<Api name="CThemeMode"/>
-
-<Api name="CThemeTransition"/>

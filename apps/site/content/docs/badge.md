@@ -17,9 +17,9 @@ CBadge(
 )
 ```
 
-## Choose a dot or count
+## Choose a dot, a count or a word
 
-Omit `count` for a dot and use `visible` to hide it. A count of zero or less hides the badge automatically.
+Omit `count` for a dot, or set `label: 'New'` for a word. Use `visible` to hide it. A count of zero or less hides the badge automatically.
 
 ## Limit the width
 

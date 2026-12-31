@@ -9,7 +9,7 @@
   const code = document.querySelector('#theme-code');
   const template = code.textContent;
   const narrow = matchMedia('(max-width: 739px)');
-  const theme = {type: 'camber:theme', mode: 'light', accent: '2954F5', radius: 8};
+  const theme = {type: 'camber:theme', mode: 'light', accent: '2954F5', radius: 24};
   const frames = new Map();
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 100));
   const origin = location.origin;
@@ -98,8 +98,8 @@
         source.srcset = source.srcset.replace(/(light|dark)\.webp$/, theme.mode + '.webp');
       }
     }
-    code.textContent = template.replace('light', theme.mode)
-      .replace('2954F5', theme.accent).replace('(8)', '(' + theme.radius + ')');
+    code.textContent = template.replace('.light', '.' + theme.mode)
+      .replace('2954F5', theme.accent).replace('radius: 24', 'radius: ' + theme.radius);
     document.querySelector('#amount').textContent = theme.radius;
     if (!hero.dataset.failed) load(hero);
     for (const {frame} of frames.values()) frame.contentWindow.postMessage(theme, origin);

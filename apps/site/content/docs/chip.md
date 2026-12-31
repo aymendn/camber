@@ -2,7 +2,7 @@
 title: Chip
 group: Display
 order: 4
-description: "Mark a short category or status beside an item."
+description: "Mark a status, filter a list, or show something people picked."
 example: chip
 demo: 0
 ---
@@ -10,24 +10,29 @@ demo: 0
 ## Usage
 
 ```dart
-const CChip(
-  color: .success,
-  child: Text('Paid'),
-)
+const CChip('Paid', color: .success)
 ```
 
-## Set emphasis
+## Filter a list
 
-The default `.soft` variant gives the label a quiet background. Choose `size: .sm` for a dense row and keep the meaning in the text.
+With `onPressed`, a chip is a button. `selected` turns it into a filter that is on or off.
+
+```dart
+CChip('Unread', selected: unread, onPressed: toggleUnread)
+```
+
+## Let people remove it
+
+```dart
+CChip('ana@example.com', onRemoved: removeAna)
+```
 
 ## Arrange several chips
 
-Use a `Wrap` with spacing so the labels can flow to another line. Chips display information. Use a [button](docs/button/) for an action.
+Use a `Wrap` with spacing so they can flow to another line. Choose `size: .sm` for a dense row and keep the meaning in the text.
 
 ## API
 
 <Api name="CChip"/>
-
-<Api name="CChipVariant"/>
 
 <Api name="CChipStyle"/>
