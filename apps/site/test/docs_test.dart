@@ -10,11 +10,20 @@ import 'package:html/parser.dart';
 import 'package:jaspr/server.dart';
 import 'package:test/test.dart';
 
+import '../tool/navigation.dart';
 import '../tool/skill.dart';
 
 void main() {
   Jaspr.initializeApp();
   final library = Library();
+
+  test('playground navigation follows the docs', () {
+    expect(
+      File(navigationPath).readAsStringSync(),
+      navigationSource(library),
+      reason: 'Run dart run tool/navigation.dart in apps/site.',
+    );
+  });
 
   test('unknown API references fail the build', () {
     expect(() => Api().describe('CUnknown'), throwsStateError);
@@ -84,6 +93,12 @@ Future<void> save() async {
       expect(response.statusCode, 200);
       final dom = parse(utf8.decode(response.body));
       expect(dom.querySelector('h1')?.text, page.title);
+      expect(
+        dom
+            .querySelectorAll('nav h2 svg path')
+            .map((path) => path.attributes['d']),
+        orderedEquals(groupIcons.values),
+      );
       expect(dom.querySelectorAll('article h2'), isNotEmpty);
       final copy = dom.querySelector('.copy')!;
       expect(library.files, contains(copy.attributes['data-md']));

@@ -3,6 +3,7 @@ import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/embed.dart';
 import 'package:camber_gallery/icons.dart';
 import 'package:camber_gallery/logo.dart';
+import 'package:camber_gallery/navigation.g.dart';
 import 'package:camber_gallery/pages/components.dart';
 import 'package:camber_gallery/pages/overview.dart';
 import 'package:camber_gallery/pages/screens.dart';
@@ -21,6 +22,10 @@ const List<GalleryPage> _guides = [
 ];
 
 final List<GalleryPage> galleryPages = [..._guides, ...componentPages];
+
+final Map<String, GalleryPage> _byId = {
+  for (final page in galleryPages) page.id: page,
+};
 
 /// The list of pages, the open page and the theme panel.
 class GalleryShell extends StatefulWidget {
@@ -67,25 +72,35 @@ class _GalleryShellState extends State<GalleryShell> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 12, 12, 4),
                       child: Row(
                         children: [
-                          Expanded(child: _Brand()),
-                          _GitHubButton(iconOnly: true),
-                          _ThemeButton(),
+                          CButton.icon(
+                            DemoIcon.menu.widget,
+                            label: 'Browse components',
+                            size: .sm,
+                            onPressed: () async {
+                              final selected = await CDrawer.show<GalleryPage>(
+                                context,
+                                builder: (context) => CDrawer(
+                                  title: 'Playground',
+                                  childScrolls: true,
+                                  child: _Browser(
+                                    current: _page,
+                                    onOpen: (item) =>
+                                        Navigator.pop(context, item),
+                                  ),
+                                ),
+                              );
+                              if (mounted && selected != null) _open(selected);
+                            },
+                          ),
+                          const Expanded(child: _Brand()),
+                          const _GitHubButton(iconOnly: true),
+                          const _ThemeButton(),
                         ],
                       ),
-                    ),
-                    CTabs<String>(
-                      variant: .underline,
-                      value: _page.id,
-                      onChanged: (id) =>
-                          _open(galleryPages.firstWhere((p) => p.id == id)),
-                      tabs: [
-                        for (final page in galleryPages)
-                          CTab(page.title, value: page.id),
-                      ],
                     ),
                     Expanded(child: page),
                   ],
@@ -133,9 +148,11 @@ class _Brand extends StatelessWidget {
           onPressed: () =>
               launchUrl(Uri.base.resolve('../'), webOnlyWindowName: '_self'),
         ),
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 8),
-        child: Logo(),
+      const Flexible(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Logo()),
+        ),
       ),
     ],
   );
@@ -198,19 +215,6 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 20, 12, 6),
-      child: Text(
-        text,
-        style: theme.text.xs.medium.copyWith(color: theme.colors.muted),
-      ),
-    );
-    Widget item(GalleryPage page) => _SidebarItem(
-      title: page.title,
-      selected: page == current,
-      onPressed: () => onOpen(page),
-    );
     return Column(
       children: [
         const Padding(
@@ -218,14 +222,9 @@ class _Sidebar extends StatelessWidget {
           child: SizedBox(height: 40, child: _Brand()),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            children: [
-              heading('Foundation'),
-              for (final page in _guides) item(page),
-              heading('Components'),
-              for (final page in componentPages) item(page),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: _Browser(current: current, onOpen: onOpen),
           ),
         ),
         Padding(
@@ -243,11 +242,116 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
+class _Browser extends StatefulWidget {
+  const new({required this.current, required this.onOpen});
+  final GalleryPage current;
+  final ValueChanged<GalleryPage> onOpen;
+  @override
+  State<_Browser> createState() => _BrowserState();
+}
+
+class _BrowserState extends State<_Browser> {
+  String _query = '';
+  final GlobalKey _selected = GlobalKey();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_selected.currentContext case final context?) {
+        Scrollable.ensureVisible(
+          context,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = CTheme.of(context);
+    final sections = <Widget>[];
+    for (final group in navigation) {
+      final pages = [
+        for (final id in group.ids)
+          if (group.title.toLowerCase().contains(_query) ||
+              _byId[id]!.title.toLowerCase().contains(_query))
+            _byId[id]!,
+      ];
+      if (pages.isEmpty) continue;
+      final active = pages.contains(widget.current);
+      sections.add(
+        Semantics(
+          header: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 20, 10, 6),
+            child: Row(
+              spacing: 9,
+              children: [
+                CustomPaint(
+                  size: const Size.square(17),
+                  painter: LineIconPainter(
+                    group.icon,
+                    active ? theme.colors.accent : theme.colors.muted,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    group.title,
+                    style: theme.text.sm.medium.copyWith(
+                      color: theme.colors.foreground,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (final page in pages) {
+        sections.add(
+          _SidebarItem(
+            key: page == widget.current ? _selected : ValueKey(page.id),
+            title: page.title,
+            selected: page == widget.current,
+            onPressed: () => widget.onOpen(page),
+          ),
+        );
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CTextField.search(
+          placeholder: 'Search',
+          onChanged: (value) =>
+              setState(() => _query = value.trim().toLowerCase()),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (sections.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('No results'),
+                  ),
+                ...sections,
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SidebarItem extends StatelessWidget {
   const new({
     required this.title,
     required this.selected,
     required this.onPressed,
+    super.key,
   });
 
   final String title;
@@ -262,7 +366,7 @@ class _SidebarItem extends StatelessWidget {
       onPressed: onPressed,
       selected: selected,
       builder: (context, state) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsetsDirectional.fromSTEB(36, 7, 8, 7),
         decoration: ShapeDecoration(
           color: Color.lerp(
             colors.fill.withValues(alpha: 0),

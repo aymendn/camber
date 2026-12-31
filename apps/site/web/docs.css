@@ -42,6 +42,9 @@ kbd {margin-left:auto;border:1px solid var(--line);border-radius:4px;padding:0 6
 nav,aside {position:sticky;top:calc(var(--header) + 1px);max-height:calc(100dvh - var(--header) - 1px);overflow:auto;scrollbar-width:thin;align-self:start;padding:42px 0 40px;font-size:15px;line-height:1.4}
 nav {margin-left:-12px;scrollbar-width:none}
 nav h2,aside h2 {font-size:14px;font-weight:700;margin:25px 0 7px;padding:0 12px}
+nav h2 {display:flex;align-items:center;gap:9px}
+nav h2 svg {width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav a:not(.mobile) {padding-inline-start:38px}
 nav h2:first-of-type,aside h2 {margin-top:0}
 nav a,aside a {display:block;padding:7px 12px;color:var(--muted);border-radius:7px;font-weight:500}
 nav a:hover,#results a:hover,#find:hover,.code button:hover {background:var(--soft);color:var(--ink)}

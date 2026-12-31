@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 /// A few line icons for the demos. Real apps bring their own icon font.
 enum DemoIcon {
+  menu('M4 6 H20 M4 12 H20 M4 18 H20'),
   plus('M12 5 L12 19 M5 12 L19 12'),
   arrow('M5 12 L19 12 M13 6 L19 12 L13 18'),
   back('M19 12 L5 12 M11 6 L5 12 L11 18'),
@@ -22,6 +23,7 @@ enum DemoIcon {
     'M9 12 L11 14 L15 10',
   ),
   share('M12 3 L12 15 M8 7 L12 3 L16 7 M5 12 L5 20 L19 20 L19 12'),
+  save('M3 3 H16 L21 8 V21 H3 V3 Z M8 3 V9 H15 V3 M8 21 V14 H16 V21'),
   copy('M9 9 L20 9 L20 20 L9 20 Z M5 15 L4 15 L4 4 L15 4 L15 5'),
   edit('M4 20 L4 16 L16 4 L20 8 L8 20 Z'),
   bolt('M13 3 L5 14 L11 14 L10 21 L19 10 L13 10 Z'),
@@ -79,16 +81,22 @@ class _DemoIconView extends StatelessWidget {
           Directionality.of(context) == TextDirection.rtl,
       child: CustomPaint(
         size: Size.square(theme.size ?? 20),
-        painter: _DemoIconPainter(icon, theme.color ?? const Color(0xFF000000)),
+        painter: LineIconPainter(
+          icon.data,
+          theme.color ?? const Color(0xFF000000),
+          filled: icon.filled,
+        ),
       ),
     );
   }
 }
 
-class _DemoIconPainter extends CustomPainter {
-  const new(this.icon, this.color);
+/// Paints a 24-unit path in the same style as the gallery icons.
+class LineIconPainter extends CustomPainter {
+  const new(this.path, this.color, {this.filled = false});
 
-  final DemoIcon icon;
+  final String path;
+  final bool filled;
   final Color color;
 
   @override
@@ -96,10 +104,10 @@ class _DemoIconPainter extends CustomPainter {
     canvas
       ..scale(size.width / 24)
       ..drawPath(
-        parsePath(icon.data),
+        parsePath(path),
         Paint()
           ..color = color
-          ..style = icon.filled ? PaintingStyle.fill : PaintingStyle.stroke
+          ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
@@ -107,8 +115,10 @@ class _DemoIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DemoIconPainter oldDelegate) =>
-      oldDelegate.icon != icon || oldDelegate.color != color;
+  bool shouldRepaint(LineIconPainter oldDelegate) =>
+      oldDelegate.path != path ||
+      oldDelegate.filled != filled ||
+      oldDelegate.color != color;
 }
 
 final _number = RegExp('[-.0-9]+');

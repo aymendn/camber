@@ -30,3 +30,10 @@ and functions come from the Dart AST. Style tables start collapsed.
 The Copy page menu on every page serves the same generated Markdown. Unknown names
 fail the build. The same source generates docs/search.json, docs/*.md, llms.txt
 and sitemap.xml. No client-side Dart or Markdown processing is needed for docs.
+
+## Playground navigation
+
+The docs define the group icons, order and example IDs for both sidebars.
+After changing a group, order or example, run `dart run tool/navigation.dart`
+here and include the updated gallery navigation file. Shared examples appear
+once. The gallery test checks that every public page has one entry.

@@ -12,20 +12,27 @@ import 'package:yaml/yaml.dart';
 const origin = 'https://aymendn.github.io/camber/';
 
 /// Ordered by reading path. Each page declares its own position in a group.
-const groups = [
-  'Start',
-  'Theming',
-  'Actions',
-  'Forms',
-  'Dates',
-  'App structure',
-  'Gestures',
-  'Navigation',
-  'Overlays',
-  'Display',
-  'Feedback',
-  'Guides',
-];
+const groupIcons = {
+  'Start': 'M3 11 L12 3 L21 11 M5 10 V21 H10 V14 H14 V21 H19 V10',
+  'Theming':
+      'M12 3 C0 3 0 21 12 21 H14 C18 21 12 14 18 14 C24 14 21 3 12 3 Z '
+      'M7 11 H8 M10 7 H11 M15 8 H16',
+  'Actions': 'M13 2 L4 14 H11 L10 22 L20 9 H13 Z',
+  'Forms': 'M4 3 H20 V21 H4 Z M8 8 H16 M8 12 H16 M8 16 H12',
+  'Dates': 'M3 6 H21 V21 H3 Z M3 11 H21 M8 3 V8 M16 3 V8 M8 16 H10',
+  'App structure': 'M3 4 H21 V20 H3 Z M3 9 H21 M10 9 V20',
+  'Gestures': 'M3 12 H21 M8 7 L3 12 L8 17 M16 7 L21 12 L16 17',
+  'Navigation': 'M21 3 L14 21 L11 13 L3 10 Z',
+  'Overlays': 'M8 8 H21 V21 H8 Z M4 16 H3 V3 H16 V4',
+  'Display':
+      'M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z '
+      'M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z',
+  'Feedback': 'M4 17 H20 L18 14 V10 C18 1 6 1 6 10 V14 Z M10 21 H14 M12 2 V3',
+  'Guides': 'M12 6 Q7 3 2 5 V19 Q7 17 12 20 Q17 17 22 19 V5 Q17 3 12 6 V20',
+};
+
+/// The same order drives the documentation and playground navigation.
+final List<String> groups = groupIcons.keys.toList(growable: false);
 
 /// Source and derived artifacts for a single document.
 class Doc {

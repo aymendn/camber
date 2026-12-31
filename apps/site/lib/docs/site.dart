@@ -85,7 +85,10 @@ String _layout(List<Doc> pages, Doc? doc) {
   final i = doc == null ? -1 : pages.indexOf(doc);
   final nav = StringBuffer();
   for (final group in groups) {
-    nav.write('<h2>$group</h2>');
+    nav.write(
+      '<h2><svg aria-hidden="true" viewBox="0 0 24 24"> '
+      '<path d="${groupIcons[group]}"/></svg>$group</h2>',
+    );
     for (final p in pages.where((p) => p.group == group)) {
       final current = p == doc ? 'aria-current="page"' : '';
       nav.write('<a href="${p.path}" $current>${escape.convert(p.title)}</a>');

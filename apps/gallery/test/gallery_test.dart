@@ -1,6 +1,7 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/main.dart';
+import 'package:camber_gallery/navigation.g.dart';
 import 'package:camber_gallery/settings.dart';
 import 'package:camber_gallery/shell.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,63 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+
+  Future<void> choose(WidgetTester tester, String title) async {
+    final browse = find.bySemanticsLabel('Browse components');
+    final mobile = browse.evaluate().isNotEmpty;
+    if (mobile) {
+      await tester.tap(browse);
+      await settle(tester);
+    }
+    final item = mobile
+        ? find
+              .descendant(of: find.byType(CDrawer), matching: find.text(title))
+              .first
+        : find.text(title).first;
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+    await settle(tester);
+  }
+
+  testWidgets(
+    'palette commands have icons and match the search field corners',
+    (tester) async {
+      await open(tester, const Size(1280, 900), page: 'command-palette');
+      await settle(tester);
+      await tester.tap(find.text('Choose an action'));
+      await settle(tester);
+
+      final rows = find.descendant(
+        of: find.byType(CCommandPalette<String>),
+        matching: find.byType(CListItem),
+      );
+      expect(rows, findsNWidgets(3));
+      for (final row in tester.widgetList<CListItem>(rows)) {
+        expect(row.leading, isNotNull);
+        expect(row.style?.item?.radius, CRadius.md);
+      }
+    },
+  );
+
+  test('every page has exactly one navigation entry', () {
+    expect(
+      navigation.expand((group) => group.ids),
+      unorderedEquals(galleryPages.map((page) => page.id)),
+    );
+  });
+
+  testWidgets('search matches components and group names', (tester) async {
+    await open(tester, const Size(1280, 900));
+    final input = find.byType(EditableText).first;
+    await tester.enterText(input, 'avatar');
+    await tester.pump();
+    expect(find.text('Avatar group'), findsOneWidget);
+    expect(find.text('Gestures'), findsNothing);
+    await tester.enterText(input, 'gestures');
+    await tester.pump();
+    expect(find.text('Sortable list'), findsOneWidget);
+    expect(find.text('Avatar group'), findsNothing);
+  });
 
   BuildContext shell(WidgetTester tester) =>
       tester.element(find.byType(GalleryShell));
@@ -77,10 +135,7 @@ const theme = CThemeData(
         await tester.tap(find.text(option));
       }
       for (final page in galleryPages) {
-        final item = find.text(page.title).first;
-        await tester.ensureVisible(item);
-        await tester.tap(item);
-        await settle(tester);
+        await choose(tester, page.title);
         expect(find.text(page.summary), findsOneWidget, reason: page.id);
         expect(tester.takeException(), isNull, reason: page.id);
       }
@@ -97,10 +152,7 @@ const theme = CThemeData(
     await tester.tap(find.text('Done'));
     await settle(tester);
     for (final page in galleryPages) {
-      final item = find.text(page.title).first;
-      await tester.ensureVisible(item);
-      await tester.tap(item);
-      await settle(tester);
+      await choose(tester, page.title);
       expect(tester.takeException(), isNull, reason: page.id);
     }
   });
@@ -149,10 +201,7 @@ const theme = CThemeData(
         ('Popover', find.byType(CPopover)),
         ('Toast', find.byType(CButton)),
       ]) {
-        final item = find.text(page).first;
-        await tester.ensureVisible(item);
-        await tester.tap(item);
-        await settle(tester);
+        await choose(tester, page);
         final content = find.descendant(
           of: find.byType(Demo),
           matching: triggers,

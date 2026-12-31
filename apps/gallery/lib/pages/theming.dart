@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 
 const theming = GalleryPage(
   id: 'theming',
-  title: 'Theming',
+  title: 'Theme scopes',
   summary:
       'Change one component, a part of the screen, or everything. Switch the '
       'mode while you look: each of these stays in step.',

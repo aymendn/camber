@@ -2,6 +2,7 @@ import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
 import 'package:camber_gallery/pages/basics.dart';
+import 'package:camber_gallery/pages/collections.dart';
 import 'package:camber_gallery/pages/data.dart';
 import 'package:camber_gallery/pages/dates.dart';
 import 'package:camber_gallery/pages/forms.dart';
@@ -16,6 +17,7 @@ import 'package:camber_gallery/pages/transitions.dart';
 import 'package:flutter/widgets.dart';
 
 const List<GalleryPage> componentPages = [
+  ...collectionPages,
   GalleryPage(
     id: 'button',
     title: 'Button',
