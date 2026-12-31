@@ -5,6 +5,7 @@ import 'package:camber_gallery/pages/basics.dart';
 import 'package:camber_gallery/pages/collections.dart';
 import 'package:camber_gallery/pages/data.dart';
 import 'package:camber_gallery/pages/dates.dart';
+import 'package:camber_gallery/pages/flows.dart';
 import 'package:camber_gallery/pages/forms.dart';
 import 'package:camber_gallery/pages/gestures.dart';
 import 'package:camber_gallery/pages/motion.dart';
@@ -67,6 +68,7 @@ const List<GalleryPage> componentPages = [
     builder: _slider,
   ),
   toggleGroupPage,
+  chipGroupPage,
   formPage,
   GalleryPage(
     id: 'tabs',
@@ -93,6 +95,7 @@ const List<GalleryPage> componentPages = [
   breadcrumbPage,
   paginationPage,
   stepperPage,
+  stepFlowPage,
   scaffoldPage,
   transitionsPage,
   motionPage,
@@ -103,6 +106,7 @@ const List<GalleryPage> componentPages = [
   treePage,
   carouselPage,
   emptyPage,
+  asyncViewPage,
   GalleryPage(
     id: 'accordion',
     title: 'Accordion',
@@ -128,17 +132,19 @@ const List<GalleryPage> componentPages = [
     builder: _chip,
   ),
   badgePage,
+  iconBadgePage,
   GalleryPage(
     id: 'avatar',
     title: 'Avatar',
     summary: 'A person or thing, as a picture or initials.',
     builder: _avatar,
   ),
+  imagePage,
   progressPage,
   GalleryPage(
     id: 'loading',
     title: 'Loading',
-    summary: 'Spinner and skeleton.',
+    summary: 'Spinner, skeleton and overlay.',
     builder: _loading,
   ),
 ];
@@ -707,6 +713,73 @@ final delete = await CDialog.confirm(
     ),
   ),
   Demo(
+    title: 'Async confirmation',
+    note: 'Locks dismissal and spins the button while work finishes.',
+    code: '''
+await CDialog.confirm(
+  context,
+  title: 'Delete this project?',
+  confirm: 'Delete',
+  color: .danger,
+  onConfirm: deleteProject,
+);''',
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: CButton(
+        'Delete with delay',
+        variant: .soft,
+        color: .danger,
+        onPressed: () => CDialog.confirm(
+          context,
+          leading: CIconBadge(DemoIcon.trash.widget, color: .danger, size: .lg),
+          centered: true,
+          title: 'Delete this project?',
+          description: 'Its files and history are removed for everyone.',
+          confirm: 'Delete',
+          color: .danger,
+          onConfirm: () => Future<void>.delayed(const Duration(seconds: 1)),
+        ),
+      ),
+    ),
+  ),
+  Demo(
+    title: 'Status',
+    code: '''
+await CDialog.status(
+  context,
+  title: 'Payment sent',
+  description: 'A receipt is on its way.',
+  color: .success,
+);''',
+    child: DemoRow(
+      children: [
+        CButton(
+          'Success',
+          variant: .soft,
+          color: .success,
+          onPressed: () => CDialog.status(
+            context,
+            title: 'Payment sent',
+            description: 'A receipt is on its way to your inbox.',
+            color: .success,
+            confirm: 'Done',
+          ),
+        ),
+        CButton(
+          'Error',
+          variant: .soft,
+          color: .danger,
+          onPressed: () => CDialog.status(
+            context,
+            title: 'Transfer failed',
+            description: 'Check your card details and try again.',
+            color: .danger,
+          ),
+        ),
+      ],
+    ),
+  ),
+  Demo(
     title: 'With a form',
     child: Align(
       alignment: AlignmentDirectional.centerStart,
@@ -844,41 +917,84 @@ Widget _loading(BuildContext context) => demos([
   ),
   Demo(
     title: 'Skeleton',
+    note: 'A group keeps every placeholder in phase and toggles them together.',
+    code: '''
+CSkeletonGroup(
+  loading: fetching,
+  child: Row(
+    spacing: 12,
+    children: [
+      const CSkeleton(radius: .full, child: CAvatar('Lina Haddad')),
+      CSkeleton(child: Text(user.name)),
+    ],
+  ),
+)''',
     child: Stateful<bool>(
       initial: true,
       builder: (loading, setLoading) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          CCard(
-            child: Row(
-              spacing: 12,
-              children: [
-                CSkeleton(
-                  loading: loading,
-                  radius: .full,
-                  child: const CAvatar('Lina Haddad'),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
-                    children: [
-                      CSkeleton(
-                        loading: loading,
-                        child: const Text('Lina Haddad'),
-                      ),
-                      CSkeleton(
-                        loading: loading,
-                        child: const Text('Designer in Beirut'),
-                      ),
-                    ],
+          CSkeletonGroup(
+            loading: loading,
+            child: const CCard(
+              child: Row(
+                spacing: 12,
+                children: [
+                  CSkeleton(radius: .full, child: CAvatar('Lina Haddad')),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        CSkeleton(child: Text('Lina Haddad')),
+                        CSkeleton(child: Text('Designer in Beirut')),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+            ),
+          ),
+          CSwitch(value: loading, onChanged: setLoading, label: 'Loading'),
+        ],
+      ),
+    ),
+  ),
+  Demo(
+    title: 'Overlay',
+    note: 'Blocks taps and focus while work finishes.',
+    code: '''
+CLoadingOverlay(
+  loading: saving,
+  label: 'Saving changes…',
+  child: card,
+)''',
+    child: Stateful<bool>(
+      initial: false,
+      builder: (saving, setSaving) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          CLoadingOverlay(
+            loading: saving,
+            label: 'Saving changes…',
+            child: CCard(
+              title: 'Workspace',
+              description: 'Update the name and billing email.',
+              actions: [
+                CButton(
+                  'Save',
+                  onPressed: () async {
+                    setSaving(true);
+                    await Future<void>.delayed(const Duration(seconds: 2));
+                    if (context.mounted) setSaving(false);
+                  },
                 ),
               ],
             ),
           ),
-          CSwitch(value: loading, onChanged: setLoading, label: 'Loading'),
+          CSwitch(value: saving, onChanged: setSaving, label: 'Overlay active'),
         ],
       ),
     ),

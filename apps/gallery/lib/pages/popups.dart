@@ -198,7 +198,57 @@ CSelect(
       ),
     ),
   ),
+  Demo(
+    title: 'Async search with retry',
+    note: 'The first request fails so you can try Retry.',
+    code: '''
+CSelect<String>(
+  label: 'City',
+  placeholder: 'Search cities',
+  value: city,
+  options: const [],
+  onSearch: (query) => api.searchCities(query),
+  onChanged: (value) => setState(() => city = value),
+)''',
+    child: _narrow(const _AsyncSelectDemo()),
+  ),
 ]);
+
+class _AsyncSelectDemo extends StatefulWidget {
+  const new();
+
+  @override
+  State<_AsyncSelectDemo> createState() => _AsyncSelectDemoState();
+}
+
+class _AsyncSelectDemoState extends State<_AsyncSelectDemo> {
+  String? _city;
+  bool _failedOnce = false;
+
+  Future<List<COption<String>>> _search(String query) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    if (!_failedOnce) {
+      _failedOnce = true;
+      throw StateError('Network unavailable');
+    }
+    final q = query.toLowerCase();
+    return [
+      for (final (flag, name) in _countries)
+        if (q.isEmpty || name.toLowerCase().contains(q))
+          COption(name, value: name, leading: Text(flag)),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => CSelect<String>(
+    label: 'Country',
+    placeholder: 'Search countries',
+    value: _city,
+    options: const [],
+    onSearch: _search,
+    onChanged: (value) => setState(() => _city = value),
+  );
+}
 
 void _noop() {}
 

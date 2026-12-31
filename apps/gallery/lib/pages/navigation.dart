@@ -236,6 +236,35 @@ CStepper(
       ),
     ),
   ),
+  Demo(
+    title: 'Dots',
+    note: 'A compact progress bar for onboarding and multi-step flows.',
+    code: 'CStepper.dots(step: step, count: 4)',
+    child: Stateful<int>(
+      initial: 1,
+      builder: (step, change) => Column(
+        spacing: 16,
+        children: [
+          CStepper.dots(step: step, count: 4, onChanged: change),
+          DemoRow(
+            children: [
+              CButton(
+                'Back',
+                size: .sm,
+                variant: .soft,
+                onPressed: step == 0 ? null : () => change(step - 1),
+              ),
+              CButton(
+                'Next',
+                size: .sm,
+                onPressed: step >= 3 ? null : () => change(step + 1),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  ),
 ]);
 
 Widget _drawer(BuildContext context) => demos([

@@ -117,6 +117,31 @@ ListenableBuilder(
 );''',
       open: _live,
     ),
+    _SheetDemo(
+      title: 'Confirm',
+      note: 'Runs async work before closing and locks dismissal until it ends.',
+      code: '''
+await CSheet.confirm(
+  context,
+  title: 'Delete this item?',
+  confirm: 'Delete',
+  color: .danger,
+  onConfirm: deleteItem,
+);''',
+      open: _confirm,
+    ),
+    _SheetDemo(
+      title: 'Status',
+      note: 'A centered status sheet with a tinted icon badge.',
+      code: '''
+await CSheet.status(
+  context,
+  title: 'Booking confirmed',
+  description: 'We sent a confirmation to your email.',
+  color: .success,
+);''',
+      open: _status,
+    ),
   ],
 );
 
@@ -652,4 +677,23 @@ void _live(BuildContext context) => unawaited(
       );
     },
   ),
+);
+
+void _confirm(BuildContext context) => CSheet.confirm(
+  context,
+  leading: CIconBadge(DemoIcon.trash.widget, color: .danger, size: .lg),
+  centered: true,
+  title: 'Delete this item?',
+  description: 'You can not undo this once it is removed.',
+  confirm: 'Delete',
+  color: .danger,
+  onConfirm: () => Future<void>.delayed(const Duration(seconds: 1)),
+);
+
+void _status(BuildContext context) => CSheet.status(
+  context,
+  title: 'Booking confirmed',
+  description: 'We sent a confirmation to your email.',
+  color: .success,
+  confirm: 'Done',
 );

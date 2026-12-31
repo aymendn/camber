@@ -173,6 +173,60 @@ CScaffold.slivers(
 );''',
     child: Phone(height: 520, child: _Photos()),
   ),
+  const Demo(
+    title: 'Search and load more',
+    note: 'Search by sender or subject. Scroll down for more mail.',
+    code: '''
+CScaffold.list(
+  header: CTextField.search(onChanged: search),
+  itemCount: mail.length,
+  itemBuilder: (context, i) => MessageRow(mail[i]),
+  empty: const Text('No matches'),
+  onLoadMore: loadMore,
+  hasMore: hasMore,
+  listFooter: loading ? const Center(child: CSpinner()) : null,
+);''',
+    child: Phone(height: 440, child: _SearchMail()),
+  ),
+  const Demo(
+    title: 'Inside a pane',
+    note: 'Drag the folders sideways. Spacer fills any extra height.',
+    code: '''
+CScrollColumn(
+  spacing: 12,
+  children: [
+    CScrollRow(spacing: 8, shadow: true, children: folders),
+    const Spacer(),
+    const Text('All changes saved'),
+  ],
+);''',
+    child: CCard(
+      child: SizedBox(
+        height: 140,
+        child: CScrollColumn(
+          spacing: 12,
+          children: [
+            CScrollRow(
+              spacing: 8,
+              shadow: true,
+              children: [
+                CChip('Inbox'),
+                CChip('Receipts'),
+                CChip('Travel'),
+                CChip('Subscriptions'),
+                CChip('Work'),
+                CChip('Family'),
+                CChip('Drafts'),
+                CChip('Archive'),
+              ],
+            ),
+            Spacer(),
+            Text('All changes saved'),
+          ],
+        ),
+      ),
+    ),
+  ),
 ]);
 
 final List<CDestination<String>> _folders = [
@@ -519,6 +573,69 @@ class _Photos extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+class _SearchMail extends StatefulWidget {
+  const new();
+
+  @override
+  State<_SearchMail> createState() => _SearchMailState();
+}
+
+class _SearchMailState extends State<_SearchMail> {
+  String _query = '';
+  int _limit = 6;
+  bool _loading = false;
+
+  Future<void> _more() async {
+    final query = _query;
+    setState(() => _loading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+    setState(() {
+      if (_query == query) _limit += 6;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = _messages
+        .where(
+          (message) =>
+              '${message.$1} ${message.$2}'.toLowerCase().contains(_query),
+        )
+        .toList();
+    final rows = matches.take(_limit).toList();
+    return CScaffold.list(
+      padding: EdgeInsets.zero,
+      spacing: 0,
+      header: Padding(
+        padding: const EdgeInsets.all(16),
+        child: CTextField.search(
+          placeholder: 'Search mail',
+          onChanged: (value) => setState(() {
+            _query = value.trim().toLowerCase();
+            _limit = 6;
+          }),
+        ),
+      ),
+      itemCount: rows.length,
+      itemBuilder: (context, index) => _Row(rows[index]),
+      empty: const Text('No matches', textAlign: TextAlign.center),
+      hasMore: rows.length < matches.length,
+      loadMoreThreshold: 40,
+      onLoadMore: _more,
+      listFooter: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: _loading
+              ? const CSpinner(size: .sm)
+              : Text('${rows.length} of ${matches.length}'),
+        ),
+      ),
     );
   }
 }

@@ -170,7 +170,7 @@ const theme = CThemeData(
       await settle(tester);
       final buttons = find.text('Open sheet');
       final count = tester.widgetList(buttons).length;
-      expect(count, 10);
+      expect(count, 12);
       for (var i = 0; i < count; i++) {
         await tester.ensureVisible(buttons.at(i));
         await tester.tap(buttons.at(i));

@@ -146,7 +146,7 @@ class _Inbox extends StatelessWidget {
           Text('Inbox', style: theme.text.xl.semibold),
           const SizedBox(height: 12),
           for (final (name, text) in _messages)
-            CPressable(
+            CPressable.child(
               onPressed: () => Navigator.push(
                 context,
                 CPageRoute<void>(
@@ -156,7 +156,7 @@ class _Inbox extends StatelessWidget {
                   builder: (_) => _Message(name: name, text: text),
                 ),
               ),
-              builder: (context, state) => Padding(
+              child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   spacing: 12,

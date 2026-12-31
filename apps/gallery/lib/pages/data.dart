@@ -31,6 +31,13 @@ const emptyPage = GalleryPage(
   builder: _empty,
 );
 
+const asyncViewPage = GalleryPage(
+  id: 'async-view',
+  title: 'Async view',
+  summary: 'Switches cleanly between loading, error, empty and content.',
+  builder: _asyncView,
+);
+
 typedef _Order = ({String id, String customer, String status, double total});
 
 const List<_Order> _orders = [
@@ -272,3 +279,92 @@ CEmpty(
     ),
   ),
 ]);
+
+Widget _asyncView(BuildContext context) => demos([
+  const Demo(
+    title: 'States',
+    note: 'Switch states or press Retry to load again.',
+    code: '''
+CAsyncView(
+  loading: loading,
+  error: error,
+  onRetry: reload,
+  empty: orders.isEmpty ? const CEmpty('No orders yet') : null,
+  skeleton: const OrdersSkeleton(),
+  child: OrderList(orders),
+)''',
+    child: _AsyncDemo(),
+  ),
+]);
+
+enum _DemoState { loading, error, empty, content }
+
+class _AsyncDemo extends StatefulWidget {
+  const new();
+
+  @override
+  State<_AsyncDemo> createState() => _AsyncDemoState();
+}
+
+class _AsyncDemoState extends State<_AsyncDemo> {
+  _DemoState _state = _DemoState.content;
+
+  Future<void> _retry() async {
+    setState(() => _state = _DemoState.loading);
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (mounted) setState(() => _state = _DemoState.content);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 16,
+    children: [
+      CTabs<_DemoState>(
+        expand: true,
+        value: _state,
+        onChanged: (value) => setState(() => _state = value),
+        tabs: const [
+          CTab('Content', value: _DemoState.content),
+          CTab('Loading', value: _DemoState.loading),
+          CTab('Error', value: _DemoState.error),
+          CTab('Empty', value: _DemoState.empty),
+        ],
+      ),
+      CCard(
+        child: CAsyncView(
+          loading: _state == _DemoState.loading,
+          error: _state == _DemoState.error ? "Couldn't load orders" : null,
+          onRetry: _retry,
+          empty: _state == _DemoState.empty
+              ? CEmpty(
+                  'No orders yet',
+                  description:
+                      'New orders show up here as soon as they arrive.',
+                  icon: DemoIcon.mail.widget,
+                )
+              : null,
+          skeleton: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              CSkeleton(height: 20),
+              CSkeleton(height: 20),
+              CSkeleton(width: 180, height: 16),
+            ],
+          ),
+          child: CList(
+            children: [
+              for (final order in _orders.take(3))
+                CListItem(
+                  order.customer,
+                  description: '${order.id} · ${order.status}',
+                  trailing: Text('\$${order.total.toStringAsFixed(2)}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}

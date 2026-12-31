@@ -9,6 +9,32 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('inbox loads another page and keeps search on an empty result', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const GalleryApp(
+        parameters: {'c': 'scaffold', 'embed': '1', 'demo': '3'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<CScaffold>(find.byType(CScaffold)).itemCount, 6);
+    await tester.drag(find.text('Maya Chen'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CScaffold>(find.byType(CScaffold)).itemCount, 10);
+    final input = find.byType(EditableText);
+    await tester.ensureVisible(find.byType(EditableText, skipOffstage: false));
+    await tester.pumpAndSettle();
+    await tester.enterText(input, 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+    expect(tester.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+    await tester.enterText(input, 'coast');
+    await tester.pumpAndSettle();
+    expect(find.text('Lina Haddad'), findsOneWidget);
+    expect(find.text('1 of 1'), findsOneWidget);
+  });
+
   testWidgets('standalone demo keeps its interaction without chrome', (
     tester,
   ) async {

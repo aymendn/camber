@@ -46,6 +46,7 @@ const List<NavigationGroup> navigation = [
       'toggle-group',
       'color-picker',
       'chip-input',
+      'chip-group',
     ],
   ),
   (
@@ -87,6 +88,7 @@ const List<NavigationGroup> navigation = [
       'pagination',
       'stepper',
       'transitions',
+      'step-flow',
     ],
   ),
   (
@@ -118,6 +120,8 @@ const List<NavigationGroup> navigation = [
       'carousel',
       'timeline',
       'avatar-group',
+      'icon-badge',
+      'image',
     ],
   ),
   (
@@ -129,6 +133,7 @@ const List<NavigationGroup> navigation = [
       'loading',
       'progress',
       'empty',
+      'async-view',
     ],
   ),
 ];
