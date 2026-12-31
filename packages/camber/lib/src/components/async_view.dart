@@ -132,9 +132,8 @@ class CAsyncView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = CTheme.of(
-      context,
-    ).style(const CAsyncViewStyle(padding: EdgeInsets.all(24)), this.style);
+    final style = CTheme.of(context)
+        .style(const CAsyncViewStyle(padding: EdgeInsets.all(24)), this.style);
 
     final (_AsyncKind kind, Widget active) = switch ((loading, error, empty)) {
       (true, _, _) => (
