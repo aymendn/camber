@@ -37,11 +37,48 @@ void main() {
 
   test('finds the public API', () {
     expect(classes, containsAll(['CButton', 'CButtonStyle', 'CTime']));
+    expect(
+      classes,
+      containsAll([
+        'CSidebarGroup',
+        'CResizablePanel',
+        'CResizablePanelsController',
+        'CRefreshController',
+        'CRefreshVariant',
+        'CRefreshPhase',
+        'CSpinnerVariant',
+        'CSkeletonEffect',
+      ]),
+    );
     expect(fields.length, greaterThan(400));
+  });
+
+  test('controllers, variants and effects use their component types', () {
+    final types = {
+      for (final field in fields) '${field.owner}.${field.name}': field.type,
+    };
+    const expected = {
+      'CRefresh.controller': 'CRefreshController?',
+      'CResizablePanels.controller': 'CResizablePanelsController?',
+      'CRefresh.variant': 'CRefreshVariant?',
+      'CRefreshStyle.variant': 'CRefreshVariant?',
+      'CSpinner.variant': 'CSpinnerVariant?',
+      'CSpinnerStyle.variant': 'CSpinnerVariant?',
+      'CSkeletonStyle.effect': 'CSkeletonEffect?',
+      'CSidebar.onCollapsedChanged': 'ValueChanged<bool>?',
+      'CSidebar.onWidthChanged': 'ValueChanged<double>?',
+    };
+    for (final MapEntry(:key, :value) in expected.entries) {
+      expect(types[key], value, reason: key);
+    }
   });
 
   test('one idea has one name', () {
     const instead = {
+      'onCollapse': 'onCollapsedChanged',
+      'onWidthChange': 'onWidthChanged',
+      'isCollapsed': 'collapsed',
+      'isResizable': 'resizable',
       'onTap': 'onPressed',
       'onClick': 'onPressed',
       'onPress': 'onPressed',
@@ -94,7 +131,25 @@ void main() {
       'leading': {'Widget?'},
       'trailing': {'Widget?'},
       'semanticLabel': {'String?'},
-      'controller': null,
+      'axis': {'Axis'},
+      'side': {'CSide'},
+      'collapsed': {'bool'},
+      'collapsible': {'bool'},
+      'expandable': {'bool'},
+      'fixed': {'bool'},
+      'initiallyCollapsed': {'bool'},
+      'resizable': {'bool'},
+      'collapsedWidth': {'double?'},
+      'initialSize': {'double?'},
+      'collapsedSize': {'double'},
+      'minSize': {'double'},
+      'maxSize': {'double'},
+      'collapsedHeader': {'Widget?'},
+      'collapsedFooter': {'Widget?'},
+      'onCollapsedChanged': {'ValueChanged<bool>?'},
+      'onWidthChanged': {'ValueChanged<double>?'},
+      'indicatorBuilder': {'CRefreshIndicatorBuilder?'},
+      'onRefresh': {'Future<void> Function()', 'Future<void> Function()?'},
     };
     expect([
       for (final field in fields)
@@ -106,6 +161,23 @@ void main() {
   });
 
   test('CFoo takes a CFooStyle', () {
+    for (final owner in [
+      'CSidebar',
+      'CResizablePanels',
+      'CRefresh',
+      'CSpinner',
+      'CSkeleton',
+      'CLoadingOverlay',
+      'CProgress',
+    ]) {
+      expect(
+        fields
+            .where((f) => f.owner == owner && f.name == 'style')
+            .map((f) => f.type),
+        ['${owner}Style?'],
+        reason: owner,
+      );
+    }
     final wrong = <String>[];
     for (final field in fields) {
       if (field.name != 'style' || !field.type.startsWith('C')) continue;
@@ -135,7 +207,7 @@ void main() {
 
   test('nothing is fixed to the left or right', () {
     final fixed = RegExp(
-      r'Alignment\.(center|top|bottom)(Left|Right)\b|'
+      r'BorderRadius\.horizontal\(|Alignment\.(center|top|bottom)(Left|Right)\b|'
       r'TextAlign\.(left|right)\b|EdgeInsets\.only\((left(?!.*right)|right(?!.*left)):',
     );
     expect([

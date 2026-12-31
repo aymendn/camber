@@ -2,6 +2,7 @@ import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/calendar.dart';
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
+import 'package:camber/src/components/select.dart';
 import 'package:camber/src/components/separator.dart';
 import 'package:camber/src/components/time_field.dart';
 import 'package:camber/src/foundation/labels.dart';
@@ -10,19 +11,23 @@ import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/picker_field.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CDateField].
 @immutable
 class CDateFieldStyle extends CStyle<CDateFieldStyle> {
   /// Creates a partial style.
-  const new({this.field, this.calendar});
+  const new({this.field, this.calendar, this.timePicker});
 
   /// The field. Every kind of field follows [CFieldStyle] in the theme.
   final CFieldStyle? field;
 
   /// The calendar that opens.
   final CCalendarStyle? calendar;
+
+  /// The wheels below it, when there is a time.
+  final CTimePickerStyle? timePicker;
 
   @override
   CDateFieldStyle merge(CDateFieldStyle closer) => CDateFieldStyle(
@@ -32,10 +37,11 @@ class CDateFieldStyle extends CStyle<CDateFieldStyle> {
     calendar: closer.calendar == null
         ? calendar
         : calendar?.merge(closer.calendar!) ?? closer.calendar,
+    timePicker: mergeStyle(timePicker, closer.timePicker),
   );
 
   @override
-  List<Object?> get props => [field, calendar];
+  List<Object?> get props => [field, calendar, timePicker];
 }
 
 /// A field that opens a calendar in a sheet on phones or a popover elsewhere.
@@ -59,6 +65,7 @@ class CDateField extends StatefulWidget {
     this.lastDate,
     this.isUnavailable,
     this.time = false,
+    this.minuteStep = 1,
     this.label,
     this.description,
     this.error,
@@ -68,9 +75,15 @@ class CDateField extends StatefulWidget {
     this.leading,
     this.variant = CFieldVariant.surface,
     this.focusNode,
+    this.format,
+    this.presentation = CPresentation.adaptive,
     this.style,
     super.key,
-  }) : range = null,
+  }) : assert(
+         minuteStep > 0 && minuteStep <= 60 && 60 % minuteStep == 0,
+         'Use a step that divides an hour, such as 5 or 15.',
+       ),
+       range = null,
        onRangeChanged = null,
        _rangeValidator = null,
        _range = false;
@@ -91,12 +104,15 @@ class CDateField extends StatefulWidget {
     this.leading,
     this.variant = CFieldVariant.surface,
     this.focusNode,
+    this.format,
+    this.presentation = CPresentation.adaptive,
     this.style,
     super.key,
   }) : value = null,
        onChanged = null,
        validator = null,
        time = false,
+       minuteStep = 1,
        _rangeValidator = validator,
        range = value,
        onRangeChanged = onChanged,
@@ -128,6 +144,16 @@ class CDateField extends StatefulWidget {
 
   /// Whether to pick a time of the day as well. The value then has both.
   final bool time;
+
+  /// The minutes between two choices, when there is a [time].
+  final int minuteStep;
+
+  /// Writes a day in the field, in place of [CLabels.date]. With [time], it
+  /// writes that too.
+  final String Function(DateTime day)? format;
+
+  /// Whether the calendar opens next to the field or as a sheet.
+  final CPresentation presentation;
 
   /// Shown above the field.
   final String? label;
@@ -221,9 +247,14 @@ class _CDateFieldState extends State<CDateField> {
     final range = widget.range;
     return PickerField(
       text: range != null
-          ? labels.range(range)
+          ? widget.format == null
+                ? labels.range(range)
+                : '${widget.format!(range.start)} – '
+                      '${widget.format!(range.end)}'
           : day == null
           ? null
+          : widget.format != null
+          ? widget.format!(day)
           : widget.time
           ? '${labels.date(day)}, ${labels.time(context, CTime.of(day))}'
           : labels.date(day),
@@ -238,10 +269,11 @@ class _CDateFieldState extends State<CDateField> {
       variant: widget.variant,
       onCleared: widget.onCleared,
       focusNode: widget.focusNode,
+      presentation: widget.presentation,
       style: _style.field,
       maxWidth: 374,
       picker: (context, close) => widget.time
-          ? _DateAndTime(field: widget, style: _style.calendar, onDone: close)
+          ? _DateAndTime(field: widget, style: _style, onDone: close)
           : _calendar((value) {
               close();
               _choose(value);
@@ -255,7 +287,7 @@ class _DateAndTime extends StatefulWidget {
   const new({required this.field, required this.style, required this.onDone});
 
   final CDateField field;
-  final CCalendarStyle? style;
+  final CDateFieldStyle style;
   final VoidCallback onDone;
 
   @override
@@ -264,7 +296,27 @@ class _DateAndTime extends StatefulWidget {
 
 class _DateAndTimeState extends State<_DateAndTime> {
   late DateTime? _value = widget.field.value;
-  late CTime _time = _value == null ? CTime.now() : CTime.of(_value!);
+  late CTime _time = _timeOf(_value);
+
+  CTime _timeOf(DateTime? value) {
+    if (value != null) return CTime.of(value);
+    final now = CTime.now();
+    final step = widget.field.minuteStep;
+    return CTime(now.hour, now.minute ~/ step * step);
+  }
+
+  @override
+  void didUpdateWidget(_DateAndTime oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final value = widget.field.value;
+    if (value == oldWidget.field.value || value == _value) return;
+    _value = value;
+    if (value != null) _time = CTime.of(value);
+  }
+
+  void _done() {
+    if (_value != null) widget.onDone();
+  }
 
   void _set({DateTime? day, CTime? time}) {
     setState(() {
@@ -272,37 +324,43 @@ class _DateAndTimeState extends State<_DateAndTime> {
       final date = day ?? _value;
       if (date != null) _value = _time.on(date);
     });
-    if (_value case final value?) widget.field.onChanged!(value);
+    if (_value case final value?) widget.field.onChanged?.call(value);
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      CCalendar(
-        autofocus: true,
-        value: _value,
-        onChanged: (day) => _set(day: day),
-        firstDate: widget.field.firstDate,
-        lastDate: widget.field.lastDate,
-        isUnavailable: widget.field.isUnavailable,
-        style: widget.style,
-      ),
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: CSeparator(),
-      ),
-      CTimePicker(
-        rows: 3,
-        value: _time,
-        onChanged: (time) => _set(time: time),
-      ),
-      const SizedBox(height: 12),
-      CButton(
-        CLabels.of(context).done,
-        onPressed: _value == null ? null : widget.onDone,
-      ),
-    ],
+  Widget build(BuildContext context) => CallbackShortcuts(
+    // In the calendar, it chooses the day first.
+    bindings: {const SingleActivator(LogicalKeyboardKey.enter): _done},
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CCalendar(
+          autofocus: true,
+          value: _value,
+          onChanged: (day) => _set(day: day),
+          firstDate: widget.field.firstDate,
+          lastDate: widget.field.lastDate,
+          isUnavailable: widget.field.isUnavailable,
+          style: widget.style.calendar,
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: CSeparator(),
+        ),
+        CTimePicker(
+          rows: 3,
+          minuteStep: widget.field.minuteStep,
+          style: widget.style.timePicker,
+          value: _time,
+          onChanged: (time) => _set(time: time),
+        ),
+        const SizedBox(height: 12),
+        CButton(
+          CLabels.of(context).done,
+          onPressed: _value == null ? null : _done,
+        ),
+      ],
+    ),
   );
 }

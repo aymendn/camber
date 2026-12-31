@@ -1,5 +1,8 @@
+import 'package:camber/src/components/button.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/labels.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/surface.dart';
@@ -89,8 +92,10 @@ class CAlertStyle extends CStyle<CAlertStyle> {
 
   @override
   CAlertStyle select(List<Enum> when) {
-    final part = variants?[when.first];
-    return part == null ? this : _merge(part.select(when));
+    final part = when.isEmpty ? null : variants?[when.first];
+    return part == null
+        ? this
+        : _merge(part.select(when), repaints: part.color != null);
   }
 
   @override
@@ -122,7 +127,11 @@ class CAlert extends StatelessWidget {
     this.variant = CAlertVariant.surface,
     this.color,
     this.leading,
+    this.showIcon = true,
     this.trailing,
+    this.actions = const [],
+    this.onDismissed,
+    this.liveRegion = false,
     this.style,
     super.key,
   });
@@ -146,6 +155,18 @@ class CAlert extends StatelessWidget {
   /// Shown at the end, usually a small button.
   final Widget? trailing;
 
+  /// Whether there is an icon at the start.
+  final bool showIcon;
+
+  /// Buttons below the text.
+  final List<Widget> actions;
+
+  /// Shows a button that closes the alert. Remove it from the page here.
+  final VoidCallback? onDismissed;
+
+  /// Whether screen readers read it when it appears, without moving there.
+  final bool liveRegion;
+
   /// Changes the look of this alert only.
   final CAlertStyle? style;
 
@@ -159,7 +180,7 @@ class CAlert extends StatelessWidget {
         radius: CRadius.lg,
         padding: const EdgeInsets.all(14),
         title: theme.text.base.medium,
-        description: theme.text.sm,
+        description: theme.text.sm.copyWith(color: colors.muted),
       ),
       this.style,
       [variant],
@@ -188,6 +209,7 @@ class CAlert extends StatelessWidget {
     );
     return Semantics(
       container: true,
+      liveRegion: liveRegion,
       child: CSurface(
         style: .new(
           background: style.background ?? background,
@@ -201,35 +223,51 @@ class CAlert extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            SizedBox(
-              height: 24,
-              child: IconTheme.merge(
-                data: const IconThemeData(size: 20),
-                child: Center(
-                  child:
-                      leading ??
-                      GlyphIcon(switch (meaning) {
-                        CColor.success => Glyph.check,
-                        CColor.warning || CColor.danger => Glyph.alert,
-                        _ => Glyph.info,
-                      }),
+            if (showIcon)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 24),
+                child: IconTheme.merge(
+                  data: const IconThemeData(size: 20),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child:
+                        leading ??
+                        GlyphIcon(switch (meaning) {
+                          CColor.success => Glyph.check,
+                          CColor.warning || CColor.danger => Glyph.alert,
+                          _ => Glyph.info,
+                        }),
+                  ),
                 ),
               ),
-            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: style.title),
                   if (description != null)
-                    Text(
-                      description,
-                      style: style.description!.copyWith(color: colors.muted),
+                    Text(description, style: style.description),
+                  if (actions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Wrap(spacing: 8, runSpacing: 8, children: actions),
                     ),
                 ],
               ),
             ),
             ?trailing,
+            if (onDismissed != null)
+              CButton.icon(
+                const GlyphIcon(Glyph.close, size: 18),
+                label: CLabels.of(context).dismiss,
+                size: CSize.sm,
+                style: CButtonStyle(
+                  height: 24,
+                  foreground: .from(CColor.muted.of(context)),
+                ),
+                onPressed: onDismissed,
+              ),
           ],
         ),
       ),

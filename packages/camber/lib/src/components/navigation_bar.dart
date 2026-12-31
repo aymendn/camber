@@ -26,6 +26,19 @@ enum CNavigationBarVariant {
   floating,
 }
 
+/// Which destinations of a [CNavigationBar] show their label. Screen readers
+/// always read it.
+enum CLabelVisibility {
+  /// All of them.
+  always,
+
+  /// Only the selected one.
+  selected,
+
+  /// None, so that the bar is lower.
+  never,
+}
+
 /// The look of a [CNavigationBar].
 @immutable
 class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
@@ -37,6 +50,7 @@ class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
     this.badge,
     this.margin,
     this.maxWidth,
+    this.variants,
   });
 
   /// The bar itself. Its background is the one of the page by default.
@@ -57,6 +71,9 @@ class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
   /// The width of a [CNavigationBarVariant.floating] bar on wide screens.
   final double? maxWidth;
 
+  /// More changes for one variant.
+  final Map<CNavigationBarVariant, CNavigationBarStyle>? variants;
+
   @override
   CNavigationBarStyle merge(CNavigationBarStyle closer) => CNavigationBarStyle(
     bar: CPartStyle.merge(bar, closer.bar),
@@ -67,10 +84,25 @@ class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
         : badge?.merge(closer.badge!) ?? closer.badge,
     margin: closer.margin ?? margin,
     maxWidth: closer.maxWidth ?? maxWidth,
+    variants: mergeStyles(variants, closer.variants),
   );
 
   @override
-  List<Object?> get props => [bar, item, indicator, badge, margin, maxWidth];
+  CNavigationBarStyle select(List<Enum> when) {
+    final part = when.isEmpty ? null : variants?[when.first];
+    return part == null ? this : merge(part);
+  }
+
+  @override
+  List<Object?> get props => [
+    bar,
+    item,
+    indicator,
+    badge,
+    margin,
+    maxWidth,
+    variants,
+  ];
 }
 
 /// One section of an app, in a [CNavigationBar] or `CSidebar`.
@@ -124,6 +156,7 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
     required this.onChanged,
     required this.destinations,
     this.variant = CNavigationBarVariant.attached,
+    this.labelVisibility = CLabelVisibility.always,
     this.style,
     super.key,
   });
@@ -140,6 +173,9 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
 
   /// Whether the bar rests against the bottom edge or floats as a pill.
   final CNavigationBarVariant variant;
+
+  /// Which destinations show their label.
+  final CLabelVisibility labelVisibility;
 
   /// Changes the look of this bar only.
   final CNavigationBarStyle? style;
@@ -169,9 +205,11 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
                 border: CBorder(CColor.border),
                 shadow: CShadow.overlay,
                 radius: CRadius.full,
+                padding: .symmetric(horizontal: 6),
               )
             : CPartStyle(
                 background: page == null ? CColor.background : .from(page),
+                padding: rail ? const .symmetric(vertical: 12) : null,
               ),
         item: .new(
           foreground: .muted,
@@ -184,9 +222,15 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
         maxWidth: 420,
       ),
       this.style,
+      [variant],
     );
-    final background = style.bar!.background!.of(context);
-    final height = destinationHeight(context);
+    final background = style.bar!.background!.or(.surface).of(context);
+    final label = labelVisibility == CLabelVisibility.never
+        ? 0.0
+        : lineHeight(context, style.item!.text!);
+    final height = 52 + label;
+    // The space above an icon that has its label below.
+    final above = label == 0 ? 10.0 : 7.0;
     final tabs = SizedBox(
       height: height * (rail ? count : 1),
       child: Semantics(
@@ -204,8 +248,19 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   PositionedDirectional(
-                    start: (width - pill) / 2 + (rail ? 0 : position * width),
-                    top: 7 + (rail ? position * height : 0),
+                    // It swings past its place, but not out of the bar.
+                    start: rail
+                        ? (width - pill) / 2
+                        : ((width - pill) / 2 + position * width).clamp(
+                            0,
+                            math.max(0, constraints.maxWidth - pill),
+                          ),
+                    top: rail
+                        ? (above + position * height).clamp(
+                            0,
+                            height * count - 32,
+                          )
+                        : above,
                     width: pill,
                     height: 32,
                     child: CSurface(style: style.indicator!),
@@ -224,6 +279,9 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
                         destination: destination,
                         selected: index == selected,
                         style: style,
+                        above: above - 3,
+                        label: label,
+                        labelVisibility: labelVisibility,
                         onPressed: () {
                           if (index == selected) scope?.scrollToTop?.call();
                           onChanged(destination.value);
@@ -237,19 +295,35 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
         ),
       ),
     );
+    final bar = style.bar!;
+    // Corners, lines and shadows need a box. Without them, the bar can blur
+    // what scrolls behind it.
+    final boxed =
+        bar.radius != null || bar.border != null || bar.shadow != null;
     if (rail) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: background,
-          border: BorderDirectional(
-            end: BorderSide(color: colors.separator, width: 0),
-          ),
+      return CSurface(
+        style: CPartStyle(
+          background: bar.background,
+          foreground: bar.foreground,
+          radius: bar.radius,
+          border: bar.border,
+          shadow: bar.shadow,
         ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: tabs,
+        clip: boxed,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: boxed
+                ? null
+                : BorderDirectional(
+                    end: BorderSide(color: colors.separator, width: 0),
+                  ),
+          ),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              primary: false,
+              padding: bar.padding,
+              child: tabs,
+            ),
           ),
         ),
       );
@@ -263,24 +337,34 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: style.maxWidth!),
-              child: CSurface(
-                style: style.bar!,
-                clip: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: tabs,
-                ),
-              ),
+              child: CSurface(style: bar, clip: true, child: tabs),
             ),
           ),
         ),
+      );
+    }
+    final content = SafeArea(
+      top: false,
+      child: Padding(padding: bar.padding ?? EdgeInsets.zero, child: tabs),
+    );
+    if (boxed) {
+      return CSurface(
+        style: CPartStyle(
+          background: bar.background,
+          foreground: bar.foreground,
+          radius: bar.radius,
+          border: bar.border,
+          shadow: bar.shadow,
+        ),
+        clip: true,
+        child: content,
       );
     }
     return BarSurface(
       overlap: scope?.overlap ?? false,
       bottom: true,
       color: background,
-      child: SafeArea(top: false, child: tabs),
+      child: content,
     );
   }
 }
@@ -290,6 +374,9 @@ class _Item extends StatelessWidget {
     required this.destination,
     required this.selected,
     required this.style,
+    required this.above,
+    required this.label,
+    required this.labelVisibility,
     required this.onPressed,
     super.key,
   });
@@ -297,13 +384,20 @@ class _Item extends StatelessWidget {
   final CDestination<Object> destination;
   final bool selected;
   final CNavigationBarStyle style;
+
+  /// The space above the icon.
+  final double above;
+
+  /// The height of the label.
+  final double label;
+  final CLabelVisibility labelVisibility;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final badge = destination.badge;
-    final label = destination.label;
+    final name = destination.label;
     return CPressable(
       haptic: selected ? CHaptic.none : CHaptic.selection,
       onPressed: onPressed,
@@ -312,9 +406,9 @@ class _Item extends StatelessWidget {
       semanticLabel:
           destination.semanticLabel ??
           switch (badge) {
-            null => label,
-            0 => '$label, ${CLabels.of(context).newItems}',
-            _ => '$label, $badge',
+            null => name,
+            0 => '$name, ${CLabels.of(context).newItems}',
+            _ => '$name, ${CLabels.of(context).formatNumber(badge)}',
           },
       builder: (context, state) => Semantics(
         role: SemanticsRole.tab,
@@ -338,9 +432,19 @@ class _Item extends StatelessWidget {
                           .clamp(0, 1),
                     ),
                   ).foreground;
+                  final shown = switch (labelVisibility) {
+                    CLabelVisibility.always => 1.0,
+                    CLabelVisibility.selected => active.clamp(0.0, 1.0),
+                    CLabelVisibility.never => 0.0,
+                  };
                   return Column(
                     children: [
-                      const SizedBox(height: 4),
+                      // Without its label, the icon is in the middle.
+                      SizedBox(
+                        height:
+                            above +
+                            (label == 0 ? 0 : (label + 3) / 2 * (1 - shown)),
+                      ),
                       SizedBox(
                         height: 32,
                         child: Center(
@@ -375,15 +479,23 @@ class _Item extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: style.item!.text!.copyWith(color: color),
+                      if (shown > 0) ...[
+                        const SizedBox(height: 3),
+                        // The icon moves down by half of what is left.
+                        Flexible(
+                          child: Opacity(
+                            opacity: shown,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                destination.label,
+                                maxLines: 1,
+                                style: style.item!.text!.copyWith(color: color),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   );
                 },

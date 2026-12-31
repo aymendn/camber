@@ -1,7 +1,9 @@
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/expand.dart';
+import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
@@ -46,13 +48,29 @@ class CStepperStyle extends CStyle<CStepperStyle> {
 @immutable
 class CStep {
   /// Creates a step.
-  const new(this.label, {this.description, this.child});
+  const new(
+    this.label, {
+    this.description,
+    this.error,
+    this.icon,
+    this.enabled = true,
+    this.child,
+  });
 
   /// The name of the step.
   final String label;
 
   /// More about it.
   final String? description;
+
+  /// What is wrong in this step. Replaces the [description].
+  final String? error;
+
+  /// Replaces the number in the circle, for as long as the step is not done.
+  final Widget? icon;
+
+  /// Whether the user can go to this step.
+  final bool enabled;
 
   /// What to do in this step. Only shown for the current step of a vertical
   /// [CStepper].
@@ -79,6 +97,7 @@ class CStepper extends StatelessWidget {
     required this.steps,
     this.onChanged,
     this.axis = Axis.horizontal,
+    this.linear = true,
     this.semanticLabel,
     this.style,
     super.key,
@@ -94,6 +113,7 @@ class CStepper extends StatelessWidget {
     required this.step,
     required int count,
     this.onChanged,
+    this.linear = true,
     this.semanticLabel,
     this.style,
     super.key,
@@ -115,6 +135,10 @@ class CStepper extends StatelessWidget {
   /// Lets the user go back to a step that is done. Without it, the steps only
   /// show the progress.
   final ValueChanged<int>? onChanged;
+
+  /// Whether the steps have to be done in order. Turn it off to let the user go
+  /// to any step.
+  final bool linear;
 
   /// Next to each other, or below each other.
   final Axis axis;
@@ -144,7 +168,7 @@ class CStepper extends StatelessWidget {
           selected: .new(background: .accent),
         ),
         title: theme.text.sm.medium,
-        description: theme.text.sm,
+        description: theme.text.sm.copyWith(color: theme.colors.muted),
       ),
       this.style,
     );
@@ -155,6 +179,7 @@ class CStepper extends StatelessWidget {
         onChanged: onChanged,
         semanticLabel: semanticLabel,
         style: style,
+        linear: linear,
       );
     }
     final vertical = axis == Axis.vertical;
@@ -168,7 +193,10 @@ class CStepper extends StatelessWidget {
           last: index == steps.length - 1,
           vertical: vertical,
           style: style,
-          onPressed: onChanged != null && index < step
+          onPressed:
+              onChanged != null &&
+                  item.enabled &&
+                  (linear ? index < step : index != step)
               ? () => onChanged!(index)
               : null,
         ),
@@ -183,9 +211,15 @@ class CStepper extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: children,
             )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final child in children) Expanded(child: child)],
+          : LimitedBox(
+              // In something that scrolls sideways.
+              maxWidth: 120.0 * steps.length,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final child in children) Expanded(child: child),
+                ],
+              ),
             ),
     );
   }
@@ -198,6 +232,7 @@ class _Dots extends StatelessWidget {
     required this.onChanged,
     required this.semanticLabel,
     required this.style,
+    required this.linear,
   });
 
   final int step;
@@ -205,6 +240,7 @@ class _Dots extends StatelessWidget {
   final ValueChanged<int>? onChanged;
   final String? semanticLabel;
   final CStepperStyle style;
+  final bool linear;
 
   @override
   Widget build(BuildContext context) {
@@ -223,8 +259,9 @@ class _Dots extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
+        // Dots to press bring their own space.
+        spacing: onChanged == null ? 6 : 0,
+        runSpacing: onChanged == null ? 6 : 0,
         children: [
           for (var i = 0; i < count; i++)
             _Dot(
@@ -232,7 +269,8 @@ class _Dots extends StatelessWidget {
               active: i == step,
               done: i < step,
               style: dotStyle,
-              onPressed: onChanged != null && i < step
+              roomy: onChanged != null,
+              onPressed: onChanged != null && (linear ? i < step : i != step)
                   ? () => onChanged!(i)
                   : null,
             ),
@@ -248,6 +286,7 @@ class _Dot extends StatelessWidget {
     required this.active,
     required this.done,
     required this.style,
+    required this.roomy,
     required this.onPressed,
   });
 
@@ -255,6 +294,9 @@ class _Dot extends StatelessWidget {
   final bool active;
   final bool done;
   final CPartStyle style;
+
+  /// Whether it leaves room for a finger, as its neighbors can be pressed.
+  final bool roomy;
   final VoidCallback? onPressed;
 
   @override
@@ -273,14 +315,22 @@ class _Dot extends StatelessWidget {
         );
       },
     );
-    if (onPressed == null) return ExcludeSemantics(child: pill);
+    final target = roomy
+        ? Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 18),
+            child: pill,
+          )
+        : pill;
+    if (onPressed == null) return ExcludeSemantics(child: target);
     return CPressable(
       haptic: CHaptic.selection,
       semanticLabel: CLabels.of(context).formatNumber(index + 1),
       onPressed: onPressed,
-      builder: (context, state) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: pill,
+      builder: (context, state) => FocusRing(
+        visible: state.focus,
+        radius: 12,
+        gap: 0,
+        child: Transform.scale(scale: 1 + .15 * state.hover, child: target),
       ),
     );
   }
@@ -309,6 +359,7 @@ class _Step extends StatelessWidget {
 
   bool get _done => index < step;
   bool get _current => index == step;
+  bool get _wrong => item.error != null;
 
   @override
   Widget build(BuildContext context) {
@@ -330,10 +381,22 @@ class _Step extends StatelessWidget {
     final marker = CSpringBuilder(
       target: _done || _current ? 1 : 0,
       builder: (context, value, _) => CSurface(
-        style: style.marker!,
-        state: CPressState(selected: value.clamp(0, 1)),
-        child: _done
+        style: _wrong
+            ? CPartStyle.merge(
+                style.marker,
+                const .new(selected: .new(color: .danger)),
+              )!
+            : style.marker!,
+        state: CPressState(selected: _wrong ? 1 : value.clamp(0, 1)),
+        child: _wrong
+            ? const GlyphIcon(Glyph.alert, size: 18)
+            : _done
             ? const GlyphIcon(Glyph.check, size: 18)
+            : item.icon != null
+            ? IconTheme.merge(
+                data: const IconThemeData(size: 18),
+                child: item.icon!,
+              )
             : MediaQuery.withNoTextScaling(
                 child: Text(CLabels.of(context).formatNumber(index + 1)),
               ),
@@ -351,16 +414,22 @@ class _Step extends StatelessWidget {
           maxLines: vertical ? null : 2,
           overflow: vertical ? null : TextOverflow.ellipsis,
           style: style.title!.copyWith(
-            color: _done || _current ? colors.foreground : colors.muted,
+            color: _done || _current
+                ? style.title!.color ?? colors.foreground
+                : colors.muted,
           ),
         ),
-        if (item.description case final description?)
+        if (item.error ?? item.description case final description?)
           Text(
             description,
             textAlign: vertical ? null : TextAlign.center,
             maxLines: vertical ? null : 2,
             overflow: vertical ? null : TextOverflow.ellipsis,
-            style: style.description!.copyWith(color: colors.muted),
+            style: _wrong
+                ? style.description!.copyWith(
+                    color: colors.tone(CColor.danger).softForeground,
+                  )
+                : style.description,
           ),
       ],
     );
@@ -369,14 +438,18 @@ class _Step extends StatelessWidget {
       child: Semantics(
         selected: _current,
         checked: _done,
+        enabled: item.enabled ? null : false,
         child: onPressed == null
-            ? child
+            ? Opacity(
+                opacity: item.enabled ? 1 : theme.disabledOpacity,
+                child: child,
+              )
             : CPressable(
                 onPressed: onPressed,
                 builder: (context, state) => CSurface(
                   style: const .new(
                     radius: .sm,
-                    hovered: .new(background: .transparent),
+                    hovered: .new(background: .fill),
                   ),
                   state: state,
                   child: child,
@@ -448,7 +521,7 @@ class _Step extends StatelessWidget {
           children: [
             pressable(
               Row(
-                crossAxisAlignment: item.description == null
+                crossAxisAlignment: item.description == null && !_wrong
                     ? CrossAxisAlignment.center
                     : CrossAxisAlignment.start,
                 spacing: 12,

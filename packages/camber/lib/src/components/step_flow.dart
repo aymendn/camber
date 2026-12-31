@@ -1,6 +1,31 @@
 import 'package:camber/src/foundation/motion.dart';
+import 'package:camber/src/primitives/sheet_layout.dart';
+import 'package:camber/src/primitives/view_switch.dart';
+import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
+
+/// The movement of a [CStepFlow].
+@immutable
+class CStepFlowStyle extends CStyle<CStepFlowStyle> {
+  /// Creates a partial style.
+  const new({this.offset, this.spring});
+
+  /// How far a step slides, as a part of its own size. Use 0 to only fade.
+  final double? offset;
+
+  /// How the steps move.
+  final CSpring? spring;
+
+  @override
+  CStepFlowStyle merge(CStepFlowStyle closer) => CStepFlowStyle(
+    offset: closer.offset ?? offset,
+    spring: closer.spring ?? spring,
+  );
+
+  @override
+  List<Object?> get props => [offset, spring];
+}
 
 /// Switches between the views of a multi-step flow, sliding forward or back in
 /// the reading direction and resizing smoothly to fit each step.
@@ -25,9 +50,12 @@ class CStepFlow extends StatefulWidget {
   const new({
     required this.step,
     required this.children,
-    this.spring = CSpring.move,
+    this.spring,
+    this.axis = Axis.horizontal,
     this.alignment = Alignment.topCenter,
     this.animateSize = true,
+    this.keepAlive = false,
+    this.style,
     super.key,
   }) : assert(step >= 0, 'The first step is 0.');
 
@@ -37,8 +65,11 @@ class CStepFlow extends StatefulWidget {
   /// The view of each step, in order.
   final List<Widget> children;
 
-  /// How fast the transition moves.
-  final CSpring spring;
+  /// How the transition moves. [CSpring.move] by default.
+  final CSpring? spring;
+
+  /// Which way the steps slide.
+  final Axis axis;
 
   /// Where each step sits while the height adjusts.
   final AlignmentGeometry alignment;
@@ -46,18 +77,25 @@ class CStepFlow extends StatefulWidget {
   /// Whether to smoothly resize the height between steps.
   final bool animateSize;
 
+  /// Whether steps that were visible keep what was typed and scrolled in them.
+  /// Without it, a step starts over each time it is shown.
+  final bool keepAlive;
+
+  /// Changes the movement of this flow only.
+  final CStepFlowStyle? style;
+
   @override
   State<CStepFlow> createState() => _CStepFlowState();
 }
 
 class _CStepFlowState extends State<CStepFlow> {
-  bool _forward = true;
+  int _direction = 1;
 
   @override
   void didUpdateWidget(CStepFlow oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.step != oldWidget.step) {
-      _forward = widget.step > oldWidget.step;
+      _direction = widget.step > oldWidget.step ? 1 : -1;
     }
   }
 
@@ -68,58 +106,25 @@ class _CStepFlowState extends State<CStepFlow> {
       widget.step >= 0 && widget.step < widget.children.length,
       'step is out of range.',
     );
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final movement = widget.spring.resolve(motionOf(context));
-    final duration = still || movement.ms == 0
-        ? Duration.zero
-        : Duration(milliseconds: movement.ms);
-    final currentKey = ValueKey(widget.step);
-    final currentChild = KeyedSubtree(
-      key: currentKey,
-      child: widget.children[widget.step],
+    final style = CTheme.of(context).style(
+      const CStepFlowStyle(offset: .08, spring: CSpring.move),
+      widget.style,
+      const [],
+      CStepFlowStyle(spring: widget.spring),
     );
-    if (duration == Duration.zero) return currentChild;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final direction = (_forward ? 1.0 : -1.0) * (rtl ? -1.0 : 1.0);
-
-    final switcher = AnimatedSwitcher(
-      duration: duration,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: widget.alignment,
-        fit: StackFit.passthrough,
-        children: [
-          for (final child in previous)
-            IgnorePointer(
-              child: ExcludeFocus(child: ExcludeSemantics(child: child)),
-            ),
-          ?current,
-        ],
-      ),
-      transitionBuilder: (child, animation) {
-        final entering = child.key == currentKey;
-        final begin = Offset(entering ? direction * .08 : -direction * .08, 0);
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: begin,
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        );
-      },
-      child: currentChild,
-    );
-
-    if (!widget.animateSize) return switcher;
-    return AnimatedSize(
-      duration: duration,
-      curve: Curves.easeOutCubic,
+    final animateSize = widget.animateSize && !SheetMeasureScope.of(context);
+    return ViewSwitch<int>(
+      activeKey: widget.step,
+      direction: _direction,
+      spring: style.spring!,
+      axis: widget.axis,
+      offset: style.offset!,
       alignment: widget.alignment,
-      child: switcher,
+      animateSize: animateSize,
+      keepAlive: widget.keepAlive,
+      keepAliveBuilder: (index) =>
+          index < widget.children.length ? widget.children[index] : null,
+      child: widget.children[widget.step],
     );
   }
 }

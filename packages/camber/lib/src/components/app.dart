@@ -22,10 +22,10 @@ import 'package:flutter/widgets.dart';
 ///
 /// It follows the light and dark mode of the device. Set `context.themeMode`
 /// anywhere to change that.
-class CApp extends StatelessWidget {
-  /// Creates an app with a first page.
+class CApp extends StatefulWidget {
+  /// Creates an app. Give its first page as [home], or as `'/'` in [routes].
   const new({
-    required Widget this.home,
+    this.home,
     this.theme,
     this.mode = CThemeMode.system,
     this.onModeChanged,
@@ -35,6 +35,10 @@ class CApp extends StatelessWidget {
     this.navigatorObservers = const [],
     this.routes = const {},
     this.onGenerateRoute,
+    this.onUnknownRoute,
+    this.initialRoute,
+    this.restorationScopeId,
+    this.scrollBehavior,
     this.builder,
     this.locale,
     this.supportedLocales = const [Locale('en', 'US')],
@@ -53,6 +57,8 @@ class CApp extends StatelessWidget {
     this.onModeChanged,
     this.transition = CThemeTransition.fade,
     this.title = '',
+    this.restorationScopeId,
+    this.scrollBehavior,
     this.builder,
     this.locale,
     this.supportedLocales = const [Locale('en', 'US')],
@@ -63,7 +69,9 @@ class CApp extends StatelessWidget {
        navigatorKey = null,
        navigatorObservers = const [],
        routes = const {},
-       onGenerateRoute = null;
+       onGenerateRoute = null,
+       onUnknownRoute = null,
+       initialRoute = null;
 
   /// The first page.
   final Widget? home;
@@ -95,6 +103,19 @@ class CApp extends StatelessWidget {
   /// Makes the page for a name that is not in [routes].
   final RouteFactory? onGenerateRoute;
 
+  /// Makes the page for a name that nothing else knows, such as "not found".
+  final RouteFactory? onUnknownRoute;
+
+  /// The name of the first page. The one the device asks for, or `'/'`, if you
+  /// leave it out.
+  final String? initialRoute;
+
+  /// Turns on restoring the state of the app after the device closed it.
+  final String? restorationScopeId;
+
+  /// How everything in the app scrolls, such as which devices can drag.
+  final ScrollBehavior? scrollBehavior;
+
   /// From your router package.
   final RouterConfig<Object>? routerConfig;
 
@@ -113,45 +134,78 @@ class CApp extends StatelessWidget {
   /// Whether to show Flutter's banner in debug mode.
   final bool debugShowCheckedModeBanner;
 
+  @override
+  State<CApp> createState() => _CAppState();
+}
+
+class _CAppState extends State<CApp> {
   // Only for the task switcher on Android.
   static const _color = Color(0xFF0A0A0B);
 
-  Widget _themed(BuildContext context, Widget? child) => CThemeRoot(
-    theme: theme,
-    mode: mode,
-    onModeChanged: onModeChanged,
-    transition: transition,
-    child: switch (builder) {
-      null => child!,
-      final builder => Builder(builder: (context) => builder(context, child)),
-    },
-  );
+  final _heroes = HeroController();
 
   @override
-  Widget build(BuildContext context) => routerConfig == null
-      ? WidgetsApp(
-          title: title,
-          color: _color,
-          builder: _themed,
-          pageRouteBuilder: CPageRoute.from,
-          home: home,
-          routes: routes,
-          navigatorKey: navigatorKey,
-          navigatorObservers: navigatorObservers,
-          onGenerateRoute: onGenerateRoute,
-          locale: locale,
-          supportedLocales: supportedLocales,
-          localizationsDelegates: localizationsDelegates,
-          debugShowCheckedModeBanner: debugShowCheckedModeBanner,
-        )
-      : WidgetsApp.router(
-          title: title,
-          color: _color,
-          builder: _themed,
-          routerConfig: routerConfig,
-          locale: locale,
-          supportedLocales: supportedLocales,
-          localizationsDelegates: localizationsDelegates,
-          debugShowCheckedModeBanner: debugShowCheckedModeBanner,
-        );
+  void dispose() {
+    _heroes.dispose();
+    super.dispose();
+  }
+
+  Widget _themed(BuildContext context, Widget? child) {
+    final result = CThemeRoot(
+      theme: widget.theme,
+      mode: widget.mode,
+      onModeChanged: widget.onModeChanged,
+      transition: widget.transition,
+      child: switch (widget.builder) {
+        null =>
+          child ??
+              (throw FlutterError(
+                'CApp needs a home, routes, onGenerateRoute or builder.',
+              )),
+        final builder => Builder(builder: (context) => builder(context, child)),
+      },
+    );
+    final behavior = widget.scrollBehavior;
+    return behavior == null
+        ? result
+        : ScrollConfiguration(behavior: behavior, child: result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.routerConfig == null
+        ? WidgetsApp(
+            title: widget.title,
+            color: _color,
+            builder: _themed,
+            pageRouteBuilder: CPageRoute.from,
+            home: widget.home,
+            routes: widget.routes,
+            initialRoute: widget.initialRoute,
+            navigatorKey: widget.navigatorKey,
+            navigatorObservers: widget.navigatorObservers,
+            onGenerateRoute: widget.onGenerateRoute,
+            onUnknownRoute: widget.onUnknownRoute,
+            restorationScopeId: widget.restorationScopeId,
+            locale: widget.locale,
+            supportedLocales: widget.supportedLocales,
+            localizationsDelegates: widget.localizationsDelegates,
+            debugShowCheckedModeBanner: widget.debugShowCheckedModeBanner,
+          )
+        : WidgetsApp.router(
+            title: widget.title,
+            color: _color,
+            builder: _themed,
+            routerConfig: widget.routerConfig,
+            restorationScopeId: widget.restorationScopeId,
+            locale: widget.locale,
+            supportedLocales: widget.supportedLocales,
+            localizationsDelegates: widget.localizationsDelegates,
+            debugShowCheckedModeBanner: widget.debugShowCheckedModeBanner,
+          );
+    // An app that brings its own must not get two for the same flight.
+    return widget.navigatorObservers.any((it) => it is HeroController)
+        ? app
+        : HeroControllerScope(controller: _heroes, child: app);
+  }
 }

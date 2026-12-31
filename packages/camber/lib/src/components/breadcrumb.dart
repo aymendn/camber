@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:camber/src/components/menu.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/typography.dart';
@@ -6,6 +8,7 @@ import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CBreadcrumb].
@@ -34,10 +37,13 @@ class CBreadcrumbStyle extends CStyle<CBreadcrumbStyle> {
 @immutable
 class CCrumb {
   /// Creates a step.
-  const new(this.label, {this.onPressed});
+  const new(this.label, {this.leading, this.onPressed});
 
   /// The name of the page.
   final String label;
+
+  /// An icon before the label, such as a house.
+  final Widget? leading;
 
   /// Goes to the page. Leave it out for the current one.
   final VoidCallback? onPressed;
@@ -58,14 +64,22 @@ class CCrumb {
 /// With more than [maxVisible] steps, the ones in the middle move into a menu.
 class CBreadcrumb extends StatelessWidget {
   /// Creates a path.
-  const new({required this.items, this.maxVisible = 4, this.style, super.key})
-    : assert(maxVisible >= 2, 'Show at least the first and the last step.');
+  const new({
+    required this.items,
+    this.maxVisible = 4,
+    this.separator,
+    this.style,
+    super.key,
+  }) : assert(maxVisible >= 2, 'Show at least the first and the last step.');
 
   /// The steps, from the top to the current page.
   final List<CCrumb> items;
 
   /// How many steps to show at most.
   final int maxVisible;
+
+  /// Between two steps, instead of the arrow, such as `Text('/')`.
+  final Widget? separator;
 
   /// Changes the look of this path only.
   final CBreadcrumbStyle? style;
@@ -98,9 +112,35 @@ class CBreadcrumb extends StatelessWidget {
         ? const <CCrumb>[]
         : items.sublist(1, items.length - tail);
 
-    Widget crumb(CCrumb crumb) {
-      final current = crumb == items.last;
-      final label = Text(crumb.label);
+    // A finger needs 44 for something to press.
+    final touch = switch (defaultTargetPlatform) {
+      .android ||
+      .iOS ||
+      .fuchsia => math.max<double>(0, 44 - (item.padding?.vertical ?? 0)),
+      _ => 0.0,
+    };
+    Widget target(Widget child) => ConstrainedBox(
+      constraints: BoxConstraints(minHeight: touch),
+      child: Align(widthFactor: 1, heightFactor: 1, child: child),
+    );
+
+    Widget crumb(int index) {
+      final crumb = items[index];
+      final current = index == items.length - 1;
+      final leading = crumb.leading;
+      final label = leading == null
+          ? Text(crumb.label)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                IconTheme.merge(
+                  data: const IconThemeData(size: 16),
+                  child: leading,
+                ),
+                Flexible(child: Text(crumb.label)),
+              ],
+            );
       if (crumb.onPressed == null) {
         return Semantics(
           selected: current ? true : null,
@@ -115,7 +155,7 @@ class CBreadcrumb extends StatelessWidget {
         onPressed: crumb.onPressed,
         selected: current,
         builder: (context, state) =>
-            CSurface(style: item, state: state, child: label),
+            CSurface(style: item, state: state, child: target(label)),
       );
     }
 
@@ -124,15 +164,20 @@ class CBreadcrumb extends StatelessWidget {
       explicitChildNodes: true,
       child: Wrap(
         spacing: style.gap!,
+        runSpacing: style.gap!,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final (index, step) in [
-            if (items.isNotEmpty) crumb(items.first),
+            if (items.isNotEmpty) crumb(0),
             if (hidden.isNotEmpty)
               CMenu(
                 items: [
                   for (final step in hidden)
-                    CMenuItem(step.label, onPressed: step.onPressed),
+                    CMenuItem(
+                      step.label,
+                      leading: step.leading,
+                      onPressed: step.onPressed,
+                    ),
                 ],
                 builder: (context, menu) => CPressable(
                   onPressed: menu.toggle,
@@ -140,19 +185,28 @@ class CBreadcrumb extends StatelessWidget {
                   builder: (context, state) => CSurface(
                     style: item,
                     state: state,
-                    child: const GlyphIcon(Glyph.more, size: 18),
+                    child: target(const GlyphIcon(Glyph.more, size: 18)),
                   ),
                 ),
               ),
             if (items.isNotEmpty)
-              for (final step in items.skip(items.length - tail)) crumb(step),
+              for (var i = items.length - tail; i < items.length; i++) crumb(i),
           ].indexed)
             // The arrow stays with its step when the path wraps.
             Row(
               mainAxisSize: MainAxisSize.min,
               spacing: style.gap!,
               children: [
-                if (index > 0) SideArrow(size: 14, color: colors.muted),
+                if (index > 0)
+                  ExcludeSemantics(
+                    child: DefaultTextStyle.merge(
+                      style: theme.text.sm.copyWith(color: colors.muted),
+                      child: IconTheme.merge(
+                        data: IconThemeData(color: colors.muted, size: 14),
+                        child: separator ?? const SideArrow(size: 14),
+                      ),
+                    ),
+                  ),
                 Flexible(child: step),
               ],
             ),

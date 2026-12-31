@@ -96,6 +96,8 @@ class CMenu extends StatelessWidget {
     this.side = CSide.bottom,
     this.align = CAlign.start,
     this.gap = 6,
+    this.onOpen,
+    this.onClose,
     this.style,
     super.key,
   });
@@ -120,6 +122,12 @@ class CMenu extends StatelessWidget {
   /// The space between the button and the menu.
   final double gap;
 
+  /// Called when the menu opens.
+  final VoidCallback? onOpen;
+
+  /// Called when the menu starts to close.
+  final VoidCallback? onClose;
+
   /// Changes the look of this menu only.
   final CMenuStyle? style;
 
@@ -131,6 +139,8 @@ class CMenu extends StatelessWidget {
       side: side,
       align: align,
       gap: gap,
+      onOpen: onOpen,
+      onClose: onClose,
       minWidth: style.minWidth!,
       maxWidth: style.maxWidth!,
       maxHeight: style.maxHeight!,
@@ -171,6 +181,8 @@ class CContextMenu extends StatefulWidget {
     required this.child,
     this.controller,
     this.enabled = true,
+    this.onOpen,
+    this.onClose,
     this.style,
     super.key,
   });
@@ -187,6 +199,12 @@ class CContextMenu extends StatefulWidget {
   /// Whether the menu opens.
   final bool enabled;
 
+  /// Called when the menu opens.
+  final VoidCallback? onOpen;
+
+  /// Called when the menu starts to close.
+  final VoidCallback? onClose;
+
   /// Changes the look of this menu only.
   final CMenuStyle? style;
 
@@ -197,15 +215,26 @@ class CContextMenu extends StatefulWidget {
 class _CContextMenuState extends State<CContextMenu> {
   bool _browserMenuOff = false;
 
+  /// How many keep the menu of the browser away. One can be inside another.
+  static int _keepers = 0;
+
   /// The browser would open its own menu on top.
   void _browserMenu({required bool on}) {
     if (!kIsWeb || _browserMenuOff != on) return;
     _browserMenuOff = !on;
+    _keepers += on ? -1 : 1;
+    if (_keepers != (on ? 0 : 1)) return;
     unawaited(
       on
           ? BrowserContextMenu.enableContextMenu()
           : BrowserContextMenu.disableContextMenu(),
     );
+  }
+
+  @override
+  void didUpdateWidget(CContextMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) _browserMenu(on: true);
   }
 
   @override
@@ -218,6 +247,8 @@ class _CContextMenuState extends State<CContextMenu> {
   Widget build(BuildContext context) => CMenu(
     items: widget.items,
     controller: widget.controller,
+    onOpen: widget.onOpen,
+    onClose: widget.onClose,
     style: widget.style,
     builder: (context, menu) {
       if (!widget.enabled) return widget.child;
@@ -260,7 +291,9 @@ class CMenuItem extends StatelessWidget {
     this.leading,
     this.description,
     this.trailing,
+    this.shortcut,
     this.selected,
+    this.exclusive = false,
     this.color,
     this.closeOnPress = true,
     super.key,
@@ -281,8 +314,15 @@ class CMenuItem extends StatelessWidget {
   /// Shown at the end, such as a keyboard shortcut.
   final Widget? trailing;
 
+  /// The keys that do the same, like `⌘C`. Shown at the end, but not listened
+  /// to.
+  final String? shortcut;
+
   /// Whether to show a check mark. Null for items that can't be checked.
   final bool? selected;
+
+  /// Whether selecting this one deselects the others, as screen readers say.
+  final bool exclusive;
 
   /// What the action means, such as [CColor.danger] for a destructive one.
   final CColor? color;
@@ -299,7 +339,10 @@ class CMenuItem extends StatelessWidget {
     selected: selected,
     leading: leading,
     description: description,
-    trailing: trailing,
+    trailing:
+        trailing ??
+        (shortcut == null ? null : ExcludeSemantics(child: Text(shortcut!))),
+    exclusive: exclusive,
     onPressed: () {
       // First, so that a dialog opened by the action keeps the focus.
       if (closeOnPress) MenuScope.of(context).close();
@@ -326,18 +369,13 @@ class CMenuSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
     final padding = _itemPadding(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: padding.copyWith(bottom: 4),
-          child: Text(
-            title,
-            style: MenuScope.styleOf(context).section!
-                .copyWith(color: theme.colors.muted),
-          ),
+          child: Text(title, style: MenuScope.styleOf(context).section),
         ),
         ...items,
       ],
@@ -366,7 +404,14 @@ class CMenuSeparator extends StatelessWidget {
 /// An item of a [CMenu] that unfolds more items below it.
 class CSubmenu extends StatefulWidget {
   /// Creates a submenu.
-  const new(this.label, this.items, {this.leading, super.key});
+  const new(
+    this.label,
+    this.items, {
+    this.leading,
+    this.enabled = true,
+    this.open = false,
+    super.key,
+  });
 
   /// What the items have in common.
   final String label;
@@ -377,14 +422,39 @@ class CSubmenu extends StatefulWidget {
   /// Shown before the label, usually an icon.
   final Widget? leading;
 
+  /// Whether it can be opened.
+  final bool enabled;
+
+  /// Whether the items are visible at first. Changing it opens or closes them.
+  final bool open;
+
   @override
   State<CSubmenu> createState() => _CSubmenuState();
 }
 
 class _CSubmenuState extends State<CSubmenu> {
-  bool _open = false;
+  late bool _open = widget.open;
+  final _header = FocusNode();
 
-  void _set({required bool open}) => setState(() => _open = open);
+  void _set({required bool open}) {
+    if (_open == open || open && !widget.enabled) return;
+    setState(() => _open = open);
+    // From an item that is about to disappear.
+    if (!open && !_header.hasPrimaryFocus) _header.requestFocus();
+  }
+
+  @override
+  void didUpdateWidget(CSubmenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.open != oldWidget.open) _open = widget.open;
+    if (!widget.enabled) _open = false;
+  }
+
+  @override
+  void dispose() {
+    _header.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -407,6 +477,8 @@ class _CSubmenuState extends State<CSubmenu> {
           MenuRow(
             role: SemanticsRole.menuItem,
             expanded: _open,
+            enabled: widget.enabled,
+            focusNode: _header,
             style: style,
             leading: widget.leading,
             onPressed: () => _set(open: !_open),

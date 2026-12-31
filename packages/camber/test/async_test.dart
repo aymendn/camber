@@ -75,10 +75,15 @@ void main() {
         still: true,
       );
       await tester.pumpAndSettle();
-      final box = tester.widget<DecoratedBox>(find.byType(DecoratedBox));
-      final gradient =
-          (box.decoration as ShapeDecoration).gradient! as LinearGradient;
-      expect(gradient.begin, const AlignmentDirectional(-3, 0));
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(CSkeleton),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final decoration = box.decoration as ShapeDecoration;
+      expect(decoration.gradient, isNull);
+      expect(decoration.color, isNotNull);
     });
   });
 
@@ -424,5 +429,72 @@ void main() {
       await tester.pumpAndSettle();
       expect(chosen, 'ma');
     });
+  });
+
+  testWidgets('skeleton shapes have their size', (tester) async {
+    await pumpPage(
+      tester,
+      const SingleChildScrollView(
+        child: Column(
+          children: [
+            CSkeleton.circle(diameter: 48),
+            CSkeleton.text(key: ValueKey('text'), lineHeight: 10),
+            CSkeleton.listTile(action: true),
+            CSkeleton.card(),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(CSkeleton).first), const Size(48, 48));
+    // Three lines and two gaps.
+    expect(tester.getSize(find.byKey(const ValueKey('text'))).height, 46);
+  });
+
+  testWidgets('an overlay waits, and its button can be pressed', (
+    tester,
+  ) async {
+    var cancelled = 0;
+    var behind = 0;
+    Widget build({required bool loading}) => Center(
+      child: CLoadingOverlay(
+        loading: loading,
+        delay: const Duration(milliseconds: 200),
+        indicator: CButton('Cancel', onPressed: () => cancelled++),
+        child: SizedBox.square(
+          dimension: 300,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => behind++,
+          ),
+        ),
+      ),
+    );
+    await pumpPage(tester, build(loading: false));
+    await pumpPage(tester, build(loading: true));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Cancel'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(CLoadingOverlay)) + const Offset(9, 9),
+    );
+    expect((cancelled, behind), (1, 0));
+  });
+
+  testWidgets('a linear progress fits a row', (tester) async {
+    await pumpPage(tester, const Row(children: [CProgress(value: .5)]));
+    expect(tester.getSize(find.byType(CProgress)).width, 200);
+  });
+
+  testWidgets('refreshing keeps the content', (tester) async {
+    await pumpPage(
+      tester,
+      const CAsyncView(refreshing: true, child: Text('Mail')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Mail'), findsOne);
+    expect(find.byType(CProgress), findsOne);
   });
 }

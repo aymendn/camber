@@ -45,6 +45,11 @@ void main() {
       onSearch: (_) async => options,
       onSelected: ignore,
     ),
+    'CAvatarGroup': () => CAvatarGroup(
+      maxVisible: 1,
+      onOverflowPressed: press,
+      children: const [CAvatar('Ana Silva'), CAvatar('Bo'), CAvatar('Cy')],
+    ),
     'CAvatar': () => const CAvatar('Ana Silva'),
     'CBadge': () => const CBadge(count: 3, child: icon),
     'CBreadcrumb': () => CBreadcrumb(
@@ -110,6 +115,27 @@ void main() {
     'CProgress': () => const CProgress(value: .5),
     'CRadioGroup': () =>
         CRadioGroup(value: 1, onChanged: ignore, options: options),
+    'CProgress.circle': () => const CProgress.circle(value: .5),
+    'CRefresh': () => CRefresh(
+      onRefresh: () async {},
+      variant: .pill,
+      child: ListView(children: const [Text('Row')]),
+    ),
+    'CResizablePanels': () =>
+        const CResizablePanels(first: Text('A'), second: Text('B')),
+    'CResizablePanels.multi': () => const CResizablePanels.multi(
+      axis: Axis.vertical,
+      panels: [
+        CResizablePanel(
+          initialSize: 80,
+          minSize: 40,
+          collapsible: true,
+          child: Text('A'),
+        ),
+        CResizablePanel(child: Text('B')),
+        CResizablePanel(initialSize: 60, fixed: true, child: Text('C')),
+      ],
+    ),
     'CSelect': () => CSelect(value: 1, onChanged: ignore, options: options),
     'CSeparator': () => const CSeparator(label: 'or'),
     'CSidebar': () => CSidebar(
@@ -117,7 +143,67 @@ void main() {
       onChanged: ignore,
       groups: const [CSidebarGroup(places, title: 'Shop')],
     ),
+    'CSidebar.collapsed': () => CSidebar(
+      value: 1,
+      onChanged: ignore,
+      collapsed: true,
+      onCollapsedChanged: ignore,
+      resizable: true,
+      header: const Text('Logo'),
+      collapsedFooter: const Text('A'),
+      groups: const [CSidebarGroup(places, title: 'Shop', expandable: true)],
+    ),
+    'CChipInput': () => CChipInput(
+      value: const ['One', 'Two'],
+      onChanged: ignore,
+      label: 'Label',
+      description: 'Description',
+      max: 5,
+    ),
+    'CChipInput.inline': () => CChipInput(
+      value: const ['One', 'Two'],
+      onChanged: ignore,
+      inline: true,
+      clearable: true,
+    ),
+    'CColorPicker': () => CColorPicker(
+      value: const Color(0x80FF8800),
+      onChanged: ignore,
+      showAlpha: true,
+      label: 'Label',
+      swatches: const [Color(0xFFFF8800), Color(0xFF00FF00)],
+    ),
+    'CCommandPalette': () => CCommandPalette<int>(
+      onSelected: ignore,
+      commands: const [
+        CCommand(1, 'One', group: 'Group', shortcut: 'Ctrl K'),
+        CCommand(2, 'Two', description: 'Description'),
+      ],
+    ),
+    'CTimeline': () => CTimeline(
+      items: [
+        CTimelineItem('One', trailing: const Text('9:00'), onPressed: press),
+        const CTimelineItem('Two', description: 'Description'),
+      ],
+    ),
+    for (final axis in Axis.values)
+      'CTimeline.alternate.${axis.name}': () => CTimeline(
+        axis: axis,
+        alternate: true,
+        items: const [CTimelineItem('One'), CTimelineItem('Two')],
+      ),
+    'CSortableList': () => CSortableList<String>(
+      items: const ['One', 'Two'],
+      itemKey: ValueKey.new,
+      itemBuilder: (_, item) => Text(item),
+      shrinkWrap: true,
+      onChanged: ignore,
+    ),
     'CSkeleton': () => const CSkeleton(),
+    'CSkeleton.circle': () => const CSkeleton.circle(),
+    'CSkeleton.text': () => const CSkeleton.text(),
+    'CSkeleton.listTile': () => const CSkeleton.listTile(action: true),
+    'CSkeleton.card': () => const CSkeleton.card(),
     'CSkeletonGroup': () => const CSkeletonGroup(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -126,6 +212,9 @@ void main() {
     ),
     'CSlider': () => CSlider(value: 1, onChanged: ignore, label: 'Volume'),
     'CSpinner': () => const CSpinner(),
+    for (final variant in CSpinnerVariant.values)
+      'CSpinner.${variant.name}': () =>
+          CSpinner(variant: variant, label: 'Loading your orders'),
     'CStepFlow': () =>
         const CStepFlow(step: 0, children: [Text('Step 1'), Text('Step 2')]),
     'CStepper': () => const CStepper(step: 1, steps: [CStep('A'), CStep('B')]),
@@ -152,10 +241,134 @@ void main() {
         CToggleGroup(value: const {1}, onChanged: ignore, options: options),
     'CTooltip': () => const CTooltip('Tip', child: Text('Text')),
     'CTree': () => const CTree(nodes: [CTreeNode('Row', value: 1)]),
+    'CAlert.actions': () => CAlert(
+      'Title',
+      onDismissed: press,
+      liveRegion: true,
+      actions: [CButton('Retry', onPressed: press)],
+    ),
+    'CAppBar.large': () => const CAppBar(
+      'Title',
+      description: 'Description',
+      size: .large,
+      bottom: Text('Below'),
+    ),
+    'CAppBar.cover': () => CAppBar(
+      'Title',
+      cover: const ColoredBox(color: red),
+      onBack: press,
+      actionsSpacing: 8,
+      actions: const [icon, icon],
+    ),
+    'CBreadcrumb.separator': () => CBreadcrumb(
+      separator: const Text('/'),
+      items: [
+        for (final name in ['A', 'B', 'C', 'D', 'E', 'F'])
+          CCrumb(name, leading: icon, onPressed: press),
+      ],
+    ),
+    'CCarousel.builder': () => CCarousel.builder(
+      itemCount: 3,
+      itemBuilder: (_, _) => icon,
+      height: 120,
+      arrows: .always,
+    ),
+    'CCheckboxGroup': () => CCheckboxGroup(
+      value: const {1},
+      onChanged: ignore,
+      options: options,
+      label: 'Label',
+      error: 'Wrong',
+      controlLast: true,
+    ),
+    for (final labels in CLabelVisibility.values)
+      'CNavigationBar.${labels.name}': () => CNavigationBar(
+        value: 1,
+        onChanged: ignore,
+        destinations: places,
+        labelVisibility: labels,
+      ),
+    'CPagination.ends': () => CPagination(
+      page: 6,
+      pageCount: 2000,
+      onChanged: ignore,
+      showFirstLast: true,
+      boundaries: 2,
+      size: .lg,
+      color: .accent,
+    ),
+    'CSlider.range': () => CSlider.range(
+      value: (.2, .8),
+      onChanged: ignore,
+      divisions: 5,
+      ticks: true,
+    ),
+    'CStepper.vertical': () => CStepper(
+      step: 1,
+      axis: .vertical,
+      linear: false,
+      onChanged: ignore,
+      steps: const [
+        CStep('A', error: 'Wrong'),
+        CStep('B', icon: icon, child: Text('Here')),
+        CStep('C', enabled: false),
+      ],
+    ),
+    'CTable.loading': () => CTable<int>(
+      rows: const [],
+      loading: true,
+      columns: [CColumn('Name', cell: (row) => Text('$row'))],
+    ),
+    'CTabs.none': () => CTabs<int>(value: 1, onChanged: ignore, tabs: const []),
+    'CTabs.underline': () => CTabs(
+      value: 1,
+      onChanged: ignore,
+      tabs: tabs,
+      variant: .underline,
+      size: .lg,
+      color: .danger,
+      expand: true,
+    ),
+    'CToggleGroup.single': () => CToggleGroup.single(
+      value: 1,
+      onChanged: ignore,
+      options: options,
+      variant: .outline,
+      axis: .vertical,
+    ),
   };
 
   // The ones that fill the height they are given.
-  const fills = {'CTabView', 'CSidebar', 'CImageViewer'};
+  const fills = {
+    'CTabView',
+    'CSidebar',
+    'CSidebar.collapsed',
+    'CImageViewer',
+    'CRefresh',
+    'CResizablePanels',
+    'CResizablePanels.multi',
+  };
+
+  // The ones that fit into something that scrolls sideways.
+  const sideways = {
+    'CBreadcrumb',
+    'CButton',
+    'CCheckbox',
+    'CChip',
+    'CPagination',
+    'CPagination.ends',
+    'CSeparator',
+    'CSlider',
+    'CSlider.range',
+    'CStepper',
+    'CStepper.dots',
+    'CSwitch',
+    'CTable',
+    'CTable.loading',
+    'CTabs',
+    'CTabs.none',
+    'CToggleGroup',
+  };
 
   for (final MapEntry(key: name, value: build) in components.entries) {
     testWidgets('$name survives any size', (tester) async {
@@ -174,6 +387,19 @@ void main() {
             ],
           ),
         ),
+        if (sideways.contains(name))
+          (
+            'unbounded width',
+            (child) => Center(
+              child: SizedBox(
+                height: 300,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: child,
+                ),
+              ),
+            ),
+          ),
       ]) {
         await pumpPage(tester, wrap(build()));
         await tester.pump(const Duration(milliseconds: 500));

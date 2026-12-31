@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/haptics.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
 import 'package:camber/src/primitives/pressable.dart';
@@ -58,12 +61,30 @@ class CSwitch extends StatelessWidget {
     this.label,
     this.description,
     this.color,
+    this.size = CSize.md,
     this.semanticLabel,
     this.style,
     this.focusNode,
     this.autofocus = false,
     super.key,
-  });
+  }) : _child = null;
+
+  /// Creates a switch with your own content in place of the label.
+  const new custom({
+    required Widget this._child,
+    required this.value,
+    required this.onChanged,
+    this.color,
+    this.size = CSize.md,
+    this.semanticLabel,
+    this.style,
+    this.focusNode,
+    this.autofocus = false,
+    super.key,
+  }) : label = null,
+       description = null;
+
+  final Widget? _child;
 
   /// Whether the switch is on.
   final bool value;
@@ -79,6 +100,9 @@ class CSwitch extends StatelessWidget {
 
   /// The track while on. The accent by default.
   final CColor? color;
+
+  /// How large the switch is. The label stays as it is.
+  final CSize size;
 
   /// Read by screen readers. Give one if there is no [label].
   final String? semanticLabel;
@@ -106,7 +130,11 @@ class CSwitch extends StatelessWidget {
                 : const Color(0xFFDCDCDF),
           ),
           radius: .full,
-          size: const Size(48, 24),
+          size: switch (this.size) {
+            CSize.sm => const Size(38, 20),
+            CSize.md => const Size(48, 24),
+            CSize.lg => const Size(60, 30),
+          },
           selected: const .new(background: .accent),
           // The whole row fades already.
           disabled: const .new(opacity: 1),
@@ -136,20 +164,29 @@ class CSwitch extends StatelessWidget {
     final track = style.track!;
     final size = track.size!;
     final corner = theme.corner(track.radius!);
-    // While on, the thumb has the color of text on the track.
+    // While on, the thumb has the color of text on the track, unless it was
+    // given one.
+    final ownThumb =
+        theme.style(const CSwitchStyle(), this.style).thumb?.background != null;
     final thumb = CPartStyle.merge(
       .new(
         radius: .all((corner - 2).clamp(0, double.infinity)),
-        size: Size(size.width - 20, size.height - 4),
-        selected: .new(
-          background: .from(
-            CLook.resolve(
-              track,
-              theme,
-              const CPressState(selected: 1),
-            ).foreground,
-          ),
+        // Wider than high, and with room to move in a track of any size.
+        size: Size(
+          (size.width * 7 / 12).clamp(0, math.max(0, size.width - 4)),
+          math.max(0, size.height - 4),
         ),
+        selected: ownThumb
+            ? null
+            : .new(
+                background: .from(
+                  CLook.resolve(
+                    track,
+                    theme,
+                    const CPressState(selected: 1),
+                  ).foreground,
+                ),
+              ),
       ),
       style.thumb,
     )!;
@@ -192,6 +229,7 @@ class CSwitch extends StatelessWidget {
                 ),
               ),
             ),
+            child: _child,
           ),
         ),
       ),

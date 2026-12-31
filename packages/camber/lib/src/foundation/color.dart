@@ -137,6 +137,13 @@ Color _danger(CColors c) => c.danger;
 Color _background(CColors c) => c.background;
 Color _surface(CColors c) => c.surface;
 Color _overlay(CColors c) => c.overlay;
+
+/// Internal. What [CColor.auto] stands for where a color is needed.
+extension CColorOr on CColor {
+  /// This color, or [usual] if it is [CColor.auto].
+  CColor or(CColor usual) => this == CColor.auto ? usual : this;
+}
+
 Color _field(CColors c) => c.field;
 Color _fill(CColors c) => c.fill;
 Color _foreground(CColors c) => c.foreground;

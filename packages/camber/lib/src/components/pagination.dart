@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/labels.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
@@ -51,10 +53,16 @@ class CPagination extends StatelessWidget {
     required this.pageCount,
     required this.onChanged,
     this.siblings = 1,
+    this.boundaries = 1,
+    this.showFirstLast = false,
+    this.size = CSize.md,
+    this.color,
     this.style,
     super.key,
   }) : assert(pageCount >= 1, 'There is at least one page.'),
-       assert(page >= 1 && page <= pageCount, 'There is no such page.');
+       assert(page >= 1 && page <= pageCount, 'There is no such page.'),
+       assert(siblings >= 0, 'Use a nonnegative number.'),
+       assert(boundaries >= 0, 'Use a nonnegative number.');
 
   /// The current page, starting with 1.
   final int page;
@@ -68,26 +76,41 @@ class CPagination extends StatelessWidget {
   /// How many numbers to show on each side of the current page.
   final int siblings;
 
+  /// How many numbers to show at the start and at the end.
+  final int boundaries;
+
+  /// Whether to add arrows that go to the first and the last page.
+  final bool showFirstLast;
+
+  /// How large it is.
+  final CSize size;
+
+  /// The color of the current page. A quiet gray unless set.
+  final CColor? color;
+
   /// Changes the look of this row only.
   final CPaginationStyle? style;
 
   /// The pages to show, with null for a gap. Always the same number of them.
-  static List<int?> _pages(int page, int count, int siblings) {
-    final slots = siblings * 2 + 5;
-    if (count <= slots) return [for (var i = 1; i <= count; i++) i];
-    final edge = slots - 2;
-    if (page <= siblings + 3) {
-      return [for (var i = 1; i <= edge; i++) i, null, count];
+  static List<int?> _pages(int page, int count, int siblings, int edge) {
+    if (count <= (siblings + edge) * 2 + 3) {
+      return [for (var i = 1; i <= count; i++) i];
     }
-    if (page >= count - siblings - 2) {
-      return [1, null, for (var i = count - edge + 1; i <= count; i++) i];
-    }
+    // Near an end, the numbers in the middle grow into the gap.
+    final from = math.max(
+      math.min(page - siblings, count - edge - 2 * siblings - 1),
+      edge + 2,
+    );
+    final to = math.min(
+      math.max(page + siblings, edge + 2 * siblings + 2),
+      count - edge - 1,
+    );
     return [
-      1,
-      null,
-      for (var i = page - siblings; i <= page + siblings; i++) i,
-      null,
-      count,
+      for (var i = 1; i <= edge; i++) i,
+      if (from > edge + 2) null else edge + 1,
+      for (var i = from; i <= to; i++) i,
+      if (to < count - edge - 1) null else count - edge,
+      for (var i = count - edge + 1; i <= count; i++) i,
     ];
   }
 
@@ -98,21 +121,45 @@ class CPagination extends StatelessWidget {
     final style = theme.style(
       CPaginationStyle(
         item: .new(
-          radius: .md,
-          text: theme.text.base.medium,
+          radius: size == CSize.sm ? .sm : .md,
+          text: switch (size) {
+            CSize.sm => theme.text.sm.medium,
+            CSize.md => theme.text.base.medium,
+            CSize.lg => theme.text.lg.medium,
+          },
           selected: const .new(background: .neutral),
         ),
         gap: 4,
       ),
       this.style,
+      const [],
+      color == null
+          ? null
+          : CPaginationStyle(
+              item: .new(selected: .new(color: color)),
+            ),
     );
     final gap = style.gap!;
-    final height = theme.scaled(40);
-    // Room for the longest number.
-    final digits = labels.formatNumber(pageCount).length;
-    final width = MediaQuery.textScalerOf(context)
-        .scale(20.0 + digits * 10)
-        .clamp(height, double.infinity);
+    final padding = (style.item!.padding ?? EdgeInsets.zero).resolve(
+      Directionality.of(context),
+    );
+    final number = _measure(
+      context,
+      labels.formatNumber(pageCount),
+      style.item!.text!,
+    );
+    final box = theme.scaled(switch (size) {
+      CSize.sm => 32,
+      CSize.md => 40,
+      CSize.lg => 48,
+    });
+    final least = math.max<double>(0, box - padding.horizontal);
+    // Room for the longest number, inside of the padding.
+    var inner = Size(
+      math.max(least, number.width + 12),
+      math.max(box - padding.vertical, number.height + 4),
+    );
+    final width = inner.width + padding.horizontal;
 
     Widget item({
       required Widget child,
@@ -132,20 +179,35 @@ class CPagination extends StatelessWidget {
         child: CSurface(
           style: style.item!,
           state: state,
-          child: SizedBox(
-            width: width,
-            height: height,
+          child: SizedBox.fromSize(
+            size: inner,
             child: Center(child: child),
           ),
         ),
       ),
     );
 
-    Widget number(int page) => item(
-      label: null,
+    Widget numbered(int page) => item(
+      label: labels.pageNumber(labels.formatNumber(page)),
       to: page,
       current: page == this.page,
-      child: Text(labels.formatNumber(page), maxLines: 1),
+      child: ExcludeSemantics(
+        child: Text(labels.formatNumber(page), maxLines: 1),
+      ),
+    );
+
+    // Two arrows, close together.
+    Widget end({required bool back}) => SizedBox(
+      width: 24,
+      child: Stack(
+        children: [
+          SideArrow(back: back, size: 18),
+          PositionedDirectional(
+            start: 6,
+            child: SideArrow(back: back, size: 18),
+          ),
+        ],
+      ),
     );
 
     Widget row(List<Widget> numbers) => Semantics(
@@ -155,6 +217,12 @@ class CPagination extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: gap,
         children: [
+          if (showFirstLast)
+            item(
+              label: labels.firstPage,
+              to: page == 1 ? null : 1,
+              child: end(back: true),
+            ),
           item(
             label: labels.previous,
             to: page == 1 ? null : page - 1,
@@ -166,6 +234,12 @@ class CPagination extends StatelessWidget {
             to: page == pageCount ? null : page + 1,
             child: const SideArrow(size: 18),
           ),
+          if (showFirstLast)
+            item(
+              label: labels.lastPage,
+              to: page == pageCount ? null : pageCount,
+              child: end(back: false),
+            ),
         ],
       ),
     );
@@ -173,13 +247,22 @@ class CPagination extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final room = constraints.maxWidth;
-        for (var around = siblings; around >= 0; around--) {
-          final pages = _pages(page, pageCount, around);
-          if ((pages.length + 2) * (width + gap) - gap > room) continue;
+        final arrows = showFirstLast ? 4 : 2;
+        for (var less = 0; less <= siblings + boundaries; less++) {
+          // First the neighbors go, then all but the first and last page.
+          final around = math.max(0, siblings - less);
+          final edge = less <= siblings
+              ? boundaries
+              : math.max(
+                  math.min(1, boundaries),
+                  boundaries - (less - siblings),
+                );
+          final pages = _pages(page, pageCount, around, edge);
+          if ((pages.length + arrows) * (width + gap) - gap > room) continue;
           return row([
             for (final page in pages)
               if (page != null)
-                number(page)
+                numbered(page)
               else
                 ExcludeSemantics(
                   child: SizedBox(
@@ -195,20 +278,47 @@ class CPagination extends StatelessWidget {
                 ),
           ]);
         }
-        final left = math.max<double>(0, room - 2 * (width + gap));
+        // Without numbers, the arrows can be narrow.
+        inner = Size(math.max(least, 24), inner.height);
+        final arrow = inner.width + padding.horizontal;
+        final left = math.max<double>(0, room - arrows * (arrow + gap));
         return row([
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: left),
-            child: Text(
-              '${labels.formatNumber(page)} / '
-              '${labels.formatNumber(pageCount)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.item!.text,
+            child: Opacity(
+              opacity: onChanged == null ? theme.disabledOpacity : 1,
+              child: CSurface(
+                style: CPartStyle(
+                  foreground: style.item!.foreground,
+                  text: style.item!.text,
+                ),
+                child: Text(
+                  '${labels.formatNumber(page)} / '
+                  '${labels.formatNumber(pageCount)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ),
         ]);
       },
     );
+  }
+
+  static Size _measure(BuildContext context, String number, TextStyle style) {
+    final painter = TextPainter(
+      // The widest digit, whichever they are.
+      text: TextSpan(
+        text: number.replaceAll(RegExp('[0-9]'), '8'),
+        style: style,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final size = painter.size;
+    painter.dispose();
+    return size;
   }
 }

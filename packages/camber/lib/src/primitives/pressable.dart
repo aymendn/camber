@@ -88,6 +88,7 @@ class CPressable extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.onLongPress,
     super.key,
   });
 
@@ -104,6 +105,7 @@ class CPressable extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.onLongPress,
     super.key,
   }) : builder = ((_, _) => child);
 
@@ -112,6 +114,9 @@ class CPressable extends StatefulWidget {
 
   /// Called when pressed, or activated from the keyboard.
   final VoidCallback? onPressed;
+
+  /// Called when held down. It needs an [onPressed] too.
+  final VoidCallback? onLongPress;
 
   /// Builds the content for the current state.
   final Widget Function(BuildContext context, CPressState state) builder;
@@ -241,6 +246,11 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
     widget.onPressed!();
   }
 
+  void _hold() {
+    CTheme.of(context).haptics.play(CHaptic.medium);
+    widget.onLongPress!();
+  }
+
   @override
   Widget build(BuildContext context) {
     final states = {
@@ -256,6 +266,7 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
       button: widget.button ? true : null,
       label: widget.semanticLabel,
       onTap: _enabled ? _activate : null,
+      onLongPress: _enabled ? widget.onLongPress : null,
       child: FocusableActionDetector(
         enabled: _enabled,
         focusNode: widget.focusNode,
@@ -286,6 +297,7 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
           onTapUp: _enabled ? (_) => _up() : null,
           onTapCancel: _enabled ? _up : null,
           onTap: _enabled ? _invoke : null,
+          onLongPress: _enabled && widget.onLongPress != null ? _hold : null,
           child: AnimatedBuilder(
             animation: _all,
             builder: (context, _) {

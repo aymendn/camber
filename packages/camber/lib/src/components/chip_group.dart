@@ -235,8 +235,10 @@ class CChipGroup<T extends Object> extends StatelessWidget {
       final chipStyle = style.chip;
       final selectedStyle = color == null
           ? chipStyle
-          : CChipStyle(selected: CStateStyle(color: color))
-                .merge(chipStyle ?? const CChipStyle());
+          : (chipStyle ?? const CChipStyle()).merge(
+              CChipStyle(selected: CStateStyle(color: color)),
+            );
+
       final chips = [
         for (final option in options)
           _chip(

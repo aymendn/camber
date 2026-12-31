@@ -1,5 +1,6 @@
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:flutter/widgets.dart';
 
@@ -39,6 +40,8 @@ class CFieldStyle extends CStyle<CFieldStyle> {
     this.focused,
     this.disabled,
     this.error,
+    this.readOnly,
+    this.sizes,
     this.variants,
   });
 
@@ -84,6 +87,12 @@ class CFieldStyle extends CStyle<CFieldStyle> {
   /// While something is wrong with the value.
   final CStateStyle? error;
 
+  /// Changes for a field that only shows its text.
+  final CStateStyle? readOnly;
+
+  /// More changes for one size.
+  final Map<CSize, CFieldStyle>? sizes;
+
   /// More changes for one variant.
   final Map<CFieldVariant, CFieldStyle>? variants;
 
@@ -116,13 +125,21 @@ class CFieldStyle extends CStyle<CFieldStyle> {
     focused: state(focused, closer.focused),
     disabled: CStateStyle.merge(disabled, closer.disabled),
     error: CStateStyle.merge(error, closer.error),
+    readOnly: CStateStyle.merge(readOnly, closer.readOnly),
+    sizes: mergeStyles(sizes, closer.sizes),
     variants: mergeStyles(variants, closer.variants),
   );
 
   @override
   CFieldStyle select(List<Enum> when) {
-    final part = variants?[when.first];
-    return part == null ? this : _merge(part, CStateStyle.merge);
+    var style = this;
+    for (final part in [
+      sizes?[when.whereType<CSize>().firstOrNull],
+      variants?[when.whereType<CFieldVariant>().firstOrNull],
+    ]) {
+      if (part != null) style = style._merge(part, CStateStyle.merge);
+    }
+    return style;
   }
 
   @override
@@ -141,6 +158,8 @@ class CFieldStyle extends CStyle<CFieldStyle> {
     focused,
     disabled,
     error,
+    readOnly,
+    sizes,
     variants,
   ];
 }

@@ -618,13 +618,26 @@ void main() {
         ),
       );
       expect(find.text('main.dart').hitTestable(), findsNothing);
+      // The row is chosen, and the arrow opens it.
       await tester.tap(find.text('lib'));
+      await tester.pumpAndSettle();
+      expect(value, 'lib');
+      expect(find.text('main.dart').hitTestable(), findsNothing);
+      await tester.tapAt(
+        tester.getTopLeft(find.text('lib')) + const Offset(-10, 8),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('main.dart'));
       await tester.pumpAndSettle();
       expect(value, 'main');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      // First to the parent, then it closes.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('main.dart').hitTestable(), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(find.text('main.dart').hitTestable(), findsNothing);

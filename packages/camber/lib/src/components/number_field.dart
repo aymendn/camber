@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
 import 'package:camber/src/primitives/field_frame.dart';
+import 'package:camber/src/primitives/form_scope.dart';
 import 'package:camber/src/primitives/glyph.dart';
+import 'package:camber/src/primitives/magnifier.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/primitives/text_selection.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -65,6 +68,12 @@ class CNumberField<T extends num> extends StatefulWidget {
     this.validator,
     this.semanticLabel,
     this.compact = false,
+    this.readOnly = false,
+    this.placeholder,
+    this.prefixText,
+    this.suffixText,
+    this.onSubmitted,
+    this.onCleared,
     this.variant = CFieldVariant.surface,
     this.focusNode,
     this.style,
@@ -84,7 +93,7 @@ class CNumberField<T extends num> extends StatefulWidget {
        assert(decimals == 0 || T != int, 'An int has no decimals.');
 
   /// The current number.
-  final T value;
+  final T? value;
 
   /// Receives a committed number. Null disables the field.
   final ValueChanged<T>? onChanged;
@@ -119,6 +128,26 @@ class CNumberField<T extends num> extends StatefulWidget {
   /// Gives an inline quantity control a short width and hides the label.
   final bool compact;
 
+  /// Whether the number can only be read and selected.
+  final bool readOnly;
+
+  /// Shown while there is no value.
+  final String? placeholder;
+
+  /// Text in front of the number, such as `€`.
+  final String? prefixText;
+
+  /// Text behind the number, such as `kg`.
+  final String? suffixText;
+
+  /// Called with the number when the user presses Enter or the key on the
+  /// keyboard for it. By default, Enter submits the form on a computer.
+  final ValueChanged<T>? onSubmitted;
+
+  /// Lets the user empty the field, and is called when they do. Set the value
+  /// to null then. Without it, an empty field goes back to the last number.
+  final VoidCallback? onCleared;
+
   /// How the field sits on its surface.
   final CFieldVariant variant;
 
@@ -133,15 +162,32 @@ class CNumberField<T extends num> extends StatefulWidget {
 }
 
 class _NumberState<T extends num> extends State<CNumberField<T>>
-    with SingleTickerProviderStateMixin {
-  final _editable = GlobalKey<EditableTextState>();
+    with SingleTickerProviderStateMixin
+    implements TextSelectionGestureDetectorBuilderDelegate {
+  static final _selectionControls = CamberSelectionControls();
+  late final _gestures = _Gestures(this);
+  final _formField = GlobalKey<FormFieldState<T>>();
+  VoidCallback? _leaveForm;
+  bool _showHandles = false;
+
+  @override
+  final GlobalKey<EditableTextState> editableTextKey = GlobalKey();
+
+  @override
+  bool get forcePressEnabled => false;
+
+  @override
+  bool get selectionEnabled => widget.onChanged != null;
+
   final _ownFocus = FocusNode();
   FocusNode get _focus => widget.focusNode ?? _ownFocus;
-  late final _text = TextEditingController(text: _format(widget.value));
+  late final _text = TextEditingController(text: _formatted(widget.value));
   late final _roll = AnimationController.unbounded(vsync: this);
   Timer? _timer;
   bool get _enabled => widget.onChanged != null;
+  bool get _editable => _enabled && !widget.readOnly;
 
+  String _formatted(num? n) => n == null ? '' : _format(n);
   String _format(num n) => n.toStringAsFixed(widget.decimals);
   double _normalize(num n) {
     final rounded = double.parse(_format(n));
@@ -155,11 +201,11 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
 
   double get _draft {
     final n = double.tryParse(_text.text.replaceAll(',', '.'));
-    return n != null && n.isFinite ? n : widget.value.toDouble();
+    return n != null && n.isFinite ? n : widget.value?.toDouble() ?? 0;
   }
 
-  void _write(num n) {
-    final text = _format(n);
+  void _write(num? n) {
+    final text = _formatted(n);
     _text.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
@@ -173,13 +219,20 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _leaveForm?.call();
+    _leaveForm = beforeSubmit(context, _settle);
+  }
+
+  @override
   void didUpdateWidget(CNumberField<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.focusNode != oldWidget.focusNode) {
       (oldWidget.focusNode ?? _ownFocus).removeListener(_focusChanged);
       _focus.addListener(_focusChanged);
     }
-    if (!_enabled) _timer?.cancel();
+    if (!_editable) _timer?.cancel();
     if (!_enabled ||
         oldWidget.value != widget.value ||
         oldWidget.decimals != widget.decimals) {
@@ -189,6 +242,7 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
 
   @override
   void dispose() {
+    _leaveForm?.call();
     _timer?.cancel();
     _focus.removeListener(_focusChanged);
     _ownFocus.dispose();
@@ -198,37 +252,94 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
   }
 
   void _focusChanged() {
-    if (!_focus.hasFocus) _commit(_draft);
+    if (!_focus.hasFocus) _settle();
   }
 
+  /// Hands over what was typed.
+  void _settle() {
+    if (!_editable) return;
+    if (_text.text.trim().isEmpty) {
+      if (widget.value == null) return _write(null);
+      if (widget.onCleared case final onCleared?) {
+        _formField.currentState?.didChange(null);
+        return onCleared();
+      }
+    }
+    if (_text.text != _formatted(widget.value)) _commit(_draft);
+  }
+
+  void _submitted(String _) {
+    _settle();
+    final value = _text.text.isEmpty ? null : _cast(_normalize(_draft));
+    if (widget.onSubmitted case final onSubmitted?) {
+      if (value != null) onSubmitted(value);
+    } else if (!isTouchPlatform) {
+      unawaited(FormScope.maybeOf(context)?.submit());
+    }
+  }
+
+  T _cast(double n) => (T == int ? n.round() : n) as T;
+
   void _commit(num n, {bool roll = false}) {
-    if (!_enabled) return;
+    if (!_editable) return;
     final next = _normalize(n);
     _write(next);
     if (next == widget.value) return;
     if (roll) {
-      _roll.value = next > widget.value ? 6 : -6;
+      _roll.value = next > (widget.value ?? 0) ? 6 : -6;
       _roll.springTo(context, 0);
     }
-    widget.onChanged!((T == int ? next.round() : next) as T);
+    // The form may look at it before this field is built again.
+    _formField.currentState?.didChange(_cast(next));
+    widget.onChanged!(_cast(next));
   }
 
   /// The first tap selects the number, so typing replaces it. The next ones
   /// place the caret.
-  void _tap(TapUpDetails details) {
-    if (_focus.hasFocus) {
-      _editable.currentState!.renderEditable.selectPositionAt(
-        from: details.globalPosition,
-        cause: SelectionChangedCause.tap,
+  void _selectionChanged(
+    TextSelection selection,
+    SelectionChangedCause? cause,
+  ) {
+    final show =
+        isTouchPlatform &&
+        !selection.isCollapsed &&
+        cause != SelectionChangedCause.keyboard;
+    if (show != _showHandles) setState(() => _showHandles = show);
+  }
+
+  /// The number with [CNumberField.prefixText] and the like around it.
+  Widget _withAffixes(CFieldStyle style, Widget number) {
+    final muted = style.text!.copyWith(color: style.placeholder!.of(context));
+    final placeholder = widget.placeholder;
+    final before = widget.prefixText;
+    final after = widget.suffixText;
+    var input = number;
+    if (placeholder != null) {
+      input = Stack(
+        alignment: Alignment.center,
+        children: [
+          Visibility.maintain(
+            visible: _text.text.isEmpty,
+            child: Text(
+              placeholder,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: muted,
+            ),
+          ),
+          number,
+        ],
       );
-      // Brings back a keyboard that was put away.
-      _editable.currentState!.requestKeyboard();
-      return;
     }
-    _focus.requestFocus();
-    _text.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: _text.text.length,
+    if (before == null && after == null) return input;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        if (before != null) Text(before, style: muted),
+        Flexible(child: IntrinsicWidth(child: input)),
+        if (after != null) Text(after, style: muted),
+      ],
     );
   }
 
@@ -236,7 +347,9 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
 
   void _repeat(int steps, int tick) {
     _timer?.cancel();
-    if (!_enabled || _normalize(_draft + steps * widget.step) == _draft) return;
+    if (!_editable || _normalize(_draft + steps * widget.step) == _draft) {
+      return;
+    }
     _step(steps);
     _timer = Timer(
       Duration(milliseconds: (165 - tick * 14).clamp(48, 165)),
@@ -277,6 +390,7 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
 
   @override
   Widget build(BuildContext context) => validated<T>(
+    fieldKey: _formField,
     value: widget.value,
     validator: widget.validator,
     error: widget.error,
@@ -308,7 +422,7 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
     final max = widget.max;
     final input = CallbackShortcuts(
       bindings: {
-        if (_enabled) ...{
+        if (_editable) ...{
           const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(1),
           const SingleActivator(LogicalKeyboardKey.arrowDown): () => _step(-1),
           const SingleActivator(LogicalKeyboardKey.pageUp): () => _step(10),
@@ -323,10 +437,8 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
         ignoring: !_enabled,
         child: ExcludeFocus(
           excluding: !_enabled,
-          child: GestureDetector(
+          child: _gestures.buildGestureDetector(
             behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTapUp: _tap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Center(
@@ -336,29 +448,39 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
                     offset: Offset(0, _roll.value),
                     child: child,
                   ),
-                  child: EditableText(
-                    key: _editable,
-                    controller: _text,
-                    // Taps are handled by [_tap].
-                    rendererIgnoresPointer: true,
-                    focusNode: _focus,
-                    readOnly: !_enabled,
-                    textAlign: TextAlign.center,
-                    textDirection: TextDirection.ltr,
-                    keyboardType: TextInputType.numberWithOptions(
-                      signed: min == null || min < 0,
-                      decimal: widget.decimals > 0,
+                  child: _withAffixes(
+                    field,
+                    EditableText(
+                      key: editableTextKey,
+                      controller: _text,
+                      // Taps are handled by [_gestures].
+                      rendererIgnoresPointer: true,
+                      focusNode: _focus,
+                      readOnly: !_editable,
+                      onSubmitted: _submitted,
+                      onSelectionChanged: _selectionChanged,
+                      selectionControls: isTouchPlatform
+                          ? _selectionControls
+                          : null,
+                      showSelectionHandles: _showHandles,
+                      magnifierConfiguration: textMagnifier,
+                      textAlign: TextAlign.center,
+                      textDirection: TextDirection.ltr,
+                      keyboardType: TextInputType.numberWithOptions(
+                        signed: min == null || min < 0,
+                        decimal: widget.decimals > 0,
+                      ),
+                      style: field.text!.copyWith(
+                        color: field.foreground!.of(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      cursorColor: cursor,
+                      backgroundCursorColor: colors.muted,
+                      selectionColor: cursor.withValues(alpha: .28),
+                      keyboardAppearance: colors.brightness,
+                      contextMenuBuilder: buildContextMenu,
+                      onTapOutside: (_) => _focus.unfocus(),
                     ),
-                    style: field.text!.copyWith(
-                      color: field.foreground!.of(context),
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                    cursorColor: cursor,
-                    backgroundCursorColor: colors.muted,
-                    selectionColor: cursor.withValues(alpha: .28),
-                    keyboardAppearance: colors.brightness,
-                    contextMenuBuilder: buildContextMenu,
-                    onTapOutside: (_) => _focus.unfocus(),
                   ),
                 ),
               ),
@@ -379,6 +501,7 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
           style: field,
           focused: _focus.hasFocus,
           enabled: _enabled,
+          readOnly: widget.readOnly,
           error: error != null,
           padding: EdgeInsets.zero,
           child: child!,
@@ -390,12 +513,16 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
             builder: (context, _, child) {
               final up = _normalize(_draft + widget.step);
               final down = _normalize(_draft - widget.step);
-              final plus = _enabled && up > _draft;
-              final minus = _enabled && down < _draft;
+              // An empty field starts with the first number it takes.
+              final empty = _text.text.isEmpty;
+              final plus = _editable && (empty || up > _draft);
+              final minus = _editable && (empty || down < _draft);
               return MergeSemantics(
                 child: Semantics(
                   label: widget.semanticLabel ?? widget.label,
                   enabled: _enabled,
+                  // Something that can go up needs a value to start from.
+                  value: empty && _editable ? '–' : null,
                   increasedValue: plus ? _format(up) : null,
                   decreasedValue: minus ? _format(down) : null,
                   onIncrease: plus ? () => _step(1) : null,
@@ -422,5 +549,31 @@ class _NumberState<T extends num> extends State<CNumberField<T>>
             child: SizedBox(width: style.compactWidth, child: frame),
           )
         : frame;
+  }
+}
+
+/// Selects the whole number with the first tap, and works like any other field
+/// after that.
+class _Gestures extends TextSelectionGestureDetectorBuilder {
+  new(this._field) : super(delegate: _field);
+
+  final _NumberState<num> _field;
+  bool _hadFocus = false;
+
+  @override
+  void onTapDown(TapDragDownDetails details) {
+    _hadFocus = _field._focus.hasFocus;
+    super.onTapDown(details);
+  }
+
+  @override
+  void onSingleTapUp(TapDragUpDetails details) {
+    super.onSingleTapUp(details);
+    if (_hadFocus) return;
+    _field._focus.requestFocus();
+    _field._text.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _field._text.text.length,
+    );
   }
 }

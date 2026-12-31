@@ -104,8 +104,19 @@ class CChipStyle extends CStyle<CChipStyle> {
   @override
   CChipStyle select(List<Enum> when) {
     var result = this;
-    for (final part in [sizes?[when[0]], variants?[when[1]]]) {
-      if (part != null) result = result._merge(part.select(when));
+    for (final part in [
+      sizes?[when.whereType<CSize>().firstOrNull],
+      variants?[when.whereType<CVariant>().firstOrNull],
+    ]) {
+      if (part != null) {
+        result = result._merge(
+          part.select(when),
+          repaints: part.color != null,
+          state: part.color == null
+              ? CStateStyle.merge
+              : (a, b) => CStateStyle.layer(a, b, repaints: true),
+        );
+      }
     }
     return result;
   }
@@ -146,6 +157,9 @@ class CChip extends StatelessWidget {
     this.onPressed,
     this.onRemoved,
     this.selected,
+    this.enabled = true,
+    this.focusNode,
+    this.semanticLabel,
     this.style,
     super.key,
   });
@@ -178,6 +192,15 @@ class CChip extends StatelessWidget {
   /// Whether it is chosen. Null for chips that can't be.
   final bool? selected;
 
+  /// Whether it can be used. It fades otherwise.
+  final bool enabled;
+
+  /// Controls the keyboard focus.
+  final FocusNode? focusNode;
+
+  /// Read by screen readers instead of the [label].
+  final String? semanticLabel;
+
   /// Changes the look of this chip only.
   final CChipStyle? style;
 
@@ -199,7 +222,10 @@ class CChip extends StatelessWidget {
       ),
       this.style,
       [size, variant],
-      CChipStyle(color: color),
+      // For one that can be chosen, it is the color of being chosen.
+      selected == null
+          ? CChipStyle(color: color)
+          : CChipStyle(selected: color == null ? null : .new(color: color)),
     );
     final box = variant.resolve(
       theme.colors,
@@ -209,7 +235,6 @@ class CChip extends StatelessWidget {
         foreground: style.foreground,
         border: style.border,
         radius: style.radius,
-        padding: style.padding,
         text: style.text,
         hovered: style.hovered,
         pressed: style.pressed,
@@ -217,25 +242,50 @@ class CChip extends StatelessWidget {
       ),
     );
     final label = Flexible(
-      child: Text(this.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Text(
+        this.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        semanticsLabel: semanticLabel,
+      ),
     );
-    final content = IconTheme.merge(
-      data: IconThemeData(size: style.text!.fontSize),
+    final inset = style.padding!.resolve(Directionality.of(context));
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final removable = onRemoved != null;
+    final states = {if (!enabled) WidgetState.disabled};
+    Widget content = Padding(
+      padding: !removable
+          ? inset
+          : ltr
+          ? inset.copyWith(right: 0)
+          : inset.copyWith(left: 0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 4,
+        children: [?leading, label, ?trailing],
+      ),
+    );
+    if (removable) {
+      final end = ltr ? inset.right : inset.left;
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          ?leading,
-          label,
-          ?trailing,
-          if (onRemoved != null)
-            CPressable(
-              onPressed: onRemoved,
-              semanticLabel: CLabels.of(context).remove,
-              builder: (context, state) => Opacity(
+          Flexible(child: content),
+          CPressable(
+            onPressed: enabled ? onRemoved : null,
+            semanticLabel: CLabels.of(context).remove,
+            builder: (context, state) => Padding(
+              // Easy to hit: it goes up to the edges of the chip.
+              padding: EdgeInsetsDirectional.fromSTEB(
+                4,
+                inset.top,
+                end,
+                inset.bottom,
+              ),
+              child: Opacity(
                 opacity: .6 + .4 * state.hover.clamp(0, 1),
                 child: CSurface(
-                  state: state.copyWith(hover: 0, press: 0),
+                  state: state.copyWith(states: const {}, hover: 0, press: 0),
                   style: const .new(radius: .full),
                   child: GlyphIcon(
                     Glyph.close,
@@ -244,24 +294,32 @@ class CChip extends StatelessWidget {
                 ),
               ),
             ),
+          ),
         ],
-      ),
-    );
-    if (onPressed == null) {
-      return CSurface(
-        style: box,
-        state: CPressState(selected: selected ?? false ? 1 : 0),
-        child: content,
       );
     }
-    return Semantics(
+    content = IconTheme.merge(
+      data: IconThemeData(size: style.text!.fontSize),
+      child: content,
+    );
+    if (onPressed == null) {
+      final surface = CSurface(
+        style: box,
+        state: CPressState(states: states, selected: selected ?? false ? 1 : 0),
+        child: content,
+      );
+      return selected == null
+          ? surface
+          : Semantics(selected: selected, enabled: false, child: surface);
+    }
+    return CPressable(
+      onPressed: enabled ? onPressed : null,
+      focusNode: focusNode,
+      haptic: selected == null ? CHaptic.none : CHaptic.selection,
       selected: selected,
-      child: CPressable(
-        onPressed: onPressed,
-        haptic: selected == null ? CHaptic.none : CHaptic.selection,
+      builder: (context, state) => Semantics(
         selected: selected,
-        builder: (context, state) =>
-            CSurface(style: box, state: state, child: content),
+        child: CSurface(style: box, state: state, child: content),
       ),
     );
   }

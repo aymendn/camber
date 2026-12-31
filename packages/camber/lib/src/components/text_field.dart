@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
 import 'package:camber/src/foundation/labels.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/primitives/field_action.dart';
 import 'package:camber/src/primitives/field_frame.dart';
 import 'package:camber/src/primitives/form_scope.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/magnifier.dart';
+import 'package:camber/src/primitives/on_text.dart';
 import 'package:camber/src/primitives/text_selection.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/services.dart';
@@ -36,6 +38,7 @@ class CTextField extends StatefulWidget {
     this.trailing,
     this.clearable = false,
     this.variant = CFieldVariant.surface,
+    this.size = CSize.md,
     this.enabled = true,
     this.readOnly = false,
     this.obscureText = false,
@@ -50,6 +53,13 @@ class CTextField extends StatefulWidget {
     this.inputFormatters,
     this.onChanged,
     this.onSubmitted,
+    this.onCleared,
+    this.onTapOutside,
+    this.autocorrect = true,
+    this.textAlign = TextAlign.start,
+    this.textDirection,
+    this.prefixText,
+    this.suffixText,
     this.validator,
     this.style,
     super.key,
@@ -74,12 +84,14 @@ class CTextField extends StatefulWidget {
     this.placeholder,
     this.leading,
     this.variant = CFieldVariant.surface,
+    this.size = CSize.md,
     this.enabled = true,
     this.autofocus = false,
     this.textInputAction,
     this.autofillHints = const [AutofillHints.password],
     this.onChanged,
     this.onSubmitted,
+    this.onTapOutside,
     this.validator,
     this.style,
     super.key,
@@ -97,7 +109,13 @@ class CTextField extends StatefulWidget {
        maxLength = null,
        keyboardType = TextInputType.visiblePassword,
        textCapitalization = TextCapitalization.none,
-       inputFormatters = null;
+       inputFormatters = null,
+       onCleared = null,
+       autocorrect = false,
+       textAlign = TextAlign.start,
+       textDirection = null,
+       prefixText = null,
+       suffixText = null;
 
   /// Creates a field with a search icon and a button to clear it.
   const new search({
@@ -108,10 +126,13 @@ class CTextField extends StatefulWidget {
     this.placeholder,
     this.trailing,
     this.variant = CFieldVariant.inset,
+    this.size = CSize.md,
     this.enabled = true,
     this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
+    this.onCleared,
+    this.onTapOutside,
     this.style,
     super.key,
   }) : _kind = _Kind.search,
@@ -133,6 +154,11 @@ class CTextField extends StatefulWidget {
        textCapitalization = TextCapitalization.none,
        autofillHints = null,
        inputFormatters = null,
+       autocorrect = true,
+       textAlign = TextAlign.start,
+       textDirection = null,
+       prefixText = null,
+       suffixText = null,
        validator = null;
 
   final _Kind _kind;
@@ -169,6 +195,31 @@ class CTextField extends StatefulWidget {
 
   /// How the field sits on the page.
   final CFieldVariant variant;
+
+  /// How large the field is.
+  final CSize size;
+
+  /// Called when the clear button was pressed, after [onChanged].
+  final VoidCallback? onCleared;
+
+  /// Called for a tap next to the field, in place of taking the focus away.
+  final TapRegionCallback? onTapOutside;
+
+  /// Whether the device may correct what is typed. Never for hidden text.
+  final bool autocorrect;
+
+  /// How the text lines up in the field.
+  final TextAlign textAlign;
+
+  /// The direction of the text, if it is not that of the page. Phone numbers
+  /// and links read from left to right everywhere.
+  final TextDirection? textDirection;
+
+  /// Text in front of what is typed, such as `https://`. Not a part of it.
+  final String? prefixText;
+
+  /// Text behind what is typed, such as `kg`. Not a part of it.
+  final String? suffixText;
 
   /// Whether the field can be used.
   final bool enabled;
@@ -256,9 +307,15 @@ class _CTextFieldState extends State<CTextField>
   bool _showHandles = false;
   late bool _hidden = widget.obscureText;
 
+  /// What [CFormController.reset] goes back to.
+  late String _initial = widget.initialValue ?? widget.controller?.text ?? '';
+
   @override
   void didUpdateWidget(CTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _initial = _controller.text;
+    }
     if (oldWidget.obscureText != widget.obscureText) {
       _hidden = widget.obscureText;
     }
@@ -292,6 +349,7 @@ class _CTextFieldState extends State<CTextField>
   void _clear() {
     _controller.clear();
     widget.onChanged?.call('');
+    widget.onCleared?.call();
     _focusNode.requestFocus();
   }
 
@@ -307,14 +365,13 @@ class _CTextFieldState extends State<CTextField>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.validator == null) return _build(context, widget.error);
-    return ValueListenableBuilder(
-      valueListenable: _controller,
-      builder: (context, text, _) => validated<String>(
-        value: text.text,
+    return OnText(
+      controller: _controller,
+      builder: (context, text) => validated<String>(
+        value: text,
         validator: widget.validator,
         error: widget.error,
-        onReset: () => _controller.text = widget.initialValue ?? '',
+        onReset: () => _controller.text = _initial,
         builder: _build,
       ),
     );
@@ -325,6 +382,7 @@ class _CTextFieldState extends State<CTextField>
     final style = resolveFieldStyle(
       context,
       widget.variant,
+      size: widget.size,
       own: widget.style,
       multiline: multiline,
     );
@@ -338,11 +396,8 @@ class _CTextFieldState extends State<CTextField>
       error: error,
       counter: maxLength == null
           ? null
-          : ValueListenableBuilder(
-              valueListenable: _controller,
-              builder: (context, value, _) => ExcludeSemantics(
-                child: Text('${value.text.characters.length}/$maxLength'),
-              ),
+          : ExcludeSemantics(
+              child: Text('${_controller.text.characters.length}/$maxLength'),
             ),
       child: _field(context, style, wrong: error != null),
     );
@@ -355,19 +410,21 @@ class _CTextFieldState extends State<CTextField>
       return FieldAction(
         glyph: _hidden ? Glyph.eye : Glyph.eyeOff,
         label: _hidden ? labels.showPassword : labels.hidePassword,
-        onPressed: () => setState(() => _hidden = !_hidden),
+        onPressed: widget.enabled
+            ? () => setState(() => _hidden = !_hidden)
+            : null,
       );
     }
-    if (!widget.clearable || !widget.enabled) return null;
-    return ValueListenableBuilder(
-      valueListenable: _controller,
-      builder: (context, text, _) => text.text.isEmpty
-          ? const SizedBox.shrink()
-          : FieldAction(
-              glyph: Glyph.close,
-              label: labels.clear,
-              onPressed: _clear,
-            ),
+    if (!widget.clearable ||
+        !widget.enabled ||
+        widget.readOnly ||
+        _controller.text.isEmpty) {
+      return null;
+    }
+    return FieldAction(
+      glyph: Glyph.close,
+      label: labels.clear,
+      onPressed: _clear,
     );
   }
 
@@ -396,7 +453,11 @@ class _CTextFieldState extends State<CTextField>
           key: editableTextKey,
           controller: _controller,
           focusNode: _focusNode,
-          onTapOutside: (_) => _focusNode.unfocus(),
+          onTapOutside: widget.onTapOutside ?? (_) => _focusNode.unfocus(),
+          autocorrect: widget.autocorrect && !widget.obscureText,
+          enableSuggestions: !widget.obscureText,
+          textAlign: widget.textAlign,
+          textDirection: widget.textDirection,
           readOnly: widget.readOnly || !widget.enabled,
           obscureText: _hidden,
           autofocus: widget.autofocus,
@@ -438,54 +499,62 @@ class _CTextFieldState extends State<CTextField>
           : SystemMouseCursors.basic,
       child: IgnorePointer(
         ignoring: !widget.enabled,
-        child: TextFieldTapRegion(
-          child: Semantics(
-            container: true,
-            label: widget.label ?? (search ? placeholder : null),
-            enabled: widget.enabled,
-            child: _gestures.buildGestureDetector(
-              behavior: HitTestBehavior.opaque,
-              child: ListenableBuilder(
-                listenable: _focusNode,
-                builder: (context, child) => FieldBox(
-                  style: style,
-                  focused: _focusNode.hasFocus,
-                  enabled: widget.enabled,
-                  error: wrong,
-                  child: child!,
-                ),
-                child: Row(
-                  crossAxisAlignment: multiline
-                      ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.center,
-                  spacing: 10,
-                  children: [
-                    ?leading,
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          if (placeholder != null)
-                            ValueListenableBuilder(
-                              valueListenable: _controller,
-                              builder: (context, value, child) =>
-                                  Visibility.maintain(
-                                    visible: value.text.isEmpty,
-                                    child: child!,
+        child: ExcludeFocus(
+          excluding: !widget.enabled,
+          child: TextFieldTapRegion(
+            child: Semantics(
+              container: true,
+              label: widget.label ?? (search ? placeholder : null),
+              enabled: widget.enabled,
+              child: _gestures.buildGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                child: ListenableBuilder(
+                  listenable: _focusNode,
+                  builder: (context, child) => FieldBox(
+                    style: style,
+                    focused: _focusNode.hasFocus,
+                    enabled: widget.enabled,
+                    readOnly: widget.readOnly,
+                    error: wrong,
+                    child: child!,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: multiline
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.center,
+                    spacing: 10,
+                    children: [
+                      ?leading,
+                      if (widget.prefixText case final before?)
+                        Text(before, style: text.copyWith(color: muted)),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            if (placeholder != null)
+                              SizedBox(
+                                width: double.infinity,
+                                child: Visibility.maintain(
+                                  visible: _controller.text.isEmpty,
+                                  child: Text(
+                                    placeholder,
+                                    maxLines: multiline ? null : 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: widget.textAlign,
+                                    textDirection: widget.textDirection,
+                                    style: text.copyWith(color: muted),
                                   ),
-                              child: Text(
-                                placeholder,
-                                maxLines: multiline ? null : 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.copyWith(color: muted),
+                                ),
                               ),
-                            ),
-                          editable,
-                        ],
+                            editable,
+                          ],
+                        ),
                       ),
-                    ),
-                    ?trailing,
-                    ?action,
-                  ],
+                      if (widget.suffixText case final after?)
+                        Text(after, style: text.copyWith(color: muted)),
+                      ?trailing,
+                      ?action,
+                    ],
+                  ),
                 ),
               ),
             ),

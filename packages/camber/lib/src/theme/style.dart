@@ -69,6 +69,10 @@ bool _equals(List<Object?> a, List<Object?> b) {
   return true;
 }
 
+/// Internal. [closer] on top of [style], where either can be missing.
+S? mergeStyle<S extends CStyle<S>>(S? style, S? closer) =>
+    style == null || closer == null ? closer ?? style : style.merge(closer);
+
 /// Merges the maps of a style, such as its sizes, entry by entry.
 Map<K, S>? mergeStyles<K, S extends CStyle<S>>(Map<K, S>? map, Map<K, S>? on) {
   if (map == null || on == null) return on ?? map;

@@ -86,9 +86,10 @@ class CSurface extends StatelessWidget {
         child: FocusRing(
           visible: ring ? state.focus : 0,
           corners: corners,
-          child: DecoratedBox(
-            decoration: look.decoration(corners),
-            child: IconTheme.merge(
+          child: _framed(
+            look,
+            corners,
+            IconTheme.merge(
               data: IconThemeData(color: look.foreground),
               child: DefaultTextStyle.merge(
                 style: (style.text ?? const TextStyle()).copyWith(
@@ -100,6 +101,22 @@ class CSurface extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _framed(CLook look, BorderRadius corners, Widget child) {
+    final behind = clip && look.border != BorderSide.none;
+    // Something that fills the box, such as an image, would hide the line.
+    final content = !behind
+        ? child
+        : DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: boxShape(corners: corners, border: look.border),
+            child: child,
+          );
+    return DecoratedBox(
+      decoration: look.decoration(corners, line: !behind),
+      child: content,
     );
   }
 }
@@ -247,12 +264,13 @@ class CLook {
   );
 
   /// The box with these [corners].
-  ShapeDecoration decoration(BorderRadius corners) => boxShape(
-    corners: corners,
-    color: background,
-    border: border,
-    shadows: shadow,
-  );
+  ShapeDecoration decoration(BorderRadius corners, {bool line = true}) =>
+      boxShape(
+        corners: corners,
+        color: background,
+        border: line ? border : null,
+        shadows: shadow,
+      );
 
   static Color _line(BorderSide side) =>
       side.style == BorderStyle.none ? const Color(0x00000000) : side.color;
@@ -388,6 +406,7 @@ CPartStyle withoutPadding(CPartStyle part) => .new(
   border: part.border,
   shadow: part.shadow,
   radius: part.radius,
+  size: part.size,
   text: part.text,
   hovered: part.hovered,
   focused: part.focused,

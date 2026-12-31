@@ -14,7 +14,7 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CProgressStyle extends CStyle<CProgressStyle> {
   /// Creates a partial style.
-  const new({this.track, this.fill, this.thickness, this.diameter});
+  const new({this.track, this.fill, this.thickness, this.diameter, this.sizes});
 
   /// The empty part.
   final CPartStyle? track;
@@ -28,16 +28,29 @@ class CProgressStyle extends CStyle<CProgressStyle> {
   /// The outer diameter of a circle.
   final double? diameter;
 
+  /// More changes for one size.
+  final Map<CSize, CProgressStyle>? sizes;
+
+  @override
+  CProgressStyle select(List<Enum> when) {
+    var result = this;
+    for (final size in when.whereType<CSize>()) {
+      if (sizes?[size] case final style?) result = result.merge(style);
+    }
+    return result;
+  }
+
   @override
   CProgressStyle merge(CProgressStyle closer) => CProgressStyle(
     track: CPartStyle.merge(track, closer.track),
     fill: CPartStyle.merge(fill, closer.fill),
     thickness: closer.thickness ?? thickness,
     diameter: closer.diameter ?? diameter,
+    sizes: mergeStyles(sizes, closer.sizes),
   );
 
   @override
-  List<Object?> get props => [track, fill, thickness, diameter];
+  List<Object?> get props => [track, fill, thickness, diameter, sizes];
 }
 
 /// Shows how much of a task is done. Pass null while the total is unknown.
@@ -93,7 +106,8 @@ class CProgress extends StatefulWidget {
   /// An icon or short text inside the ring.
   final Widget? child;
 
-  /// The color of the fill. The accent by default.
+  /// The color of the fill. The accent by default. [CColor.neutral] uses the
+  /// text color, because the track is gray already.
   final CColor? color;
 
   /// Sets the thickness and circle diameter.
@@ -122,7 +136,7 @@ class _ProgressState extends State<CProgress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _still = stillOf(context);
     if (_still) {
       _motion.value = widget.value ?? .5;
     } else if (widget.value == null && !_motion.isAnimating) {
@@ -174,7 +188,7 @@ class _ProgressState extends State<CProgress>
         diameter: diameter,
       ),
       widget.style,
-      const [],
+      [widget.size],
       color == null ? null : CProgressStyle(fill: .new(background: color)),
     );
     final value = widget.value;
@@ -183,17 +197,15 @@ class _ProgressState extends State<CProgress>
       child: CustomPaint(
         painter: _ProgressPainter(
           _motion,
-          track: style.track!.background!.of(context),
-          fill: style.fill!.background!.of(context),
+          track: style.track!.background!.or(.neutral).of(context),
+          fill: style.fill!.background!.or(.accent).of(context),
           thickness: style.thickness!,
           corner: theme.corner(style.track!.radius!),
           circle: circle,
           unknown: value == null,
           rtl: Directionality.of(context) == TextDirection.rtl,
         ),
-        size: circle
-            ? Size.square(style.diameter!)
-            : Size(double.infinity, style.thickness!),
+        size: circle ? Size.square(style.diameter!) : Size.infinite,
       ),
     );
     return Semantics(
@@ -231,34 +243,40 @@ class _ProgressState extends State<CProgress>
                   ),
               ],
             )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                if (widget.label != null || widget.valueText != null)
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 8,
-                    children: [
-                      Text(
-                        widget.label ?? '',
-                        style: theme.text.sm.medium.copyWith(
-                          color: colors.foreground,
-                        ),
-                      ),
-                      if (widget.valueText case final text?)
+          : LimitedBox(
+              // In a row or a horizontal list, there is no width to fill.
+              maxWidth: 200,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  if (widget.label != null || widget.valueText != null)
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 8,
+                      children: [
                         Text(
-                          text,
-                          style: theme.text.sm.copyWith(
-                            color: colors.muted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                          widget.label ?? '',
+                          style: theme.text.sm.medium.copyWith(
+                            color: colors.foreground,
                           ),
                         ),
-                    ],
-                  ),
-                indicator,
-              ],
+                        if (widget.valueText case final text?)
+                          Text(
+                            text,
+                            style: theme.text.sm.copyWith(
+                              color: colors.muted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  SizedBox(height: style.thickness, child: indicator),
+                ],
+              ),
             ),
     );
   }

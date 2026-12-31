@@ -66,7 +66,10 @@ class CLabels {
     this.noResults = 'No results',
     this.ok = 'OK',
     this.previous = 'Previous',
+    this.pullToRefresh = 'Pull to refresh',
     this.refresh = 'Refresh',
+    this.refreshing = 'Refreshing…',
+    this.releaseToRefresh = 'Release to refresh',
     this.remove = 'Remove',
     this.resize = 'Resize',
     this.retry = 'Retry',
@@ -81,7 +84,17 @@ class CLabels {
     this.showPassword = 'Show password',
     this.hour = 'Hour',
     this.minute = 'Minute',
+    this.brightness = 'Brightness',
+    this.hex = 'Hex',
+    this.hue = 'Hue',
+    this.opacity = 'Opacity',
+    this.saturation = 'Saturation',
+    this.sortedAscending = 'Sorted ascending',
+    this.sortedDescending = 'Sorted descending',
+    this.firstPage = 'First page',
+    this.lastPage = 'Last page',
     this.formatNumber = _decimal,
+    this.pageNumber = _page,
   }) : assert(
          firstWeekday >= 1 && firstWeekday <= 7,
          'Use a DateTime weekday.',
@@ -90,6 +103,8 @@ class CLabels {
   /// The nearest theme's labels, or English.
   factory of(BuildContext context) =>
       CTheme.of(context).maybeExtension<CLabels>() ?? const CLabels();
+
+  static String _page(String number) => 'Page $number';
 
   static String _decimal(int value) => value.toString();
 
@@ -174,8 +189,17 @@ class CLabels {
   /// Goes back.
   final String previous;
 
+  /// Shown while a list is pulled down, but not far enough yet.
+  final String pullToRefresh;
+
   /// Loads new content.
   final String refresh;
+
+  /// New content is loading.
+  final String refreshing;
+
+  /// Shown once a list is pulled down far enough.
+  final String releaseToRefresh;
 
   /// Takes something away.
   final String remove;
@@ -219,8 +243,38 @@ class CLabels {
   /// The minute of a time.
   final String minute;
 
+  /// How light a color is.
+  final String brightness;
+
+  /// The code of a color, such as FF8800.
+  final String hex;
+
+  /// Which color of the rainbow it is.
+  final String hue;
+
+  /// How much a color covers what is behind it.
+  final String opacity;
+
+  /// How strong a color is.
+  final String saturation;
+
+  /// Goes to the last page of a list.
+  final String lastPage;
+
+  /// Goes to the first page of a list.
+  final String firstPage;
+
+  /// A column with the highest value first.
+  final String sortedDescending;
+
+  /// A column with the lowest value first.
+  final String sortedAscending;
+
   /// Writes days and years.
   final String Function(int value) formatNumber;
+
+  /// Names one page of a list for screen readers. Gets its number as text.
+  final String Function(String number) pageNumber;
 
   /// The month heading.
   String monthYear(DateTime day) =>

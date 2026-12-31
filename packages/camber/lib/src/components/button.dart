@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:camber/src/components/spinner.dart';
+import 'package:camber/src/components/tooltip.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/haptics.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/form_scope.dart';
@@ -139,8 +141,19 @@ class CButtonStyle extends CStyle<CButtonStyle> {
   @override
   CButtonStyle select(List<Enum> when) {
     var result = this;
-    for (final part in [sizes?[when[0]], variants?[when[1]]]) {
-      if (part != null) result = result._merge(part.select(when));
+    for (final part in [
+      sizes?[when.whereType<CSize>().firstOrNull],
+      variants?[when.whereType<CVariant>().firstOrNull],
+    ]) {
+      if (part != null) {
+        result = result._merge(
+          part.select(when),
+          repaints: part.color != null,
+          state: part.color == null
+              ? CStateStyle.merge
+              : (a, b) => CStateStyle.layer(a, b, repaints: true),
+        );
+      }
     }
     return result;
   }
@@ -195,8 +208,11 @@ class CButton extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.onLongPress,
+    this.hoverLabel,
     super.key,
   }) : _child = null,
+       enabled = true,
        _square = false,
        _submits = false;
 
@@ -214,8 +230,11 @@ class CButton extends StatefulWidget {
     this.style,
     this.focusNode,
     this.autofocus = false,
+    this.onLongPress,
+    this.hoverLabel,
     super.key,
   }) : _child = icon,
+       enabled = true,
        _label = null,
        semanticLabel = label,
        leading = null,
@@ -238,10 +257,13 @@ class CButton extends StatefulWidget {
     this.style,
     this.semanticLabel,
     this.focusNode,
+    this.autofocus = false,
+    this.enabled = true,
+    this.hoverLabel,
     super.key,
   }) : _child = null,
        onPressed = null,
-       autofocus = false,
+       onLongPress = null,
        _square = false,
        _submits = true;
 
@@ -259,8 +281,11 @@ class CButton extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.onLongPress,
+    this.hoverLabel,
     super.key,
   }) : _label = null,
+       enabled = true,
        leading = null,
        trailing = null,
        _square = false,
@@ -276,6 +301,17 @@ class CButton extends StatefulWidget {
 
   /// How much the button stands out.
   final CVariant variant;
+
+  /// Called when held down. Offer the same in another place too, because it is
+  /// hard to find.
+  final VoidCallback? onLongPress;
+
+  /// Whether [CButton.submit] can be pressed. For the others, leave out
+  /// [onPressed].
+  final bool enabled;
+
+  /// A short text shown while a mouse is over the button.
+  final String? hoverLabel;
 
   /// Overrides the feedback chosen from the color and variant.
   final CHaptic? haptic;
@@ -340,6 +376,7 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
 
   VoidCallback? get _onPressed {
     if (widget._submits) {
+      if (!widget.enabled) return null;
       return () {
         final form = FormScope.maybeOf(context);
         if (form == null) {
@@ -359,8 +396,14 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
       widget.size,
       widget.variant,
     ], CButtonStyle(color: widget.color));
-    final loading = widget.loading ?? busy;
+    final loading =
+        widget.loading ??
+        (busy || widget._submits && FormScope.submittingOf(context));
     final height = style.height!;
+    // The padding in a theme is for labels. An icon stays in its square.
+    final padding = widget._square
+        ? widget.style?.padding ?? EdgeInsets.zero
+        : style.padding!;
     final box = widget.variant.resolve(
       theme.colors,
       color: style.color,
@@ -378,7 +421,7 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
       ),
     );
 
-    return CPressable(
+    final button = CPressable(
       haptic:
           widget.haptic ??
           (style.color == CColor.danger
@@ -391,6 +434,7 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
       pressedScale: pressScale(style.pressed),
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
+      onLongPress: widget.onLongPress,
       semanticLabel: widget.semanticLabel,
       builder: (context, state) => CSurface(
         style: box,
@@ -408,13 +452,24 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
                 minWidth: widget.expand ? double.infinity : height,
               ),
               child: Padding(
-                padding: style.padding!,
+                padding: padding,
                 child: _content(style.gap!, loading: loading),
               ),
             ),
           ),
         ),
       ),
+    );
+    final announced = Semantics(
+      liveRegion: loading,
+      value: loading ? CLabels.of(context).loading : null,
+      child: button,
+    );
+    final hoverLabel = widget.hoverLabel;
+    return MergeSemantics(
+      child: hoverLabel == null
+          ? announced
+          : CTooltip(hoverLabel, child: announced),
     );
   }
 

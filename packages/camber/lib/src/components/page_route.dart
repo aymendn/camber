@@ -137,9 +137,14 @@ mixin _CPageRouteMixin<T> on PageRoute<T>, SpringRoute<T> {
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 180);
 
+  // How this page makes room is up to the one that covers it, and only a page
+  // that slides in pushes it aside.
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) =>
-      nextRoute is _CPageRouteMixin && !nextRoute.fullscreenDialog;
+      nextRoute is _CPageRouteMixin &&
+      !nextRoute.fullscreenDialog &&
+      nextRoute.navigator != null &&
+      nextRoute._transition == CTransition.slide;
 
   @override
   Widget buildPage(
@@ -171,8 +176,21 @@ mixin _CPageRouteMixin<T> on PageRoute<T>, SpringRoute<T> {
         : transition == CTransition.rise
         ? _RiseTransition(route: this, child: child)
         : transition.build(context, springAnimation, child);
-    // How this page makes room is up to the one that covers it.
-    return _Covered(animation: secondaryAnimation, route: this, child: page);
+    return _Covered(animation: secondaryAnimation, child: page);
+  }
+
+  /// Whether the navigator still waits for a swipe to settle.
+  bool _settling = false;
+
+  @override
+  void dispose() {
+    final navigator = this.navigator;
+    super.dispose();
+    if (!_settling || navigator == null) return;
+    // Removed before it settled, so nothing else tells the navigator.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (navigator.mounted) navigator.didStopUserGesture();
+    });
   }
 
   void _startSwipe() => navigator!.didStartUserGesture();
@@ -195,8 +213,10 @@ mixin _CPageRouteMixin<T> on PageRoute<T>, SpringRoute<T> {
       navigator.pop();
     }
     if (!controller.isAnimating) return navigator.didStopUserGesture();
+    _settling = true;
     void stopped(AnimationStatus status) {
       if (status.isAnimating) return;
+      _settling = false;
       controller.removeStatusListener(stopped);
       navigator.didStopUserGesture();
     }
@@ -244,19 +264,13 @@ class _SlideTransition extends StatelessWidget {
 
 /// Moves a page back while another one slides over it.
 class _Covered extends StatelessWidget {
-  const new({
-    required this.animation,
-    required this.route,
-    required this.child,
-  });
+  const new({required this.animation, required this.child});
 
   final Animation<double> animation;
-  final _CPageRouteMixin<dynamic> route;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (route._transition != CTransition.slide) return child;
     final colors = CTheme.of(context).colors;
     return SlideTransition(
       position: animation.drive(
@@ -302,7 +316,7 @@ class _EdgeSwipeState extends State<_EdgeSwipe> {
   /// Turns pixels into screen widths, positive for going back.
   double _toWidths(double pixels) =>
       pixels /
-      context.size!.width *
+      math.max(1, context.size!.width) *
       (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
 
   void _start(DragStartDetails _) {

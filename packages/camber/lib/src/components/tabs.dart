@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/haptics.dart';
+import 'package:camber/src/foundation/labels.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/pressable.dart';
@@ -12,6 +15,7 @@ import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart' show SemanticsRole;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// How a [CTabs] marks the selected tab.
@@ -27,7 +31,7 @@ enum CTabsVariant {
 @immutable
 class CTabsStyle extends CStyle<CTabsStyle> {
   /// Creates a partial style.
-  const new({this.track, this.tab, this.indicator});
+  const new({this.track, this.tab, this.indicator, this.sizes, this.variants});
 
   /// The box around the tabs. For [CTabsVariant.underline], its background is
   /// the line below them.
@@ -39,15 +43,35 @@ class CTabsStyle extends CStyle<CTabsStyle> {
   /// The segment, or the line under the selected tab.
   final CPartStyle? indicator;
 
+  /// More changes for one size.
+  final Map<CSize, CTabsStyle>? sizes;
+
+  /// More changes for one variant.
+  final Map<CTabsVariant, CTabsStyle>? variants;
+
   @override
   CTabsStyle merge(CTabsStyle closer) => CTabsStyle(
     track: CPartStyle.merge(track, closer.track),
     tab: CPartStyle.merge(tab, closer.tab),
     indicator: CPartStyle.merge(indicator, closer.indicator),
+    sizes: mergeStyles(sizes, closer.sizes),
+    variants: mergeStyles(variants, closer.variants),
   );
 
   @override
-  List<Object?> get props => [track, tab, indicator];
+  CTabsStyle select(List<Enum> when) {
+    var result = this;
+    for (final part in [
+      sizes?[when.whereType<CSize>().firstOrNull],
+      variants?[when.whereType<CTabsVariant>().firstOrNull],
+    ]) {
+      if (part != null) result = result.merge(part.select(when));
+    }
+    return result;
+  }
+
+  @override
+  List<Object?> get props => [track, tab, indicator, sizes, variants];
 }
 
 /// One tab of a [CTabs].
@@ -103,6 +127,9 @@ class CTab<T extends Object> {
 /// )
 /// ```
 ///
+/// The whole row is one stop for the tab key. The arrow keys, Home and End
+/// select another tab.
+///
 /// It only shows the tabs. For the content, use a `CTabView` with the same
 /// [value], or build it yourself.
 class CTabs<T extends Object> extends StatefulWidget {
@@ -112,6 +139,8 @@ class CTabs<T extends Object> extends StatefulWidget {
     required this.onChanged,
     required this.tabs,
     this.variant = CTabsVariant.segmented,
+    this.size = CSize.md,
+    this.color,
     this.expand = false,
     this.style,
     super.key,
@@ -129,6 +158,12 @@ class CTabs<T extends Object> extends StatefulWidget {
   /// How the selected tab is marked.
   final CTabsVariant variant;
 
+  /// How large the tabs are.
+  final CSize size;
+
+  /// The color of the segment, or of the line under the selected tab.
+  final CColor? color;
+
   /// Whether to fill the available width with equally wide tabs. Otherwise the
   /// row scrolls when it doesn't fit.
   final bool expand;
@@ -142,6 +177,7 @@ class CTabs<T extends Object> extends StatefulWidget {
 
 class _CTabsState<T extends Object> extends State<CTabs<T>> {
   final Map<T, GlobalKey> _keys = {};
+  final Map<T, FocusNode> _nodes = {};
   final _scroll = ScrollController();
 
   @override
@@ -153,11 +189,17 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
   @override
   void didUpdateWidget(CTabs<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final values = {for (final tab in widget.tabs) tab.value};
+    _keys.removeWhere((value, _) => !values.contains(value));
+    _nodes.removeWhere((value, node) {
+      if (values.contains(value)) return false;
+      // Its tab is still there until the end of this frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) => node.dispose());
+      return true;
+    });
     if (widget.value != oldWidget.value) {
       _reveal(
-        MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 300),
+        stillOf(context) ? Duration.zero : const Duration(milliseconds: 300),
       );
     }
   }
@@ -165,7 +207,36 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
   @override
   void dispose() {
     _scroll.dispose();
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
     super.dispose();
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final tabs = [
+      for (final tab in widget.tabs)
+        if (tab.enabled) tab.value,
+    ];
+    final at = tabs.indexWhere((value) => _nodes[value]?.hasFocus ?? false);
+    if (at < 0) return KeyEventResult.ignored;
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final to = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => at + (ltr ? 1 : -1),
+      LogicalKeyboardKey.arrowLeft => at + (ltr ? -1 : 1),
+      LogicalKeyboardKey.home => 0,
+      LogicalKeyboardKey.end => tabs.length - 1,
+      _ => null,
+    };
+    if (to == null) return KeyEventResult.ignored;
+    final value = tabs[to % tabs.length];
+    _nodes[value]!.requestFocus();
+    if (value != widget.value) {
+      CTheme.of(context).haptics.play(CHaptic.selection);
+      widget.onChanged(value);
+    }
+    return KeyEventResult.handled;
   }
 
   /// Scrolls the selected tab to the middle, so its neighbors show as well.
@@ -186,6 +257,9 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final primary = widget.variant == CTabsVariant.segmented;
+    final size = widget.size;
+    final color = widget.color;
+    final tone = color == null ? null : theme.colors.tone(color);
     final style = theme.style(
       CTabsStyle(
         track: primary
@@ -193,8 +267,21 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
             : const .new(background: .border),
         tab: .new(
           foreground: .muted,
-          padding: .symmetric(horizontal: 14, vertical: theme.scaled(7)),
-          text: theme.text.base.medium,
+          padding: .symmetric(
+            horizontal: switch (size) {
+              CSize.sm => 10,
+              CSize.md => 14,
+              CSize.lg => 18,
+            },
+            vertical: theme.scaled(switch (size) {
+              CSize.sm => 5,
+              CSize.md => 7,
+              CSize.lg => 10,
+            }),
+          ),
+          text: size == CSize.sm
+              ? theme.text.sm.medium
+              : theme.text.base.medium,
           selected: const .new(foreground: .foreground),
         ),
         indicator: .new(
@@ -202,6 +289,15 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
         ),
       ),
       widget.style,
+      [size, widget.variant],
+      tone == null
+          ? null
+          : CTabsStyle(
+              indicator: .new(background: .from(tone.solid)),
+              tab: primary
+                  ? .new(selected: .new(foreground: .from(tone.foreground)))
+                  : null,
+            ),
     );
     // Follows the corners of the track around it.
     final corner = math.max<double>(
@@ -213,6 +309,10 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
     );
     final tabs = widget.tabs;
     final selected = tabs.indexWhere((tab) => tab.value == widget.value);
+    // The tab that the tab key goes to.
+    final stop = selected >= 0 && tabs[selected].enabled
+        ? selected
+        : tabs.indexWhere((tab) => tab.enabled);
     final keys = [
       for (final tab in tabs) _keys.putIfAbsent(tab.value, GlobalKey.new),
     ];
@@ -221,10 +321,11 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
       target: selected.toDouble(),
       builder: (context, position, _) => CustomPaint(
         painter: _IndicatorPainter(
-          position: position.clamp(0, tabs.length - 1),
+          position: position.clamp(0, math.max(0, tabs.length - 1)),
           visible: selected >= 0,
           keys: keys,
-          color: style.indicator!.background!.of(context),
+          tabs: tabs,
+          color: style.indicator!.background!.or(.accent).of(context),
           radius: corner,
           underline: !primary,
           direction: Directionality.of(context),
@@ -238,6 +339,9 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
                   key: keys[index],
                   child: _TabLabel(
                     tab: tab,
+                    node: _node(tab.value)..skipTraversal = index != stop,
+                    iconSize: size == CSize.sm ? 16 : 18,
+                    onColor: primary && color != null,
                     style: style.tab!,
                     corner: corner,
                     selected: index == selected,
@@ -256,7 +360,13 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.tabBar,
-      child: row,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onKeyEvent: _key,
+        child: row,
+      ),
     );
     if (!widget.expand) {
       row = SingleChildScrollView(
@@ -270,12 +380,16 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
         : DecoratedBox(
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: style.track!.background!.of(context)),
+                bottom: BorderSide(
+                  color: style.track!.background!.or(.separator).of(context),
+                ),
               ),
             ),
             child: row,
           );
   }
+
+  FocusNode _node(T value) => _nodes.putIfAbsent(value, FocusNode.new);
 
   Widget _maybeExpanded(Widget child) =>
       widget.expand ? Expanded(child: child) : child;
@@ -284,6 +398,9 @@ class _CTabsState<T extends Object> extends State<CTabs<T>> {
 class _TabLabel extends StatelessWidget {
   const new({
     required this.tab,
+    required this.node,
+    required this.iconSize,
+    required this.onColor,
     required this.style,
     required this.corner,
     required this.selected,
@@ -292,6 +409,11 @@ class _TabLabel extends StatelessWidget {
   });
 
   final CTab<Object> tab;
+  final FocusNode node;
+  final double iconSize;
+
+  /// Whether the segment has a color of its own.
+  final bool onColor;
   final CPartStyle style;
   final double corner;
   final bool selected;
@@ -307,6 +429,7 @@ class _TabLabel extends StatelessWidget {
       haptic: selected ? CHaptic.none : CHaptic.selection,
       onPressed: tab.enabled ? onPressed : null,
       button: false,
+      focusNode: node,
       selected: selected,
       builder: (context, state) {
         final theme = CTheme.of(context);
@@ -328,7 +451,7 @@ class _TabLabel extends StatelessWidget {
                   : state.copyWith(selected: activeness),
               ring: false,
               child: IconTheme.merge(
-                data: const IconThemeData(size: 18),
+                data: IconThemeData(size: iconSize),
                 child: DefaultTextStyle.merge(
                   textAlign: TextAlign.center,
                   maxLines: 1,
@@ -346,9 +469,20 @@ class _TabLabel extends StatelessWidget {
                               Flexible(child: label),
                               if (tab.badge case final count?)
                                 Text(
-                                  '$count',
+                                  CLabels.of(context).formatNumber(count),
                                   style: theme.text.xs.semibold.copyWith(
-                                    color: theme.colors.muted,
+                                    // As readable as its label.
+                                    color: onColor
+                                        ? Color.lerp(
+                                            style.foreground?.of(context) ??
+                                                theme.colors.muted,
+                                            style.selected?.foreground?.of(
+                                                  context,
+                                                ) ??
+                                                theme.colors.foreground,
+                                            progress,
+                                          )
+                                        : theme.colors.muted,
                                   ),
                                 ),
                             ],
@@ -373,6 +507,7 @@ class _IndicatorPainter extends CustomPainter {
     required this.position,
     required this.visible,
     required this.keys,
+    required this.tabs,
     required this.color,
     required this.radius,
     required this.underline,
@@ -382,6 +517,9 @@ class _IndicatorPainter extends CustomPainter {
   final double position;
   final bool visible;
   final List<GlobalKey> keys;
+
+  /// Other tabs have other widths.
+  final List<Object> tabs;
   final Color color;
   final double radius;
   final bool underline;
@@ -438,5 +576,7 @@ class _IndicatorPainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.radius != radius ||
       oldDelegate.direction != direction ||
+      oldDelegate.underline != underline ||
+      !identical(oldDelegate.tabs, tabs) ||
       !listEquals(oldDelegate.keys, keys);
 }

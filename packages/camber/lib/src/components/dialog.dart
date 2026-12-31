@@ -7,9 +7,12 @@ import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/transition.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/barrier_route.dart';
+import 'package:camber/src/primitives/field_action.dart';
+import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/modal_presets.dart';
 import 'package:camber/src/primitives/spring_route.dart';
 import 'package:camber/src/primitives/surface.dart';
+import 'package:camber/src/primitives/title_row.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -55,11 +58,51 @@ class CDialogStyle extends CStyle<CDialogStyle> {
   List<Object?> get props => [panel, title, description, barrier, maxWidth];
 }
 
+/// Internal. The final style of a dialog, and of what looks like one.
+CDialogStyle resolveDialogStyle(
+  BuildContext context, {
+  CDialogStyle? own,
+  EdgeInsetsGeometry padding = const EdgeInsets.all(20),
+}) {
+  final theme = CTheme.of(context);
+  final scope = context.dependOnInheritedWidgetOfExactType<_DialogScope>();
+  return theme.style(
+    CDialogStyle(
+      panel: .new(
+        background: .overlay,
+        foreground: .foreground,
+        shadow: .overlay,
+        radius: .lg,
+        padding: padding,
+        text: theme.text.base,
+      ),
+      title: theme.text.lg.medium,
+      description: theme.text.base.copyWith(color: theme.colors.muted),
+      maxWidth: 420,
+    ),
+    own,
+    const [],
+    scope?.style,
+  );
+}
+
+/// Hands the style of [CDialog.show] to the dialog.
+class _DialogScope extends InheritedWidget {
+  const new({required this.style, required super.child});
+
+  final CDialogStyle? style;
+
+  @override
+  bool updateShouldNotify(_DialogScope oldWidget) => style != oldWidget.style;
+}
+
 class _DialogRoute<T> extends RawDialogRoute<T>
     with SpringRoute<T>, BarrierRoute<T> {
   new({
     required this.transition,
+    required this.motion,
     required this.themes,
+    required this.style,
     required super.pageBuilder,
     super.barrierDismissible,
     super.barrierLabel,
@@ -69,6 +112,10 @@ class _DialogRoute<T> extends RawDialogRoute<T>
 
   final CTransition transition;
   final CapturedThemes themes;
+  final CDialogStyle? style;
+
+  @override
+  final CMotion motion;
 
   @override
   CSpring get spring => transition.spring;
@@ -84,7 +131,8 @@ class _DialogRoute<T> extends RawDialogRoute<T>
       animation: animation,
       springAnimation: springAnimation,
       transition: transition,
-      child: child,
+      style: style,
+      child: _DialogScope(style: style, child: child),
     ),
   );
 }
@@ -94,12 +142,14 @@ class _DialogTransition extends StatelessWidget {
     required this.animation,
     required this.springAnimation,
     required this.transition,
+    required this.style,
     required this.child,
   });
 
   final Animation<double> animation;
   final Animation<double> springAnimation;
   final CTransition transition;
+  final CDialogStyle? style;
   final Widget child;
 
   @override
@@ -112,7 +162,7 @@ class _DialogTransition extends StatelessWidget {
             opacity: animation,
             child: ColoredBox(
               color: CTheme.of(context)
-                  .style(const CDialogStyle(barrier: CColor.backdrop))
+                  .style(const CDialogStyle(barrier: CColor.backdrop), style)
                   .barrier!
                   .of(context),
             ),
@@ -158,6 +208,8 @@ class CDialog extends StatelessWidget {
     this.child,
     this.actions = const [],
     this.centered = false,
+    this.closeButton = false,
+    this.childScrolls = false,
     this.style,
     super.key,
   });
@@ -174,13 +226,17 @@ class CDialog extends StatelessWidget {
     required WidgetBuilder builder,
     CTransition? transition,
     bool dismissible = true,
+    bool useRootNavigator = true,
+    CDialogStyle? style,
     RouteSettings? routeSettings,
   }) {
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
     return navigator.push(
       _DialogRoute<T>(
         transition: transition ?? motionOf(context).dialog,
+        motion: motionOf(context),
         barrierDismissible: dismissible,
+        style: style,
         barrierLabel: CLabels.of(context).dismiss,
         // Drawn below instead, where it can follow the theme.
         barrierColor: null,
@@ -217,13 +273,17 @@ class CDialog extends StatelessWidget {
     bool centered = false,
     FutureOr<void> Function()? onConfirm,
     bool dismissible = true,
+    bool useRootNavigator = true,
     CTransition? transition,
+    CDialogStyle? style,
     RouteSettings? routeSettings,
   }) async {
     final agreed = await show<bool>(
       context,
       dismissible: dismissible,
       transition: transition,
+      useRootNavigator: useRootNavigator,
+      style: style,
       routeSettings: routeSettings,
       builder: (context) => AsyncModal<bool>(
         onConfirm: onConfirm,
@@ -276,12 +336,16 @@ class CDialog extends StatelessWidget {
     FutureOr<void> Function()? onConfirm,
     bool centered = true,
     bool dismissible = true,
+    bool useRootNavigator = true,
     CTransition? transition,
+    CDialogStyle? style,
     RouteSettings? routeSettings,
   }) => show<void>(
     context,
     dismissible: dismissible,
     transition: transition,
+    useRootNavigator: useRootNavigator,
+    style: style,
     routeSettings: routeSettings,
     builder: (context) => AsyncModal<void>(
       onConfirm: onConfirm,
@@ -323,35 +387,83 @@ class CDialog extends StatelessWidget {
   /// Whether to center the icon, title, description and actions.
   final bool centered;
 
+  /// Whether there is a close button in the corner.
+  final bool closeButton;
+
+  /// Whether [child] scrolls by itself, like a list. It has to shrink to what
+  /// it needs, or have a height.
+  final bool childScrolls;
+
   /// Changes the look of this dialog only.
   final CDialogStyle? style;
 
   @override
   Widget build(BuildContext context) {
-    final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final style = theme.style(
-      CDialogStyle(
-        panel: .new(
-          background: .overlay,
-          foreground: .foreground,
-          shadow: .overlay,
-          radius: .lg,
-          padding: const .all(20),
-          text: theme.text.base,
-        ),
-        title: theme.text.lg.medium,
-        description: theme.text.base,
-        maxWidth: 420,
-      ),
-      this.style,
-    );
+    final style = resolveDialogStyle(context, own: this.style);
     final leading = this.leading;
     final title = this.title;
     final description = this.description;
     final child = this.child;
     final align = centered ? TextAlign.center : TextAlign.start;
+    final hasText = title != null || description != null;
+    final media = MediaQuery.of(context);
+    final room =
+        media.size.height -
+        media.viewInsets.vertical -
+        media.padding.vertical -
+        40;
 
+    Widget? header;
+    if (leading != null || hasText || closeButton) {
+      header = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (leading != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: hasText ? 16 : 0),
+              child: Align(
+                alignment: centered
+                    ? Alignment.center
+                    : AlignmentDirectional.centerStart,
+                child: leading,
+              ),
+            ),
+          if (title != null) Text(title, style: style.title, textAlign: align),
+          if (description != null)
+            Padding(
+              padding: EdgeInsets.only(top: title == null ? 0 : 4),
+              child: Text(
+                description,
+                textAlign: align,
+                style: style.description,
+              ),
+            ),
+        ],
+      );
+    }
+    if (closeButton) {
+      final close = FieldAction(
+        glyph: Glyph.close,
+        label: CLabels.of(context).close,
+        onPressed: () => closeModal(context),
+      );
+      header = centered || leading != null
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Keeps centered text in the center.
+                if (centered) const SizedBox(width: 28),
+                Expanded(child: header!),
+                close,
+              ],
+            )
+          : TitleRow(title: header!, end: close);
+    }
+
+    // Where a header that stays would leave no room, it scrolls along.
+    final allScrolls = child == null || !childScrolls && room < 440;
+    final gap = header == null ? 0.0 : 16.0;
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
@@ -366,37 +478,37 @@ class CDialog extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (leading != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Align(
-                      alignment: centered
-                          ? Alignment.center
-                          : AlignmentDirectional.centerStart,
-                      child: leading,
-                    ),
+                if (!allScrolls && header != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: room / 2),
+                    child: SingleChildScrollView(primary: false, child: header),
                   ),
-                if (title != null)
-                  Text(title, style: style.title, textAlign: align),
-                if (description != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      description,
-                      textAlign: align,
-                      style: style.description!.copyWith(color: colors.muted),
+                if (childScrolls && child != null)
+                  Flexible(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: gap),
+                      child: child,
                     ),
-                  ),
-                if (child != null)
+                  )
+                else if (header != null || child != null)
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: child,
+                      primary: false,
+                      padding: EdgeInsets.only(top: allScrolls ? 0 : gap),
+                      child: allScrolls
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: gap,
+                              children: [?header, ?child],
+                            )
+                          : child,
                     ),
                   ),
                 if (actions.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 20),
+                    padding: EdgeInsets.only(
+                      top: header == null && child == null ? 0 : 20,
+                    ),
                     child: Wrap(
                       alignment: centered
                           ? WrapAlignment.center

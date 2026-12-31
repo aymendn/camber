@@ -143,9 +143,7 @@ void main() {
                 onChanged: (_) {},
                 validator: (value) => value! < 2 ? 'At least two' : null,
               ),
-              COtpField(
-                validator: CValidators.minLength(6, 'Six digits please'),
-              ),
+              COtpField(validator: CValidators.required('Six digits please')),
               CDateField(
                 value: null,
                 onChanged: (_) {},

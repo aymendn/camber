@@ -7,15 +7,29 @@ import 'package:flutter/widgets.dart';
 
 /// The nearest `CForm`.
 class FormScope extends InheritedWidget {
-  const new({required this.submit, required super.child, super.key});
+  const new({
+    required this.submit,
+    required this.submitting,
+    required super.child,
+    super.key,
+  });
 
   final Future<void> Function() submit;
+
+  /// Whether a submit is still running, whoever started it.
+  final bool submitting;
+
+  /// Like [maybeOf], and rebuilds when a submit starts or ends.
+  static bool submittingOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FormScope>()?.submitting ??
+      false;
 
   static FormScope? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<FormScope>();
 
   @override
-  bool updateShouldNotify(FormScope oldWidget) => false;
+  bool updateShouldNotify(FormScope oldWidget) =>
+      submitting != oldWidget.submitting;
 }
 
 /// Runs what may be async, once at a time.

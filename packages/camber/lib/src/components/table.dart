@@ -1,5 +1,6 @@
 import 'package:camber/src/components/checkbox.dart';
 import 'package:camber/src/components/empty.dart';
+import 'package:camber/src/components/skeleton.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/typography.dart';
@@ -58,6 +59,8 @@ class CColumn<T extends Object> {
     this.flex = 1,
     this.minWidth = 96,
     this.align = CAlign.start,
+    this.maxLines = 1,
+    this.headerBuilder,
   });
 
   /// The name of the column. Leave it empty for a column of buttons.
@@ -81,6 +84,13 @@ class CColumn<T extends Object> {
 
   /// Where the content sits in the column.
   final CAlign align;
+
+  /// How many lines a text can have before it is cut off. Null for all.
+  final int? maxLines;
+
+  /// Replaces the [label] in the header, for example with an icon. Give what
+  /// has no text a label for screen readers.
+  final WidgetBuilder? headerBuilder;
 }
 
 /// How a [CTable] is sorted.
@@ -139,6 +149,7 @@ class CTable<T extends Object> extends StatefulWidget {
     this.sort,
     this.onSort,
     this.empty,
+    this.loading = false,
     this.controller,
     this.style,
     super.key,
@@ -167,10 +178,14 @@ class CTable<T extends Object> extends StatefulWidget {
 
   /// Called when the user wants another order, if you sort the rows yourself,
   /// for example on a server. By default the table sorts them.
-  final ValueChanged<CSort>? onSort;
+  final ValueChanged<CSort?>? onSort;
 
   /// Shown when there are no rows, usually a [CEmpty].
   final Widget? empty;
+
+  /// Whether the rows are on their way. Shows their outlines if there are none
+  /// yet.
+  final bool loading;
 
   /// Controls the scroll position of the rows.
   final ScrollController? controller;
@@ -210,10 +225,12 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
 
   void _sortBy(int column) {
     final now = _sort;
-    final next = CSort(
-      column,
-      descending: now?.column == column && !now!.descending,
-    );
+    // Up, then down, then as they came.
+    final next = now?.column != column
+        ? CSort(column)
+        : now!.descending
+        ? null
+        : CSort(column, descending: true);
     if (widget.onSort case final onSort?) return onSort(next);
     setState(() => _sort = next);
   }
@@ -257,13 +274,21 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
             (sum, width) => sum + width,
           );
           final scrolls = constraints.hasBoundedHeight;
-          final line = style.separator!.of(context);
+          final skeleton = widget.loading && rows.isEmpty;
+          final line = style.separator!.or(.separator).of(context);
 
-          Widget row(BuildContext context, int index) =>
-              _row(rows[index], widths, style, line);
+          Widget row(BuildContext context, int index) => _row(
+            rows[index],
+            widths,
+            style,
+            line,
+            last: index == rows.length - 1,
+          );
 
           final Widget body;
-          if (rows.isEmpty) {
+          if (skeleton) {
+            body = _skeletons(widths, style, line);
+          } else if (rows.isEmpty) {
             body = widget.empty ?? CEmpty(CLabels.of(context).noResults);
           } else if (scrolls) {
             body = ListView.builder(
@@ -286,6 +311,9 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
               if (scrolls) Flexible(child: body) else body,
             ],
           );
+          if (!constraints.hasBoundedWidth) {
+            return SizedBox(width: total, child: table);
+          }
           if (total <= constraints.maxWidth + .5) return table;
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -296,6 +324,39 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
       ),
     );
   }
+
+  Widget _skeletons(List<double> widths, CTableStyle style, Color line) =>
+      SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        primary: false,
+        child: CSkeletonGroup(
+          child: Column(
+            children: [
+              for (var i = 0; i < 5; i++)
+                DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: i == 4 ? const BoxDecoration() : _line(line),
+                  child: Row(
+                    children: [
+                      if (_hasChecks) const SizedBox(width: _checkWidth),
+                      for (final (index, column) in widget.columns.indexed)
+                        _cell(
+                          column,
+                          widths[index],
+                          style.cell!,
+                          CSkeleton(
+                            // Not all the same, like real text.
+                            width: widths[index] * (.4 + (i + index) % 3 * .1),
+                            height: 14,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 
   bool get _hasChecks => widget.onSelected != null;
 
@@ -334,7 +395,6 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
   }
 
   Widget _cell(CColumn<T> column, double width, CPartStyle cell, Widget child) {
-    final end = column.align == CAlign.end;
     return SizedBox(
       width: width,
       child: Padding(
@@ -347,9 +407,13 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
           },
           heightFactor: 1,
           child: DefaultTextStyle.merge(
-            maxLines: 1,
+            maxLines: column.maxLines,
             overflow: TextOverflow.ellipsis,
-            textAlign: end ? TextAlign.end : null,
+            textAlign: switch (column.align) {
+              CAlign.start => null,
+              CAlign.center => TextAlign.center,
+              CAlign.end => TextAlign.end,
+            },
             child: child,
           ),
         ),
@@ -364,7 +428,7 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
     return CSurface(
       style: style.header!,
       child: DecoratedBox(
-        decoration: _line(style.separator!.of(context)),
+        decoration: _line(style.separator!.or(.separator).of(context)),
         child: Row(
           children: [
             if (_hasChecks)
@@ -390,9 +454,10 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
                 widths[index],
                 style.cell!,
                 column.sortBy == null
-                    ? Text(column.label)
+                    ? _title(column)
                     : _SortLabel(
-                        label: column.label,
+                        label: _title(column),
+                        ink: style.header!.foreground,
                         atEnd: column.align == .end,
                         // Null while sorted by something else.
                         descending: _sort?.column == index
@@ -407,7 +472,17 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
     );
   }
 
-  Widget _row(T row, List<double> widths, CTableStyle style, Color line) {
+  Widget _title(CColumn<T> column) => column.headerBuilder == null
+      ? Text(column.label)
+      : Builder(builder: column.headerBuilder!);
+
+  Widget _row(
+    T row,
+    List<double> widths,
+    CTableStyle style,
+    Color line, {
+    required bool last,
+  }) {
     final selected = widget.selected?.contains(row) ?? false;
     final cells = DefaultTextStyle.merge(
       style: style.cell!.text,
@@ -429,7 +504,6 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
         ],
       ),
     );
-    final last = row == _rows.last;
     Widget box(CPressState state) => DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: last ? const BoxDecoration() : _line(line),
@@ -456,12 +530,14 @@ class _CTableState<T extends Object> extends State<CTable<T>> {
 class _SortLabel extends StatelessWidget {
   const new({
     required this.label,
+    required this.ink,
     required this.atEnd,
     required this.descending,
     required this.onPressed,
   });
 
-  final String label;
+  final Widget label;
+  final CColor? ink;
 
   /// Whether the label ends where the cells end, with the arrow before it.
   final bool atEnd;
@@ -481,24 +557,32 @@ class _SortLabel extends StatelessWidget {
           child: const GlyphIcon(Glyph.chevron, size: 14),
         ),
       );
-      return CSurface(
-        style: .new(
-          radius: .xs,
-          foreground: descending == null ? .muted : .foreground,
-          hovered: const .new(
-            background: .transparent,
-            foreground: .foreground,
+      final labels = CLabels.of(context);
+      return Semantics(
+        value: switch (descending) {
+          null => null,
+          true => labels.sortedDescending,
+          false => labels.sortedAscending,
+        },
+        child: CSurface(
+          style: .new(
+            radius: .xs,
+            foreground: descending == null ? ink ?? .muted : .foreground,
+            hovered: const .new(
+              background: .transparent,
+              foreground: .foreground,
+            ),
           ),
-        ),
-        state: state,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            if (atEnd) arrow,
-            Flexible(child: Text(label)),
-            if (!atEnd) arrow,
-          ],
+          state: state,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              if (atEnd) arrow,
+              Flexible(child: label),
+              if (!atEnd) arrow,
+            ],
+          ),
         ),
       );
     },

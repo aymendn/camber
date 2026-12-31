@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camber/camber.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -148,6 +149,213 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(setups, before);
+  });
+
+  group('CRefresh', () {
+    late CRefreshController controller;
+    late int calls;
+    late Completer<void> done;
+    setUp(() {
+      controller = CRefreshController();
+      calls = 0;
+    });
+    Widget refresh({
+      bool enabled = true,
+      bool reverse = false,
+      CRefreshVariant? variant,
+      CRefreshIndicatorBuilder? indicatorBuilder,
+    }) => CRefresh(
+      controller: controller,
+      enabled: enabled,
+      variant: variant,
+      indicatorBuilder: indicatorBuilder,
+      onRefresh: () {
+        calls++;
+        return (done = Completer<void>()).future;
+      },
+      child: ListView(
+        reverse: reverse,
+        physics: const ClampingScrollPhysics(),
+        children: const [SizedBox(height: 60, child: Text('Mail'))],
+      ),
+    );
+    double top(WidgetTester tester) => tester.getTopLeft(find.text('Mail')).dy;
+
+    testWidgets('disabled, only the controller works', (tester) async {
+      await pumpPage(tester, refresh(enabled: false));
+      await tester.drag(find.text('Mail'), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(controller.isRefreshing.value, isFalse);
+      final refreshed = controller.refresh();
+      expect(controller.isRefreshing.value, isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(top(tester), closeTo(56, 1));
+      done.complete();
+      await refreshed;
+      expect(controller.isRefreshing.value, isFalse);
+      await tester.pumpAndSettle();
+      expect(top(tester), 0);
+    });
+
+    testWidgets('leaving while it loads is fine', (tester) async {
+      await pumpPage(
+        tester,
+        Column(
+          children: [
+            ValueListenableBuilder(
+              valueListenable: controller.isRefreshing,
+              builder: (_, value, _) => Text('$value'),
+            ),
+            Expanded(child: refresh()),
+          ],
+        ),
+      );
+      unawaited(controller.refresh());
+      await tester.pump();
+      expect(find.text('true'), findsOne);
+      await pumpPage(
+        tester,
+        Column(
+          children: [
+            ValueListenableBuilder(
+              valueListenable: controller.isRefreshing,
+              builder: (_, value, _) => Text('$value'),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('false'), findsOne);
+      done.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('it waits for the last finger', (tester) async {
+      await pumpPage(tester, refresh());
+      final first = await tester.startGesture(const Offset(100, 30));
+      final second = await tester.startGesture(const Offset(200, 30));
+      await second.moveBy(const Offset(0, 30));
+      await second.moveBy(const Offset(0, 200));
+      await first.up();
+      await tester.pump();
+      expect(calls, 0);
+      await second.up();
+      expect(calls, 1);
+      done.complete();
+      await tester.pumpAndSettle();
+    });
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.trackpad]) {
+      testWidgets('a ${kind.name} pulls', (tester) async {
+        await pumpPage(tester, refresh());
+        final gesture = await tester.createGesture(kind: kind);
+        const at = Offset(100, 30);
+        if (kind == PointerDeviceKind.trackpad) {
+          await gesture.panZoomStart(at);
+          await gesture.panZoomUpdate(at, pan: const Offset(0, 40));
+          await gesture.panZoomUpdate(at, pan: const Offset(0, 240));
+          await gesture.panZoomEnd();
+        } else {
+          await gesture.down(at);
+          await gesture.moveBy(const Offset(0, 40));
+          await gesture.moveBy(const Offset(0, 200));
+          await gesture.up();
+        }
+        expect(calls, 1);
+        done.complete();
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('a reversed list can be pulled and let go', (tester) async {
+      await pumpPage(tester, refresh(reverse: true));
+      final start = top(tester);
+      final gesture = await tester.startGesture(const Offset(100, 300));
+      await gesture.moveBy(const Offset(0, 30));
+      await gesture.moveBy(const Offset(0, 200));
+      await tester.pump();
+      expect(top(tester), greaterThan(start + 56));
+      await gesture.moveBy(const Offset(0, -180));
+      await tester.pump();
+      expect(top(tester), lessThan(start + 56));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(top(tester), start);
+    });
+
+    testWidgets('a cancelled pull goes straight back', (tester) async {
+      await pumpPage(tester, refresh());
+      final gesture = await tester.startGesture(const Offset(100, 30));
+      await gesture.moveBy(const Offset(0, 30));
+      for (var i = 1; i < 6; i++) {
+        await gesture.moveBy(
+          const Offset(0, 14),
+          timeStamp: Duration(milliseconds: i * 8),
+        );
+      }
+      await tester.pump();
+      var last = top(tester);
+      expect(last, greaterThan(0));
+      await gesture.up(timeStamp: const Duration(milliseconds: 48));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(top(tester), lessThanOrEqualTo(last));
+        last = top(tester);
+      }
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+    });
+
+    testWidgets('a pill and your own indicator follow the phases', (
+      tester,
+    ) async {
+      final phases = <CRefreshPhase>[];
+      for (final own in [false, true]) {
+        await pumpPage(
+          tester,
+          refresh(
+            variant: .pill,
+            indicatorBuilder: own
+                ? (_, phase, progress) {
+                    if (phases.lastOrNull != phase) phases.add(phase);
+                    return Text('$progress');
+                  }
+                : null,
+          ),
+        );
+        final gesture = await tester.startGesture(const Offset(100, 30));
+        await gesture.moveBy(const Offset(0, 30));
+        await gesture.moveBy(const Offset(0, 40));
+        await tester.pump();
+        if (!own) expect(find.text('Pull to refresh'), findsOne);
+        await gesture.moveBy(const Offset(0, 160));
+        await tester.pump();
+        if (!own) expect(find.text('Release to refresh'), findsOne);
+        await gesture.up();
+        await tester.pump();
+        if (!own) expect(find.text('Refreshing…'), findsOne);
+        done.complete();
+        await tester.pumpAndSettle();
+      }
+      expect(phases, CRefreshPhase.values);
+    });
+
+    testWidgets('CMotion.none does not keep frames coming', (tester) async {
+      await pumpPage(
+        tester,
+        refresh(variant: .spinner),
+        theme: const CThemeData(motion: CMotion.none),
+      );
+      unawaited(controller.refresh());
+      await tester.pumpAndSettle();
+      expect(top(tester), 56);
+      done.complete();
+      await tester.pumpAndSettle();
+      expect(top(tester), 0);
+    });
   });
 
   testWidgets('one row stays open until a press or vertical scroll', (

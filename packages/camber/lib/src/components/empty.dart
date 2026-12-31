@@ -1,3 +1,5 @@
+import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
@@ -11,6 +13,7 @@ class CEmptyStyle extends CStyle<CEmptyStyle> {
   const new({this.icon, this.title, this.description, this.maxWidth});
 
   /// The box around the icon.
+  /// A size of [Size.zero] makes the box as large as the icon.
   final CPartStyle? icon;
 
   /// The font of the title.
@@ -53,6 +56,8 @@ class CEmpty extends StatelessWidget {
     this.description,
     this.icon,
     this.actions = const [],
+    this.size = CSize.md,
+    this.color,
     this.style,
     super.key,
   });
@@ -69,29 +74,42 @@ class CEmpty extends StatelessWidget {
   /// Buttons to do something about it.
   final List<Widget> actions;
 
+  /// How much room it takes. A small one fits in a card or menu.
+  final CSize size;
+
+  /// Tints the icon. Gray by default.
+  final CColor? color;
+
   /// Changes the look of this message only.
   final CEmptyStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
+    final (box, glyph, space, heading, text) = switch (size) {
+      CSize.sm => (40.0, 20.0, 16.0, theme.text.base, theme.text.sm),
+      CSize.md => (56.0, 26.0, 24.0, theme.text.lg, theme.text.base),
+      CSize.lg => (72.0, 34.0, 32.0, theme.text.xl, theme.text.base),
+    };
+    final tint = CVariant.soft.paint(theme.colors, color);
     final style = theme.style(
       CEmptyStyle(
-        icon: const .new(
-          background: .neutral,
-          foreground: .muted,
+        icon: .new(
+          background: tint.background,
+          foreground: color == null ? .muted : tint.foreground,
           radius: .md,
-          size: Size.square(56),
+          size: Size.square(box),
         ),
-        title: theme.text.lg.medium,
-        description: theme.text.base,
+        title: heading.medium,
+        description: text.copyWith(color: theme.colors.muted),
         maxWidth: 360,
       ),
       this.style,
     );
+    final icons = style.icon!;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(space),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: style.maxWidth!),
           child: Column(
@@ -99,11 +117,16 @@ class CEmpty extends StatelessWidget {
             children: [
               if (icon case final icon?)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: EdgeInsets.only(bottom: space * 2 / 3),
                   child: ExcludeSemantics(
                     child: IconTheme.merge(
-                      data: const IconThemeData(size: 26),
-                      child: CSurface(style: style.icon!, child: icon),
+                      data: IconThemeData(size: glyph),
+                      child: CSurface(
+                        style: icons.size == Size.zero
+                            ? _natural(icons)
+                            : icons,
+                        child: icon,
+                      ),
                     ),
                   ),
                 ),
@@ -114,9 +137,7 @@ class CEmpty extends StatelessWidget {
                   child: Text(
                     description,
                     textAlign: TextAlign.center,
-                    style: style.description!.copyWith(
-                      color: theme.colors.muted,
-                    ),
+                    style: style.description,
                   ),
                 ),
               if (actions.isNotEmpty)
@@ -135,4 +156,14 @@ class CEmpty extends StatelessWidget {
       ),
     );
   }
+
+  static CPartStyle _natural(CPartStyle part) => .new(
+    background: part.background,
+    foreground: part.foreground,
+    border: part.border,
+    shadow: part.shadow,
+    radius: part.radius,
+    padding: part.padding,
+    text: part.text,
+  );
 }

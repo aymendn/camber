@@ -1,6 +1,7 @@
 // Internal, not exported.
 // ignore_for_file: public_member_api_docs
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:camber/src/foundation/motion.dart';
@@ -64,9 +65,32 @@ class SheetMotion extends ChangeNotifier {
   /// Where the finger wants the sheet, before any resistance.
   double _wanted = 0;
 
+  /// Active layout height bounds while morphing between content heights.
+  double? _resizeMin;
+  double? _resizeMax;
+  int _settleGeneration = 0;
+
+  /// Whether the sheet is currently animating a content-driven height change.
+  bool get isResizing => _resizeMin != null;
+
+  /// The height to lay the sheet out at, anchored to the bottom while resizing
+  /// between detents or content heights and kept intact while sliding off
+  /// screen or over-dragging.
+  double get layoutExtent {
+    if (extents.isEmpty) return 0;
+    final low = _resizeMin ?? extents.first;
+    final high = _resizeMax ?? extents.last;
+    return extent.clamp(low, high);
+  }
+
   /// How open the sheet is: 1 at the smallest detent and above.
-  double get progress =>
-      extents.isEmpty ? 0 : (extent / extents.first).clamp(0, 1);
+  double get progress {
+    if (extents.isEmpty) return 0;
+    final base = _resizeMin ?? extents.first;
+    // Content without a height yet.
+    if (base <= 0) return _closing ? 0 : 1;
+    return (extent / base).clamp(0, 1);
+  }
 
   /// The detent as a continuous value, -1 when off screen.
   double get position {
@@ -97,6 +121,11 @@ class SheetMotion extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _clearResize() {
+    _resizeMin = null;
+    _resizeMax = null;
+  }
+
   /// Takes new detent heights from layout.
   ///
   /// With [jump], a resting sheet moves along in this very frame. That keeps it
@@ -104,13 +133,25 @@ class SheetMotion extends ChangeNotifier {
   void applyExtents(List<double> next, {required bool jump}) {
     if (_closing || listEquals(next, extents)) return;
     final opened = extents.isNotEmpty;
+    final currentLayout = opened ? layoutExtent : 0.0;
     extents = next;
-    if (_dragging) return;
+    if (_dragging) {
+      _clearResize();
+      return;
+    }
     // Listeners can't be told during layout.
     if (opened && jump && !_driver.isAnimating) {
+      _clearResize();
       extent = next[detent];
       _afterLayout(notifyListeners);
+    } else if (opened && !still) {
+      _resizeMin = math.min(currentLayout, next.first);
+      _resizeMax = math.max(currentLayout, next.last);
+      _afterLayout(
+        () => settle(detent, velocity: _driver.velocity, resize: true),
+      );
     } else {
+      _clearResize();
       _afterLayout(() => settle(detent, velocity: _driver.velocity));
     }
   }
@@ -121,27 +162,44 @@ class SheetMotion extends ChangeNotifier {
       });
 
   /// Springs to a detent.
-  void settle(int index, {double velocity = 0}) {
+  void settle(int index, {double velocity = 0, bool resize = false}) {
     if (_closing) return;
     _dragging = false;
+    if (!resize) _clearResize();
     if (index != detent) {
       detent = index;
       onDetentChanged?.call(index);
     }
     if (extents.isEmpty) return;
     if (still) {
+      _clearResize();
       _driver.stop();
       _moveTo(extents[index]);
       return;
     }
-    _driver.animateWith(
-      spring.simulate(
-        extent,
-        extents[index],
-        velocity: velocity,
-        // The last fraction of a pixel would take as long as all the others.
-        tolerance: const Tolerance(distance: .1, velocity: 2),
-      ),
+    final generation = ++_settleGeneration;
+    // Keep content-driven height morphs critically damped so bottom-pinned
+    // actions never dip below the screen edge under bouncy motion presets.
+    final movement = resize && spring.bounce != 0
+        ? CSpring(ms: spring.ms)
+        : spring;
+    unawaited(
+      _driver
+          .animateWith(
+            movement.simulate(
+              extent,
+              extents[index],
+              velocity: velocity,
+              // Skip the slow final fraction of a pixel.
+              tolerance: const Tolerance(distance: .1, velocity: 2),
+            ),
+          )
+          .whenComplete(() {
+            if (_settleGeneration == generation && _resizeMin != null) {
+              _clearResize();
+              if (!_disposed) notifyListeners();
+            }
+          }),
     );
   }
 
@@ -150,6 +208,8 @@ class SheetMotion extends ChangeNotifier {
     if (_closing || extents.isEmpty) return;
     if (!_dragging) {
       _dragging = true;
+      _settleGeneration++;
+      _clearResize();
       _driver.stop();
       _wanted = extent;
     }
@@ -201,6 +261,8 @@ class SheetMotion extends ChangeNotifier {
     );
     _dragging = false;
     _closing = true;
+    _settleGeneration++;
+    _clearResize();
     _driver.animateWith(exit);
     return exit;
   }

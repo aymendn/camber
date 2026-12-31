@@ -201,4 +201,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(_second), findsNothing);
   });
+
+  for (final (name, transition) in [
+    ('fade', CTransition.fade),
+    ('rise', CTransition.rise),
+  ]) {
+    testWidgets('a page below a $name stays in place', (tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await pumpPage(
+        tester,
+        Navigator(
+          key: navigator,
+          onGenerateRoute: (_) => CPageRoute<void>(
+            transition: CTransition.slide,
+            builder: (_) => const SizedBox.expand(key: _first),
+          ),
+        ),
+      );
+      navigator.currentState!
+          .push(
+            CPageRoute<void>(
+              transition: transition,
+              builder: (_) => const SizedBox.expand(key: _second),
+            ),
+          )
+          .ignore();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(left(tester, _first), 0);
+      await tester.pumpAndSettle();
+    }, variant: ios);
+  }
 }

@@ -14,11 +14,11 @@ void main() {
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter a valid email'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
     expect(find.text('Choose a country'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), 'me@example.com');
     await tester.pumpAndSettle();
-    expect(find.text('Enter a valid email'), findsNothing);
+    expect(find.text('Required'), findsNothing);
 
     await tester.tap(find.text('Choose one'));
     await tester.pumpAndSettle();

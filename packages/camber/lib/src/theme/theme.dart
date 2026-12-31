@@ -103,6 +103,18 @@ CMotion motionOf(BuildContext context) =>
     context.getInheritedWidgetOfExactType<_ThemeScope>()?.data.motion ??
     CMotion.standard;
 
+/// Internal. Whether the theme at [context] turns all movement off.
+bool frozenOf(BuildContext context) {
+  final motion = CTheme.of(context).motion;
+  return motion.press.ms == 0 && motion.move.ms == 0 && motion.pop.ms == 0;
+}
+
+/// Internal. Whether things should jump instead of move at [context], because
+/// of the device or the theme.
+bool stillOf(BuildContext context) =>
+    (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+    frozenOf(context);
+
 class _CThemeState extends State<CTheme> {
   late final _layer = _ThemeLayer(_change);
   CThemeValues? _values;

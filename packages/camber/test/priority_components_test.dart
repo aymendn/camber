@@ -171,9 +171,10 @@ void main() {
     await show(null);
     expect(find.text('Move'), findsNothing);
     expect(find.byType(ReorderableDelayedDragStartListener), findsNWidgets(2));
+    // It stays, faded, so that nothing moves.
     await show(custom, enabled: false);
-    expect(find.text('Move'), findsNothing);
-    expect(find.byType(ReorderableList), findsNothing);
+    expect(find.text('Move'), findsNWidgets(2));
+    expect(find.byType(SliverReorderableList), findsNothing);
   });
 
   testWidgets('hover preview survives the gap and closes on exit', (

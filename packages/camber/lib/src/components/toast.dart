@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/spinner.dart';
@@ -143,6 +144,7 @@ abstract final class CToast {
     bool closeButton = false,
     Duration? duration = const Duration(seconds: 4),
     CSide side = CSide.top,
+    CAlign align = CAlign.center,
     bool dismissible = true,
     CToastStyle? style,
   }) => _show(
@@ -160,6 +162,7 @@ abstract final class CToast {
     ),
     duration: loading ? null : duration,
     side: side,
+    align: align,
     dismissible: dismissible,
     style: style,
   );
@@ -170,13 +173,17 @@ abstract final class CToast {
     required Widget child,
     Duration? duration = const Duration(seconds: 4),
     CSide side = CSide.top,
+    CAlign align = CAlign.center,
     bool dismissible = true,
+    CToastStyle? style,
   }) => _show(
     context,
     child,
     duration: duration,
     side: side,
+    align: align,
     dismissible: dismissible,
+    style: style,
   );
 
   static CToastEntry _show(
@@ -184,6 +191,7 @@ abstract final class CToast {
     Widget toast, {
     required Duration? duration,
     required CSide side,
+    required CAlign align,
     required bool dismissible,
     CToastStyle? style,
   }) {
@@ -191,18 +199,45 @@ abstract final class CToast {
       side == CSide.top || side == CSide.bottom,
       'Toasts come from the top or the bottom.',
     );
-    final maxToasts = CTheme.of(context)
-        .style(const CToastStyle(), style)
-        .maxToasts;
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final resolved = CTheme.of(context)
+        .style(const CToastStyle(maxWidth: 420), style);
+    final overlay = _overlayOf(context);
     final entry = CToastEntry._(
       toast,
       duration,
       dismissible: dismissible,
-      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      maxWidth: resolved.maxWidth!,
+      themes: InheritedTheme.capture(
+        from: context,
+        to:
+            Navigator.maybeOf(context, rootNavigator: true)?.context ??
+            overlay.context,
+      ),
     );
-    _Toaster.of(navigator.overlay!, side).add(entry, maxToasts: maxToasts);
+    _Toaster.of(overlay, side, align).add(entry, maxToasts: resolved.maxToasts);
     return entry;
+  }
+
+  /// Closes all toasts, also those that would wait for the user.
+  static void dismissAll(BuildContext context) {
+    final toasters = _Toaster._all[_overlayOf(context)]?.values;
+    for (final toaster in [...?toasters]) {
+      for (final entry in [...toaster.entries]) {
+        entry.close();
+      }
+    }
+  }
+
+  static OverlayState _overlayOf(BuildContext context) {
+    final overlay =
+        Navigator.maybeOf(context, rootNavigator: true)?.overlay ??
+        Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay != null) return overlay;
+    throw FlutterError(
+      'There is no Navigator or Overlay around this context.\n'
+      'Toasts need the one that CApp brings. Use a context from inside of a '
+      'page, not the one that builds the app.',
+    );
   }
 }
 
@@ -211,12 +246,14 @@ class CToastEntry {
   new _(
     this._toast,
     this._duration, {
+    required this._maxWidth,
     required this._dismissible,
     required this._themes,
   });
 
   Widget _toast;
   Duration? _duration;
+  final double _maxWidth;
   final bool _dismissible;
   final CapturedThemes _themes;
   final _closed = Completer<void>();
@@ -288,15 +325,19 @@ class _ToastScope extends InheritedWidget {
 
 /// All toasts at one edge of an overlay.
 class _Toaster {
-  factory of(OverlayState overlay, CSide position) => (_all[overlay] ??= {})
-      .putIfAbsent(position, () => _Toaster._(overlay, position));
+  factory of(OverlayState overlay, CSide position, CAlign align) =>
+      (_all[overlay] ??= {}).putIfAbsent((
+        position,
+        align,
+      ), () => _Toaster._(overlay, position, align));
 
-  new _(this.overlay, this.position);
+  new _(this.overlay, this.position, this.align);
 
-  static final _all = Expando<Map<CSide, _Toaster>>();
+  static final _all = Expando<Map<(CSide, CAlign), _Toaster>>();
 
   final OverlayState overlay;
   final CSide position;
+  final CAlign align;
 
   /// From the oldest to the newest, without the ones that are closing.
   final List<CToastEntry> entries = [];
@@ -357,6 +398,9 @@ class _ToasterViewState extends State<_ToasterView>
   bool _held = false;
   bool _hovered = false;
 
+  /// Whether a tap has spread the toasts out.
+  bool _tapped = false;
+
   bool get _top => _toaster.position == CSide.top;
 
   @override
@@ -395,7 +439,8 @@ class _ToasterViewState extends State<_ToasterView>
   }
 
   void _enter(CToastEntry entry) {
-    _motions[entry] = ToastMotion(vsync: this)..show(context);
+    _motions[entry] = ToastMotion(vsync: this, maxWidth: entry._maxWidth)
+      ..show(context);
     _arrange();
     _startTimer(entry);
   }
@@ -408,6 +453,7 @@ class _ToasterViewState extends State<_ToasterView>
     _timers.remove(entry)?.cancel();
     final motion = _motions[entry];
     if (motion == null) return;
+    if (_tapped && _toaster.entries.length < 2) _tap();
     _arrange();
     setState(() {});
     motion.hide(context, velocity, () {
@@ -463,10 +509,21 @@ class _ToasterViewState extends State<_ToasterView>
     });
   }
 
+  /// Spreads the toasts out where nothing can hover, or stacks them again.
+  void _tap() {
+    _tapped = !_tapped;
+    _hover(inside: _tapped);
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     return ToastStack(
+      align: switch (_toaster.align) {
+        CAlign.start => AlignmentDirectional.centerStart,
+        CAlign.center => AlignmentDirectional.center,
+        CAlign.end => AlignmentDirectional.centerEnd,
+      }.resolve(Directionality.of(context)).x,
       expanded: _expanded,
       motions: _motions.values.toList(),
       top: _top,
@@ -492,13 +549,26 @@ class _ToasterViewState extends State<_ToasterView>
       child: MouseRegion(
         onEnter: (_) => _hover(inside: true),
         onExit: (_) => _hover(inside: false),
-        child: Semantics(
-          container: true,
-          liveRegion: true,
-          onDismiss: entry._dismissible ? entry.close : null,
-          child: entry._dismissible
-              ? _swipeable(entry, motion, themed)
-              : themed,
+        child: TapRegion(
+          groupId: _toaster,
+          onTapOutside: (_) {
+            if (_tapped) _tap();
+          },
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onTapUp: (details) {
+              if (details.kind == PointerDeviceKind.mouse) return;
+              if (_tapped || _toaster.entries.length > 1) _tap();
+            },
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              onDismiss: entry._dismissible ? entry.close : null,
+              child: entry._dismissible
+                  ? _swipeable(entry, motion, themed)
+                  : themed,
+            ),
+          ),
         ),
       ),
     );
@@ -522,7 +592,10 @@ class _ToasterViewState extends State<_ToasterView>
       onVerticalDragUpdate: (details) =>
           motion.dragBy(details.primaryDelta! * towardsEdge),
       onVerticalDragEnd: (details) =>
-          letGo(details.primaryVelocity! * towardsEdge),
+          letGo((details.primaryVelocity ?? 0) * towardsEdge),
+      onVerticalDragCancel: () {
+        if (_held && entry.isOpen) letGo(0);
+      },
       child: child,
     );
   }
@@ -591,7 +664,7 @@ class _Toast extends StatelessWidget {
           padding: const .all(16),
         ),
         title: theme.text.base.medium,
-        description: theme.text.sm,
+        description: theme.text.sm.copyWith(color: colors.muted),
         action: const .new(height: 36),
         maxWidth: 420,
       ),
@@ -638,7 +711,9 @@ class _Toast extends StatelessWidget {
                         child: IconTheme.merge(
                           data: const IconThemeData(size: 20),
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 200),
+                            duration: Duration(
+                              milliseconds: stillOf(context) ? 0 : 200,
+                            ),
                             transitionBuilder: (child, animation) =>
                                 FadeTransition(
                                   opacity: animation,
@@ -663,12 +738,7 @@ class _Toast extends StatelessWidget {
                         children: [
                           Text(title, style: style.title),
                           if (description != null)
-                            Text(
-                              description,
-                              style: style.description!.copyWith(
-                                color: colors.muted,
-                              ),
-                            ),
+                            Text(description, style: style.description),
                         ],
                       ),
                     ),

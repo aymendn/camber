@@ -1,6 +1,7 @@
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/field_message.dart';
@@ -17,6 +18,7 @@ import 'package:flutter/widgets.dart';
 CFieldStyle resolveFieldStyle(
   BuildContext context,
   CFieldVariant variant, {
+  CSize size = CSize.md,
   CFieldStyle? outer,
   CFieldStyle? own,
   bool multiline = false,
@@ -37,18 +39,26 @@ CFieldStyle resolveFieldStyle(
           : CBorder.none,
       shadow: raised ? CShadow.field : CShadow.none,
       radius: CRadius.md,
-      height: theme.scaled(48),
+      height: theme.scaled(switch (size) {
+        CSize.sm => 40,
+        CSize.md => 48,
+        CSize.lg => 56,
+      }),
       padding: EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: multiline ? 12 : 4,
+        horizontal: size == CSize.sm ? 12 : 14,
+        vertical: !multiline
+            ? 4
+            : size == CSize.sm
+            ? 9
+            : 12,
       ),
-      text: theme.text.base,
+      text: size == CSize.sm ? theme.text.sm : theme.text.base,
       label: theme.text.base.medium,
       error: const CStateStyle(border: CBorder(CColor.danger)),
     ),
     own,
-    [variant],
-    outer?.select([variant]),
+    [size, variant],
+    outer?.select([size, variant]),
   );
 }
 
@@ -177,6 +187,7 @@ class FieldBox extends StatefulWidget {
     required this.enabled,
     required this.error,
     required this.child,
+    this.readOnly = false,
     this.padding,
     super.key,
   });
@@ -193,6 +204,9 @@ class FieldBox extends StatefulWidget {
   /// Whether something is wrong with the value.
   final bool error;
 
+  /// Whether it only shows its value.
+  final bool readOnly;
+
   /// Replaces the one in [style].
   final EdgeInsetsGeometry? padding;
 
@@ -206,14 +220,20 @@ class FieldBox extends StatefulWidget {
 class _FieldBoxState extends State<FieldBox> {
   bool _hovered = false;
 
-  static CPartStyle _box(CFieldStyle style, {bool error = false}) {
-    final wrong = error ? style.error : null;
-    final background = wrong?.background ?? style.background;
+  CPartStyle _box(CFieldStyle style, {bool error = false}) {
+    final wrong = !error
+        ? null
+        : CStateStyle.merge(
+            widget.readOnly ? style.readOnly : null,
+            style.error,
+          );
+    final base = wrong ?? (widget.readOnly ? style.readOnly : null);
+    final background = base?.background ?? style.background;
     return CPartStyle(
       background: background,
-      foreground: wrong?.foreground ?? style.foreground,
-      border: wrong?.border ?? style.border,
-      shadow: wrong?.shadow ?? style.shadow,
+      foreground: base?.foreground ?? style.foreground,
+      border: base?.border ?? style.border,
+      shadow: base?.shadow ?? style.shadow,
       radius: style.radius,
       text: style.text,
       // Fields don't light up by themselves, unlike buttons.
@@ -278,7 +298,7 @@ class _FieldBoxState extends State<FieldBox> {
                       t,
                     );
               return FocusRing(
-                visible: ownRing ? focus * t : focus,
+                visible: ownRing ? 0 : focus,
                 corners: corners,
                 gap: -1,
                 color: t <= 0

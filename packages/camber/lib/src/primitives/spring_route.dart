@@ -14,7 +14,12 @@ mixin SpringRoute<T> on TransitionRoute<T> {
   /// The speed the route was let go with, in full transitions per second.
   double releaseVelocity = 0;
 
-  CSpring get resolvedSpring => spring.resolve(motionOf(navigator!.context));
+  /// The motion of the place that opened the route, which can have a theme of
+  /// its own. The one around the navigator by default.
+  CMotion? get motion => null;
+
+  CSpring get resolvedSpring =>
+      spring.resolve(motion ?? motionOf(navigator!.context));
 
   @override
   Simulation? createSimulation({required bool forward}) {

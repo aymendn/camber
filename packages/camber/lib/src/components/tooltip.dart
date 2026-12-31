@@ -1,8 +1,10 @@
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/popup.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CTooltip].
@@ -41,15 +43,39 @@ class CTooltip extends StatefulWidget {
   const new(
     this.message, {
     required this.child,
+    this.shortcut,
+    this.enabled = true,
     this.side = CSide.top,
     this.delay = const Duration(milliseconds: 500),
     this.excludeFromSemantics = false,
     this.style,
     super.key,
-  });
+  }) : span = null;
+
+  /// Creates a tooltip with styled text.
+  const new rich(
+    InlineSpan this.span, {
+    required this.child,
+    this.shortcut,
+    this.enabled = true,
+    this.side = CSide.top,
+    this.delay = const Duration(milliseconds: 500),
+    this.excludeFromSemantics = false,
+    this.style,
+    super.key,
+  }) : message = '';
 
   /// The explanation. A few words are enough.
   final String message;
+
+  /// The styled text of [CTooltip.rich].
+  final InlineSpan? span;
+
+  /// The keys that do the same, like `⌘K`. Shown after the text.
+  final String? shortcut;
+
+  /// Whether the tooltip can appear.
+  final bool enabled;
 
   /// What it is about.
   final Widget child;
@@ -75,21 +101,47 @@ class CTooltip extends StatefulWidget {
 class _CTooltipState extends State<CTooltip> {
   final GlobalKey<RawTooltipState> _tooltip = GlobalKey();
 
+  /// Keeps the state of the child when the tooltip is turned on or off.
+  final GlobalKey _child = GlobalKey();
+
+  /// The tooltip that the focus has opened.
+  static _CTooltipState? _byFocus;
+
   void _focusChanged(bool focused) {
-    if (focused &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
+    if (!focused) {
+      if (_byFocus != this) return;
+      _byFocus = null;
+      RawTooltip.dismissAllToolTips();
+    } else if (FocusManager.instance.highlightMode ==
+        FocusHighlightMode.traditional) {
+      // The focus may get here before it leaves the last one.
+      RawTooltip.dismissAllToolTips();
+      _byFocus = this;
       _tooltip.currentState?.ensureTooltipVisible();
     }
   }
 
   @override
+  void dispose() {
+    if (_byFocus == this) _byFocus = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final child = KeyedSubtree(key: _child, child: widget.child);
+    final span = widget.span ?? TextSpan(text: widget.message);
+    final message = span.toPlainText(includePlaceholders: false).trim();
+    if (!widget.enabled || message.isEmpty) return child;
+    final shortcut = widget.shortcut;
     final theme = CTheme.of(context);
     final style = theme.style(
       CTooltipStyle(
         panel: .new(
           background: .overlay,
           foreground: .foreground,
+          // Shows the edge where the shadow doesn't.
+          border: const .new(.border),
           shadow: .overlay,
           radius: const .scaled(.5),
           padding: const .symmetric(horizontal: 10, vertical: 6),
@@ -101,11 +153,12 @@ class _CTooltipState extends State<CTooltip> {
     );
     final direction = Directionality.of(context);
     final padding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final still =
+        stillOf(context) || CSpring.press.resolve(motionOf(context)).ms == 0;
 
     final tooltip = RawTooltip(
       key: _tooltip,
-      semanticsTooltip: widget.excludeFromSemantics ? null : widget.message,
+      semanticsTooltip: widget.excludeFromSemantics ? null : message,
       hoverDelay: widget.delay,
       ignorePointer: true,
       animationStyle: still
@@ -136,7 +189,23 @@ class _CTooltipState extends State<CTooltip> {
           scale: Tween<double>(begin: .92, end: 1).animate(animation),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: style.maxWidth!),
-            child: CSurface(style: style.panel!, child: Text(widget.message)),
+            child: _Escape(
+              child: CSurface(
+                style: style.panel!,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      span,
+                      if (shortcut != null)
+                        TextSpan(
+                          text: '  $shortcut',
+                          style: TextStyle(color: theme.colors.muted),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -144,7 +213,7 @@ class _CTooltipState extends State<CTooltip> {
         canRequestFocus: false,
         skipTraversal: true,
         onFocusChange: _focusChanged,
-        child: widget.child,
+        child: child,
       ),
     );
     // One thing to screen readers, instead of the message and then the child.
@@ -152,4 +221,39 @@ class _CTooltipState extends State<CTooltip> {
         ? tooltip
         : MergeSemantics(child: tooltip);
   }
+}
+
+/// Closes the tooltip with Escape, wherever the focus is.
+class _Escape extends StatefulWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Escape> createState() => _EscapeState();
+}
+
+class _EscapeState extends State<_Escape> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
+    super.dispose();
+  }
+
+  bool _key(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      RawTooltip.dismissAllToolTips();
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

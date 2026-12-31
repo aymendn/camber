@@ -11,6 +11,7 @@ import 'package:camber/src/primitives/barrier_route.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/scroll.dart';
+import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
@@ -61,6 +62,9 @@ class _ImageViewerRoute extends PopupRoute<void> with BarrierRoute<void> {
 
   @override
   bool get barrierDismissible => false;
+
+  @override
+  bool get dismissible => true;
 
   @override
   String? get barrierLabel => null;
@@ -172,7 +176,7 @@ class CImageViewer extends StatefulWidget {
 }
 
 class _CImageViewerState extends State<CImageViewer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late int _index = widget.images.isEmpty
       ? 0
       : widget.initialIndex.clamp(0, widget.images.length - 1);
@@ -187,7 +191,13 @@ class _CImageViewerState extends State<CImageViewer>
   bool _zoomed = false;
   bool _chrome = true;
   bool _hovered = false;
-  double _dragY = 0;
+  late final AnimationController _drag = AnimationController.unbounded(
+    vsync: this,
+  );
+  final Map<int, GlobalKey> _thumbs = {};
+
+  /// How far the picture was dragged down.
+  double get _dragY => _drag.value;
   Offset? _doubleTapPosition;
 
   int get _count => widget.images.length;
@@ -196,6 +206,8 @@ class _CImageViewerState extends State<CImageViewer>
   void initState() {
     super.initState();
     _transform.addListener(_onTransformChanged);
+    _drag.addListener(() => setState(() {}));
+    _showThumb();
     _zoomController.addListener(() {
       if (_zoomAnimation case final animation?) {
         _transform.value = animation.value;
@@ -204,7 +216,38 @@ class _CImageViewerState extends State<CImageViewer>
   }
 
   @override
+  void didUpdateWidget(CImageViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final last = _count == 0 ? 0 : _count - 1;
+    if (_index <= last) return;
+    _index = last;
+    _resetZoom();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pages.hasClients) _pages.jumpToPage(_index);
+    });
+  }
+
+  /// Scrolls the thumbnails so that the current one is in the middle.
+  void _showThumb() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final thumb = _thumbs[_index]?.currentContext;
+    if (!mounted || thumb == null) return;
+    final box = thumb.findRenderObject();
+    // Only this row. What is around the viewer stays.
+    final row = Scrollable.maybeOf(thumb)?.position;
+    if (box == null || row == null) return;
+    row.ensureVisible(
+      box,
+      alignment: .5,
+      duration: stillOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  });
+
+  @override
   void dispose() {
+    _drag.dispose();
     _zoomController.dispose();
     _transform
       ..removeListener(_onTransformChanged)
@@ -273,7 +316,7 @@ class _CImageViewerState extends State<CImageViewer>
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
     if (_zoomed) return;
-    setState(() => _dragY += details.delta.dy);
+    _drag.value += details.delta.dy;
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
@@ -282,12 +325,12 @@ class _CImageViewerState extends State<CImageViewer>
     if (_dragY.abs() > 110 || velocity.abs() > 700) {
       _close();
     } else if (_dragY != 0) {
-      setState(() => _dragY = 0);
+      _drag.springTo(context, 0);
     }
   }
 
   void _onVerticalDragCancel() {
-    if (_dragY != 0) setState(() => _dragY = 0);
+    if (_dragY != 0) _drag.springTo(context, 0);
   }
 
   @override
@@ -310,6 +353,7 @@ class _CImageViewerState extends State<CImageViewer>
         ? widget.captions![_index]
         : null;
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final showChrome = _chrome && _dragY.abs() < 1;
     final chromeDuration = still
         ? Duration.zero
         : const Duration(milliseconds: 160);
@@ -328,15 +372,18 @@ class _CImageViewerState extends State<CImageViewer>
             opacity: show ? 1 : 0,
             child: IgnorePointer(
               ignoring: !show,
-              child: CButton.icon(
-                SideArrow(back: by < 0, size: 20, color: foreground),
-                label: label,
-                style: CButtonStyle(
-                  background: CColor.from(foreground.withValues(alpha: .14)),
-                  foreground: CColor.from(foreground),
-                  radius: CRadius.full,
+              child: ExcludeFocus(
+                excluding: !show,
+                child: CButton.icon(
+                  SideArrow(back: by < 0, size: 20, color: foreground),
+                  label: label,
+                  style: CButtonStyle(
+                    background: CColor.from(foreground.withValues(alpha: .14)),
+                    foreground: CColor.from(foreground),
+                    radius: CRadius.full,
+                  ),
+                  onPressed: () => _goTo(_index + by),
                 ),
-                onPressed: () => _goTo(_index + by),
               ),
             ),
           ),
@@ -415,6 +462,7 @@ class _CImageViewerState extends State<CImageViewer>
                                 onPageChanged: (page) {
                                   _resetZoom();
                                   setState(() => _index = page);
+                                  _showThumb();
                                   CTheme.of(context).haptics
                                       .play(CHaptic.selection);
                                   widget.onChanged?.call(page);
@@ -439,47 +487,54 @@ class _CImageViewerState extends State<CImageViewer>
                       right: 0,
                       child: AnimatedOpacity(
                         duration: chromeDuration,
-                        opacity: _chrome && _dragY == 0 ? 1 : 0,
+                        opacity: showChrome ? 1 : 0,
                         child: IgnorePointer(
-                          ignoring: !_chrome || _dragY != 0,
-                          child: SafeArea(
-                            bottom: false,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                              child: Row(
-                                children: [
-                                  if (_count > 1)
-                                    Text(
-                                      '${labels.formatNumber(_index + 1)} / '
-                                      '${labels.formatNumber(_count)}',
-                                      style: theme.text.sm.medium.copyWith(
-                                        color: foreground,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                  const Spacer(),
-                                  CButton.icon(
-                                    GlyphIcon(
-                                      Glyph.close,
-                                      size: 20,
-                                      color: foreground,
-                                    ),
-                                    label: labels.close,
-                                    style: CButtonStyle(
-                                      background: CColor.from(
-                                        foreground.withValues(alpha: .14),
-                                      ),
-                                      foreground: CColor.from(foreground),
-                                      radius: CRadius.full,
-                                    ),
-                                    onPressed: _close,
+                          ignoring: !showChrome,
+                          child: ExcludeFocus(
+                            excluding: !showChrome,
+                            child: _scrim(
+                              backdrop,
+                              down: true,
+                              child: SafeArea(
+                                bottom: false,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
                                   ),
-                                ],
+                                  child: Row(
+                                    children: [
+                                      if (_count > 1)
+                                        Text(
+                                          '${labels.formatNumber(_index + 1)} / '
+                                          '${labels.formatNumber(_count)}',
+                                          style: theme.text.sm.medium.copyWith(
+                                            color: foreground,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      const Spacer(),
+                                      CButton.icon(
+                                        GlyphIcon(
+                                          Glyph.close,
+                                          size: 20,
+                                          color: foreground,
+                                        ),
+                                        label: labels.close,
+                                        style: CButtonStyle(
+                                          background: CColor.from(
+                                            foreground.withValues(alpha: .14),
+                                          ),
+                                          foreground: CColor.from(foreground),
+                                          radius: CRadius.full,
+                                        ),
+                                        onPressed: _close,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -493,50 +548,58 @@ class _CImageViewerState extends State<CImageViewer>
                         right: 0,
                         child: AnimatedOpacity(
                           duration: chromeDuration,
-                          opacity: _chrome && _dragY == 0 ? 1 : 0,
+                          opacity: showChrome ? 1 : 0,
                           child: IgnorePointer(
-                            ignoring: !_chrome || _dragY != 0,
-                            child: SafeArea(
-                              top: false,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  12,
-                                  16,
-                                  16,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: 12,
-                                  children: [
-                                    if (caption != null)
-                                      Text(
-                                        caption,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.text.sm.copyWith(
-                                          color: foreground.withValues(
-                                            alpha: .88,
-                                          ),
-                                        ),
-                                      ),
-                                    if (widget.thumbnails && _count > 1)
-                                      Center(
-                                        child: CScrollRow(
-                                          spacing: 8,
-                                          shadow: true,
-                                          children: [
-                                            for (var i = 0; i < _count; i++)
-                                              _thumbnail(
-                                                context,
-                                                i,
-                                                radius: style.thumbnailRadius!,
+                            ignoring: !showChrome,
+                            child: ExcludeFocus(
+                              excluding: !showChrome,
+                              child: _scrim(
+                                backdrop,
+                                down: false,
+                                child: SafeArea(
+                                  top: false,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      12,
+                                      16,
+                                      16,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 12,
+                                      children: [
+                                        if (caption != null)
+                                          Text(
+                                            caption,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.text.sm.copyWith(
+                                              color: foreground.withValues(
+                                                alpha: .88,
                                               ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
+                                            ),
+                                          ),
+                                        if (widget.thumbnails && _count > 1)
+                                          Center(
+                                            child: CScrollRow(
+                                              spacing: 8,
+                                              shadow: true,
+                                              children: [
+                                                for (var i = 0; i < _count; i++)
+                                                  _thumbnail(
+                                                    context,
+                                                    i,
+                                                    radius:
+                                                        style.thumbnailRadius!,
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -572,14 +635,14 @@ class _CImageViewerState extends State<CImageViewer>
       ),
     );
     if (tag != null) photo = Hero(tag: tag, child: photo);
-    return Center(
-      child: InteractiveViewer(
-        transformationController: index == _index ? _transform : null,
-        minScale: 1,
-        maxScale: 4,
-        panEnabled: _zoomed,
-        child: photo,
-      ),
+    // As large as the page, so that it zooms in where it was tapped and is not
+    // cut off at the edges of the photo.
+    return InteractiveViewer(
+      transformationController: index == _index ? _transform : null,
+      minScale: 1,
+      maxScale: 4,
+      panEnabled: _zoomed,
+      child: SizedBox.expand(child: Center(child: photo)),
     );
   }
 
@@ -590,14 +653,15 @@ class _CImageViewerState extends State<CImageViewer>
   }) {
     final selected = index == _index;
     final labels = CLabels.of(context);
-    return Semantics(
-      selected: selected,
-      child: CPressable(
-        haptic: CHaptic.selection,
-        semanticLabel:
-            '${labels.formatNumber(index + 1)} / ${labels.formatNumber(_count)}',
-        onPressed: () => _goTo(index),
-        builder: (context, state) => Opacity(
+    return CPressable(
+      key: _thumbs[index] ??= GlobalKey(),
+      haptic: CHaptic.selection,
+      semanticLabel:
+          '${labels.formatNumber(index + 1)} / ${labels.formatNumber(_count)}',
+      onPressed: () => _goTo(index),
+      builder: (context, state) => Semantics(
+        selected: selected,
+        child: Opacity(
           opacity: selected ? 1 : .55,
           child: CSurface(
             style: CPartStyle(
@@ -619,4 +683,17 @@ class _CImageViewerState extends State<CImageViewer>
       ),
     );
   }
+
+  /// Keeps what is on top of a bright photo readable.
+  Widget _scrim(Color color, {required bool down, required Widget child}) =>
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: down ? Alignment.topCenter : Alignment.bottomCenter,
+            end: down ? Alignment.bottomCenter : Alignment.topCenter,
+            colors: [color.withValues(alpha: .7), color.withValues(alpha: 0)],
+          ),
+        ),
+        child: child,
+      );
 }

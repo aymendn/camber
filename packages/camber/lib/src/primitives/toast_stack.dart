@@ -11,11 +11,12 @@ import 'package:flutter/widgets.dart';
 
 /// Where one toast is, and where it is going.
 class ToastMotion {
-  new({required TickerProvider vsync})
+  new({required TickerProvider vsync, required this.maxWidth})
     : _presence = AnimationController.unbounded(vsync: vsync),
       _depth = AnimationController.unbounded(vsync: vsync),
       _drag = AnimationController.unbounded(vsync: vsync);
 
+  final double maxWidth;
   final AnimationController _presence;
   final AnimationController _depth;
   final AnimationController _drag;
@@ -88,6 +89,7 @@ class ToastStack extends StatelessWidget {
     required this.expanded,
     required this.motions,
     required this.top,
+    required this.align,
     required this.insets,
     required this.children,
     super.key,
@@ -98,6 +100,9 @@ class ToastStack extends StatelessWidget {
   /// One for each of the [children], from the oldest to the newest.
   final List<ToastMotion> motions;
   final bool top;
+
+  /// From -1 at the left to 1 at the right.
+  final double align;
   final EdgeInsets insets;
   final List<Widget> children;
 
@@ -112,6 +117,7 @@ class ToastStack extends StatelessWidget {
       motions: motions,
       listenable: all,
       top: top,
+      align: align,
       insets: insets,
       children: [
         for (final (index, child) in children.indexed)
@@ -218,6 +224,7 @@ class _ToastLayout extends MultiChildRenderObjectWidget {
     required this.motions,
     required this.listenable,
     required this.top,
+    required this.align,
     required this.insets,
     required super.children,
   });
@@ -226,6 +233,9 @@ class _ToastLayout extends MultiChildRenderObjectWidget {
   final List<ToastMotion> motions;
   final Listenable listenable;
   final bool top;
+
+  /// From -1 at the left to 1 at the right.
+  final double align;
   final EdgeInsets insets;
 
   @override
@@ -261,7 +271,6 @@ class _RenderToastLayout extends RenderBox
   }
 
   static const _gap = 10.0;
-  static const _maxWidth = 420.0;
 
   @override
   void setupParentData(RenderBox child) {
@@ -293,11 +302,7 @@ class _RenderToastLayout extends RenderBox
     final insets = _config.insets;
     final motions = _config.motions;
     final spread = _config.expanded.value.clamp(0.0, 1.0);
-    final width = math.max<double>(
-      0,
-      math.min(_maxWidth, size.width - insets.horizontal),
-    );
-    final loose = BoxConstraints.tightFor(width: width);
+    final room = math.max<double>(0, size.width - insets.horizontal);
     final children = getChildrenAsList();
 
     // The height of the toast in front, blending over when that changes.
@@ -305,10 +310,13 @@ class _RenderToastLayout extends RenderBox
     var front = 0.0;
     final heights = <double>[];
     for (final (index, child) in children.indexed) {
-      child.layout(loose, parentUsesSize: true);
+      final motion = motions[index];
+      child.layout(
+        BoxConstraints.tightFor(width: math.min(motion.maxWidth, room)),
+        parentUsesSize: true,
+      );
       final height = child.size.height;
       heights.add(height);
-      final motion = motions[index];
       final weight =
           math.max(0, 1 - motion.depth) * motion.presence.clamp(.001, 1);
       weights += weight;
@@ -322,6 +330,7 @@ class _RenderToastLayout extends RenderBox
       final motion = motions[i];
       final depth = motion.depth;
       final presence = motion.presence;
+      final width = math.min(motion.maxWidth, room);
       final covered = math.min(depth, 1) * (1 - spread);
       final height = heights[i] + (front - heights[i]) * covered;
       if (covered > 0) {
@@ -340,7 +349,7 @@ class _RenderToastLayout extends RenderBox
       (child.parentData! as _ToastParentData)
         ..scale = 1 - .04 * depth * (1 - spread)
         ..offset = Offset(
-          (size.width - width + insets.left - insets.right) / 2,
+          insets.left + (room - width) * (1 + _config.align) / 2,
           _config.top
               ? insets.top + edge
               : size.height - insets.bottom - height - edge,

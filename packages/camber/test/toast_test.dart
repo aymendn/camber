@@ -210,7 +210,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    ShapeDecoration decoration() =>
+    // The line is painted in front of the content.
+    ShapeDecoration decoration([int index = 0]) =>
         tester
                 .widget<DecoratedBox>(
                   find
@@ -218,7 +219,7 @@ void main() {
                         of: toasts,
                         matching: find.byType(DecoratedBox),
                       )
-                      .first,
+                      .at(index),
                 )
                 .decoration
             as ShapeDecoration;
@@ -228,7 +229,7 @@ void main() {
       colors.overlay,
     );
     expect(decoration().color, successBg);
-    expect((decoration().shape as CShape).side.style, BorderStyle.solid);
+    expect((decoration(1).shape as CShape).side.style, BorderStyle.solid);
 
     toast.update('Failed', color: .danger, duration: null);
     await tester.pumpAndSettle();

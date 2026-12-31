@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:camber/src/primitives/sheet_motion.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -37,6 +38,28 @@ class CDetent {
 
   @override
   int get hashCode => Object.hash(_kind, _value);
+}
+
+/// Whether any detent measures content height to size the sheet.
+bool detentsMeasure(List<CDetent> detents) =>
+    detents.any((detent) => detent._measures);
+
+/// Tells nested morphing widgets whether an enclosing sheet already springs its
+/// own height when content changes, avoiding dueling height springs.
+class SheetMeasureScope extends InheritedWidget {
+  const new({required this.measures, required super.child, super.key});
+
+  final bool measures;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<SheetMeasureScope>()
+          ?.measures ??
+      false;
+
+  @override
+  bool updateShouldNotify(SheetMeasureScope oldWidget) =>
+      measures != oldWidget.measures;
 }
 
 /// Places a sheet at the bottom of the screen.
@@ -91,7 +114,8 @@ class RenderSheetLayout extends RenderShiftedBox {
     if (old.topGap != value.topGap ||
         old.keyboard != value.keyboard ||
         old.margin != value.margin ||
-        old.maxWidth != value.maxWidth) {
+        old.maxWidth != value.maxWidth ||
+        !listEquals(old.detents, value.detents)) {
       markNeedsLayout();
     }
   }
@@ -127,9 +151,7 @@ class RenderSheetLayout extends RenderShiftedBox {
     }
   }
 
-  double get _height =>
-      _motion.extent.clamp(_motion.extents.first, _motion.extents.last) -
-      _config.margin;
+  double get _height => math.max(0, _motion.layoutExtent - _config.margin);
 
   void _place() {
     (child!.parentData! as BoxParentData).offset = Offset(

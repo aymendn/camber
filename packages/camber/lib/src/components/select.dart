@@ -49,7 +49,7 @@ typedef COptionSearch<T extends Object> = FutureOr<List<COption<T>>> Function(
 @immutable
 class CSelectStyle extends CStyle<CSelectStyle> {
   /// Creates a partial style.
-  const new({this.field, this.menu, this.tag});
+  const new({this.field, this.menu, this.tag, this.sheet, this.searchField});
 
   /// The field that opens the options.
   final CFieldStyle? field;
@@ -60,6 +60,12 @@ class CSelectStyle extends CStyle<CSelectStyle> {
   /// Each choice in the field of a [CSelect.multiple].
   final CPartStyle? tag;
 
+  /// The sheet with the options, on a phone.
+  final CSheetStyle? sheet;
+
+  /// The field to search in.
+  final CFieldStyle? searchField;
+
   @override
   CSelectStyle merge(CSelectStyle closer) => CSelectStyle(
     field: closer.field == null
@@ -67,10 +73,12 @@ class CSelectStyle extends CStyle<CSelectStyle> {
         : field?.merge(closer.field!) ?? closer.field,
     menu: closer.menu == null ? menu : menu?.merge(closer.menu!) ?? closer.menu,
     tag: CPartStyle.merge(tag, closer.tag),
+    sheet: mergeStyle(sheet, closer.sheet),
+    searchField: mergeStyle(searchField, closer.searchField),
   );
 
   @override
-  List<Object?> get props => [field, menu, tag];
+  List<Object?> get props => [field, menu, tag, sheet, searchField];
 }
 
 /// Lets the user choose from many options.
@@ -103,6 +111,10 @@ class CSelect<T extends Object> extends StatefulWidget {
     this.leading,
     this.searchable = false,
     this.onSearch,
+    this.searchFilter,
+    this.searchDebounce = const Duration(milliseconds: 250),
+    this.optionBuilder,
+    this.selectedBuilder,
     this.loading = false,
     this.optionsError,
     this.onRetry,
@@ -113,7 +125,8 @@ class CSelect<T extends Object> extends StatefulWidget {
     this.focusNode,
     this.style,
     super.key,
-  }) : _values = null,
+  }) : maxVisibleTags = null,
+       _values = null,
        _onAllChanged = null,
        _allValidator = null,
        max = null;
@@ -131,12 +144,17 @@ class CSelect<T extends Object> extends StatefulWidget {
     this.leading,
     this.searchable = false,
     this.onSearch,
+    this.searchFilter,
+    this.searchDebounce = const Duration(milliseconds: 250),
+    this.optionBuilder,
+    this.selectedBuilder,
     this.loading = false,
     this.optionsError,
     this.onRetry,
     this.onCleared,
     this.footer,
     this.max,
+    this.maxVisibleTags,
     this.variant = CFieldVariant.surface,
     this.presentation = CPresentation.adaptive,
     this.focusNode,
@@ -193,6 +211,21 @@ class CSelect<T extends Object> extends StatefulWidget {
   /// with a retry button.
   final COptionSearch<T>? onSearch;
 
+  /// Whether an option matches what was typed, when [searchable]. By default,
+  /// its label has to contain it.
+  final bool Function(COption<T> option, String query)? searchFilter;
+
+  /// How long to wait for the next letter before calling [onSearch].
+  final Duration searchDebounce;
+
+  /// Builds an option in the list, in place of its label and description.
+  /// Screen readers still say those.
+  final Widget Function(BuildContext context, COption<T> option)? optionBuilder;
+
+  /// Builds what the field shows for the selected options.
+  final Widget Function(BuildContext context, List<COption<T>> selected)?
+  selectedBuilder;
+
   /// Whether [options] are currently loading. Shows a spinner in the field and
   /// inside the options panel.
   final bool loading;
@@ -211,6 +244,9 @@ class CSelect<T extends Object> extends StatefulWidget {
 
   /// The most options that can be chosen.
   final int? max;
+
+  /// How many selected options to show. The rest becomes a number.
+  final int? maxVisibleTags;
 
   /// How the field sits on the page.
   final CFieldVariant variant;
@@ -290,16 +326,21 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
     if (value != widget.value) widget.onChanged?.call(value);
   }
 
-  Future<void> _open(CMenuStyle style) async {
+  void _untag(T value) =>
+      widget._onAllChanged?.call({...widget._chosen}..remove(value));
+
+  Future<void> _open(CMenuStyle style, CSelectStyle own) async {
     if (!_usesSheet) return _popup.toggle();
     setState(() => _sheetOpen = true);
     final long = widget._searchable || widget.options.length > 8;
     final chosen = await CSheet.show<Set<T>>(
       context,
       detents: long ? const [.fraction(.6), .fraction(1)] : const [.fit],
+      style: own.sheet,
       builder: (context) => _Options(
         selectBox: _selectBox,
         style: style,
+        searchStyle: own.searchField,
         sheet: true,
         found: _found,
         onChosen: widget._multiple
@@ -367,7 +408,7 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
                 LogicalKeyboardKey.arrowDown,
                 LogicalKeyboardKey.arrowUp,
               ])
-                SingleActivator(key): () => _open(menu),
+                SingleActivator(key): () => _open(menu, style),
           },
           child: ListenableBuilder(
             listenable: popup,
@@ -377,13 +418,14 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
               style.tag!,
               wrong: error != null,
               open: popup.isOpen || _sheetOpen,
-              onPressed: () => _open(menu),
+              onPressed: () => _open(menu, style),
             ),
           ),
         ),
         content: (context) => _Options(
           selectBox: _selectBox,
           style: menu,
+          searchStyle: style.searchField,
           sheet: false,
           found: _found,
           onChosen: (values) {
@@ -406,6 +448,9 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
   }) {
     final selected = _selected;
     final tags = widget._multiple && selected.isNotEmpty;
+    final shown = selected.take(widget.maxVisibleTags ?? selected.length);
+    final labels = CLabels.of(context);
+    final rest = selected.length - shown.length;
     final leading =
         (widget._multiple ? null : selected.firstOrNull?.leading) ??
         widget.leading;
@@ -435,17 +480,22 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
                 ?leading,
                 Expanded(
                   child: ExcludeSemantics(
-                    child: tags
+                    child: selected.isNotEmpty && widget.selectedBuilder != null
+                        ? widget.selectedBuilder!(context, selected)
+                        : tags
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Wrap(
                               spacing: 6,
                               runSpacing: 6,
                               children: [
-                                for (final option in selected)
+                                for (final option in shown) _tag(option, tag),
+                                if (rest > 0)
                                   CSurface(
                                     style: tag,
-                                    child: Text(option.label),
+                                    child: Text(
+                                      '+${labels.formatNumber(rest)}',
+                                    ),
                                   ),
                               ],
                             ),
@@ -486,16 +536,38 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
       children: [
         field,
         Padding(
-          padding: const EdgeInsetsDirectional.only(end: 38),
+          padding: beforeEndIcon(context, style.padding!),
           child: FieldAction(
             glyph: Glyph.close,
             label: CLabels.of(context).clear,
-            onPressed: widget.onCleared!,
+            onPressed: widget.onCleared,
           ),
         ),
       ],
     );
   }
+
+  Widget _tag(COption<T> option, CPartStyle style) => CSurface(
+    style: style,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        Flexible(child: Text(option.label)),
+        // For a pointer. With a keyboard or a screen reader, the list is where
+        // options are turned off.
+        if (widget._enabled)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _untag(option.value),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: GlyphIcon(Glyph.close, size: 14),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// The options, in a menu or in a sheet.
@@ -503,6 +575,7 @@ class _Options<T extends Object> extends StatefulWidget {
   const new({
     required this.selectBox,
     required this.style,
+    required this.searchStyle,
     required this.sheet,
     required this.found,
     required this.onChosen,
@@ -511,6 +584,7 @@ class _Options<T extends Object> extends StatefulWidget {
 
   final _SelectBox<T> selectBox;
   final CMenuStyle style;
+  final CFieldStyle? searchStyle;
   final bool sheet;
   final Map<T, COption<T>> found;
   final ValueChanged<Set<T>> onChosen;
@@ -523,6 +597,7 @@ class _Options<T extends Object> extends StatefulWidget {
 class _OptionsState<T extends Object> extends State<_Options<T>> {
   final Map<T, FocusNode> _nodes = {};
   final GlobalKey _chosenKey = GlobalKey();
+  final _searchFocus = FocusNode();
 
   // A sheet doesn't rebuild with the select, so it listens for updates.
   late Set<T> _chosen = {...widget.selectBox.value._chosen};
@@ -554,7 +629,7 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
       final usable = _select.options.where((option) => option.enabled);
       final value =
           _select.options
-              .where((option) => _chosen.contains(option.value))
+              .where((o) => o.enabled && _chosen.contains(o.value))
               .firstOrNull
               ?.value ??
           usable.firstOrNull?.value;
@@ -564,9 +639,7 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
 
   void _selectUpdated() {
     if (!mounted) return;
-    setState(() {
-      if (!widget.sheet) _chosen = {..._select._chosen};
-    });
+    setState(() => _chosen = {..._select._chosen});
   }
 
   @override
@@ -576,7 +649,7 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
       oldWidget.selectBox.removeListener(_selectUpdated);
       widget.selectBox.addListener(_selectUpdated);
     }
-    if (!widget.sheet) _chosen = {..._select._chosen};
+    _chosen = {..._select._chosen};
   }
 
   @override
@@ -584,6 +657,7 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
     widget.selectBox.removeListener(_selectUpdated);
     _waiting?.cancel();
     _typing?.cancel();
+    _searchFocus.dispose();
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -597,6 +671,13 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
     if (_results case final results?) return results;
     final query = _query.trim().toLowerCase();
     if (query.isEmpty || _select.onSearch != null) return _select.options;
+    final filter = _select.searchFilter;
+    if (filter != null) {
+      return [
+        for (final option in _select.options)
+          if (filter(option, _query.trim())) option,
+      ];
+    }
     return [
       for (final option in _select.options)
         if (option.label.toLowerCase().contains(query)) option,
@@ -619,7 +700,7 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
       });
     }
     setState(() => _loading = true);
-    _waiting = Timer(const Duration(milliseconds: 250), () => _find(query));
+    _waiting = Timer(_select.searchDebounce, () => _find(query));
   }
 
   Future<void> _find(String query, {bool notify = true}) async {
@@ -669,6 +750,13 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
 
   /// Jumps to the option that starts with what is typed.
   KeyEventResult _type(FocusNode _, KeyEvent event) {
+    if (_select._searchable &&
+        event is! KeyUpEvent &&
+        event.logicalKey == LogicalKeyboardKey.arrowUp &&
+        (_firstNode?.hasPrimaryFocus ?? false)) {
+      _searchFocus.requestFocus();
+      return KeyEventResult.handled;
+    }
     final character = event.character;
     if (_select._searchable ||
         event is KeyUpEvent ||
@@ -691,18 +779,36 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
     return KeyEventResult.handled;
   }
 
-  Widget _searchField({required bool autofocus}) => CTextField.search(
-    autofocus: autofocus,
-    trailing: (_loading || _select.loading)
-        ? const CSpinner(size: CSize.sm)
-        : null,
-    onChanged: _queryChanged,
-    onSubmitted: (_) {
-      final first = _options.where((option) => option.enabled).firstOrNull;
-      if (first != null && _query.isNotEmpty && !_loading && !_searchError) {
-        _press(first.value);
-      }
+  /// The options that can be focused, from top to bottom.
+  FocusNode? get _firstNode {
+    for (final option in _searchError ? <COption<T>>[] : _options) {
+      final node = _nodes[option.value];
+      if (node != null && node.canRequestFocus) return node;
+    }
+    return null;
+  }
+
+  Widget _searchField({required bool autofocus}) => CallbackShortcuts(
+    // Straight to the options, not to the button that clears the text.
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+          _firstNode?.requestFocus(),
     },
+    child: CTextField.search(
+      autofocus: autofocus,
+      focusNode: _searchFocus,
+      style: widget.searchStyle,
+      trailing: (_loading || _select.loading)
+          ? const CSpinner(size: CSize.sm)
+          : null,
+      onChanged: _queryChanged,
+      onSubmitted: (_) {
+        final first = _options.where((option) => option.enabled).firstOrNull;
+        if (first != null && _query.isNotEmpty && !_loading && !_searchError) {
+          _press(first.value);
+        }
+      },
+    ),
   );
 
   List<Widget> _rows(BuildContext context) {
@@ -791,6 +897,7 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
             selected: _chosen.contains(option.value),
             exclusive: !_select._multiple,
             onPressed: () => _press(option.value),
+            child: _select.optionBuilder?.call(context, option),
           ),
         ),
       ?_select.footer,
@@ -844,9 +951,14 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
         child: CallbackShortcuts(
           bindings: menuKeys,
           child: Builder(
-            builder: (context) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _rows(context),
+            builder: (context) => Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _type,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _rows(context),
+              ),
             ),
           ),
         ),

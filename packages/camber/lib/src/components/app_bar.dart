@@ -7,7 +7,13 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CAppBarStyle extends CStyle<CAppBarStyle> {
   /// Creates a partial style.
-  const new({this.background, this.foreground, this.title, this.largeTitle});
+  const new({
+    this.background,
+    this.foreground,
+    this.title,
+    this.largeTitle,
+    this.description,
+  });
 
   /// The fill, made translucent over scrolling content.
   final CColor? background;
@@ -21,16 +27,26 @@ class CAppBarStyle extends CStyle<CAppBarStyle> {
   /// The font of the open title.
   final TextStyle? largeTitle;
 
+  /// The font of the line below the title.
+  final TextStyle? description;
+
   @override
   CAppBarStyle merge(CAppBarStyle closer) => CAppBarStyle(
     background: closer.background ?? background,
     foreground: closer.foreground ?? foreground,
     title: title?.merge(closer.title) ?? closer.title,
     largeTitle: largeTitle?.merge(closer.largeTitle) ?? closer.largeTitle,
+    description: description?.merge(closer.description) ?? closer.description,
   );
 
   @override
-  List<Object?> get props => [background, foreground, title, largeTitle];
+  List<Object?> get props => [
+    background,
+    foreground,
+    title,
+    largeTitle,
+    description,
+  ];
 }
 
 /// How large the title of a [CAppBar] starts out.
@@ -67,8 +83,11 @@ class CAppBar extends StatelessWidget {
   /// Creates a bar.
   const new(
     String this.title, {
+    this.description,
     this.leading,
+    this.onBack,
     this.actions = const [],
+    this.actionsSpacing = 0,
     this.size = CTitleSize.auto,
     this.bottom,
     this.cover,
@@ -81,8 +100,11 @@ class CAppBar extends StatelessWidget {
   /// Creates a bar with any widget as the title, such as a logo.
   const new custom({
     required Widget this.child,
+    this.description,
     this.leading,
+    this.onBack,
     this.actions = const [],
+    this.actionsSpacing = 0,
     this.size = CTitleSize.compact,
     this.bottom,
     this.cover,
@@ -97,8 +119,11 @@ class CAppBar extends StatelessWidget {
   /// Inside of a `CScaffold`, use the default constructor instead.
   const new sliver(
     String this.title, {
+    this.description,
     this.leading,
+    this.onBack,
     this.actions = const [],
+    this.actionsSpacing = 0,
     this.cover,
     this.coverHeight = 280,
     this.style,
@@ -114,11 +139,21 @@ class CAppBar extends StatelessWidget {
   /// Replaces [title] with any widget.
   final Widget? child;
 
+  /// A short line below the title.
+  final String? description;
+
   /// Replaces the automatic back button. Use [SizedBox.shrink] to hide it.
   final Widget? leading;
 
+  /// Called by the back button instead of closing the page. The button is
+  /// there even if there is no page to go back to.
+  final VoidCallback? onBack;
+
   /// Controls at the end of the bar.
   final List<Widget> actions;
+
+  /// The space between [actions].
+  final double actionsSpacing;
 
   /// How large the title starts out.
   final CTitleSize size;
@@ -149,6 +184,6 @@ class CAppBar extends StatelessWidget {
       large: _sliver || cover != null || size == CTitleSize.large,
     );
     if (_sliver) return SliverPersistentHeader(pinned: true, delegate: header);
-    return header.build(context, 0, false);
+    return header.standalone(context);
   }
 }

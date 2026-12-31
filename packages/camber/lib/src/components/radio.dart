@@ -1,6 +1,5 @@
 import 'package:camber/src/components/form.dart';
 import 'package:camber/src/foundation/color.dart';
-import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/option.dart';
@@ -70,6 +69,7 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
     this.error,
     this.validator,
     this.color,
+    this.axis = Axis.vertical,
     this.style,
     super.key,
   }) : _child = null;
@@ -87,7 +87,8 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
     this.color,
     this.style,
     super.key,
-  }) : options = const [];
+  }) : options = const [],
+       axis = Axis.vertical;
 
   final Widget? _child;
 
@@ -114,6 +115,10 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
 
   /// The circle of the chosen option. The accent by default.
   final CColor? color;
+
+  /// Whether the options are below or next to each other. Next to each other,
+  /// they go on in the next line when there is no more room.
+  final Axis axis;
 
   /// Changes the look of this group only.
   final CRadioGroupStyle? style;
@@ -164,34 +169,43 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
     final theme = CTheme.of(context);
     final normalStyle = _resolveStyle(theme, wrong: false);
     final errorStyle = _resolveStyle(theme, wrong: true);
-    final normalBorder =
-        normalStyle.circle!.border?.resolve(theme.colors) ?? BorderSide.none;
-    final errorBorder =
-        errorStyle.circle!.border?.resolve(theme.colors) ?? BorderSide.none;
+    final radios = [
+      for (final option in options)
+        CRadio<T>(
+          key: ValueKey(option.value),
+          value: option.value,
+          leading: option.leading,
+          label: option.label,
+          description: option.description,
+          enabled: option.enabled,
+        ),
+    ];
     final frame = Semantics(
       label: label,
       explicitChildNodes: true,
       child: CFieldFrame(
+        enabled: onChanged != null,
         label: label,
         description: description,
         error: error,
         child:
             _child ??
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: normalStyle.gap!,
-              children: [
-                for (final option in options)
-                  CRadio<T>(
-                    key: ValueKey(option.value),
-                    value: option.value,
-                    label: option.label,
-                    description: option.description,
-                    enabled: option.enabled,
-                  ),
-              ],
-            ),
+            (axis == Axis.horizontal
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: Wrap(
+                      spacing: 20,
+                      runSpacing: normalStyle.gap!,
+                      children: radios,
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: normalStyle.gap!,
+                    children: radios,
+                  )),
       ),
     );
     return RadioGroup<T>(
@@ -207,29 +221,17 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
         target: error == null ? 0 : 1,
         spring: CSpring.move,
         builder: (context, wrong, child) {
-          final t = wrong.clamp(0.0, 1.0);
-          final style = t <= 0
-              ? normalStyle
-              : t >= 1
-              ? errorStyle
-              : CRadioGroupStyle(
-                  circle: CPartStyle.merge(
-                    normalStyle.circle,
-                    CPartStyle(
-                      border: CBorder(
-                        CColor.from(
-                          CLook.fade(normalBorder.color, errorBorder.color, t),
-                        ),
-                        width:
-                            normalBorder.width +
-                            (errorBorder.width - normalBorder.width) * t,
-                      ),
-                    ),
-                  ),
-                  dot: normalStyle.dot,
-                  label: normalStyle.label,
-                  gap: normalStyle.gap,
-                );
+          final style = CRadioGroupStyle(
+            circle: blendBoxes(
+              normalStyle.circle!,
+              errorStyle.circle!,
+              wrong.clamp(0, 1),
+              theme,
+            ),
+            dot: normalStyle.dot,
+            label: normalStyle.label,
+            gap: normalStyle.gap,
+          );
           return _Group(
             enabled: onChanged != null,
             style: style,
@@ -261,6 +263,7 @@ class CRadio<T extends Object> extends StatefulWidget {
   /// Creates an option.
   const new({
     required this.value,
+    this.leading,
     this.label,
     this.description,
     this.enabled = true,
@@ -275,13 +278,17 @@ class CRadio<T extends Object> extends StatefulWidget {
     this.enabled = true,
     this.focusNode,
     super.key,
-  }) : label = null,
+  }) : leading = null,
+       label = null,
        description = null;
 
   final Widget? _child;
 
   /// What this option stands for.
   final T value;
+
+  /// An icon or avatar before the label.
+  final Widget? leading;
 
   /// Shown next to the circle. Pressing it also selects the option.
   final String? label;
@@ -320,7 +327,10 @@ class _CRadioState<T extends Object> extends State<CRadio<T>> {
     final size = style.circle!.size!.shortestSide;
 
     return Opacity(
-      opacity: enabled ? 1 : CTheme.of(context).disabledOpacity,
+      // The group fades as a whole.
+      opacity: widget.enabled || !group.enabled
+          ? 1
+          : CTheme.of(context).disabledOpacity,
       child: MergeSemantics(
         child: RawRadio<T>(
           value: widget.value,
@@ -334,6 +344,7 @@ class _CRadioState<T extends Object> extends State<CRadio<T>> {
             double when(WidgetState value) =>
                 state.states.contains(value) ? 1 : 0;
             return ControlRow(
+              leading: widget.leading,
               label: widget.label,
               labelStyle: style.label,
               description: widget.description,
@@ -360,7 +371,10 @@ class _CRadioState<T extends Object> extends State<CRadio<T>> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color:
-                                    style.dot?.of(context) ??
+                                    (style.dot == CColor.auto
+                                            ? null
+                                            : style.dot)
+                                        ?.of(context) ??
                                     IconTheme.of(context).color,
                               ),
                             ),

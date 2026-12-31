@@ -286,4 +286,49 @@ void main() {
     expect(find.text('chip'), findsNothing);
     expect(tester.getTopLeft(find.text('next')).dx, 0);
   });
+
+  testWidgets('a dialog moves like the theme around its button', (
+    tester,
+  ) async {
+    late BuildContext inner;
+    await pumpPage(
+      tester,
+      CTheme(
+        data: const CThemeData(motion: CMotion.none),
+        child: Builder(
+          builder: (context) {
+            inner = context;
+            return const SizedBox.expand();
+          },
+        ),
+      ),
+    );
+    CDialog.show<void>(
+      inner,
+      transition: CTransition.zoom,
+      builder: (_) => const CDialog(title: 'Hi'),
+    ).ignore();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    final route = ModalRoute.of(tester.element(find.text('Hi')))!;
+    expect(route.animation!.value, 1);
+  });
+
+  testWidgets('CMotion.none stops everything that loops', (tester) async {
+    await pumpPage(
+      tester,
+      theme: const CThemeData(motion: CMotion.none),
+      Column(
+        children: [
+          for (final variant in CSpinnerVariant.values)
+            CSpinner(variant: variant),
+          const CProgress(value: null),
+          const CProgress.circle(value: null),
+          for (final effect in CSkeletonEffect.values)
+            CSkeleton(height: 10, style: CSkeletonStyle(effect: effect)),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+  });
 }

@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:camber/src/components/skeleton.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
@@ -71,6 +74,7 @@ class CImage extends StatelessWidget {
     this.height,
     this.aspectRatio,
     this.fit = BoxFit.cover,
+    this.gaplessPlayback = false,
     this.radius,
     this.heroTag,
     this.onPressed,
@@ -80,6 +84,65 @@ class CImage extends StatelessWidget {
     this.style,
     super.key,
   });
+
+  /// A picture from the internet.
+  new network(
+    String url, {
+    Map<String, String>? headers,
+    double scale = 1,
+    this.width,
+    this.height,
+    this.aspectRatio,
+    this.fit = BoxFit.cover,
+    this.gaplessPlayback = false,
+    this.radius,
+    this.heroTag,
+    this.onPressed,
+    this.skeleton,
+    this.fallback,
+    this.semanticLabel,
+    this.style,
+    super.key,
+  }) : image = NetworkImage(url, headers: headers, scale: scale);
+
+  /// A picture that comes with the app.
+  new asset(
+    String name, {
+    AssetBundle? bundle,
+    String? package,
+    this.width,
+    this.height,
+    this.aspectRatio,
+    this.fit = BoxFit.cover,
+    this.gaplessPlayback = false,
+    this.radius,
+    this.heroTag,
+    this.onPressed,
+    this.skeleton,
+    this.fallback,
+    this.semanticLabel,
+    this.style,
+    super.key,
+  }) : image = AssetImage(name, bundle: bundle, package: package);
+
+  /// A picture from bytes, such as one that was just taken.
+  new memory(
+    Uint8List bytes, {
+    double scale = 1,
+    this.width,
+    this.height,
+    this.aspectRatio,
+    this.fit = BoxFit.cover,
+    this.gaplessPlayback = false,
+    this.radius,
+    this.heroTag,
+    this.onPressed,
+    this.skeleton,
+    this.fallback,
+    this.semanticLabel,
+    this.style,
+    super.key,
+  }) : image = MemoryImage(bytes, scale: scale);
 
   /// The picture to display, or null to show [fallback].
   final ImageProvider? image;
@@ -95,6 +158,9 @@ class CImage extends StatelessWidget {
 
   /// How the picture fills its box.
   final BoxFit fit;
+
+  /// Whether to keep the old picture until a new one is there.
+  final bool gaplessPlayback;
 
   /// Overrides the corners in [style].
   final CRadius? radius;
@@ -152,9 +218,9 @@ class CImage extends StatelessWidget {
             final boxWidth = constraints.hasBoundedWidth
                 ? constraints.maxWidth
                 : (width ?? 120.0);
-            final boxHeight = constraints.hasBoundedHeight
+            final boxHeight = constraints.hasTightHeight
                 ? constraints.maxHeight
-                : (height ?? 120.0);
+                : math.min(height ?? 120.0, constraints.maxHeight);
             final fallbackWidget = SizedBox(
               width: boxWidth,
               height: boxHeight,
@@ -174,10 +240,16 @@ class CImage extends StatelessWidget {
                     child: SizedBox.expand(),
                   ),
             );
+            // With room to spare, a picture is as high as it is.
+            final free =
+                !constraints.hasTightHeight &&
+                height == null &&
+                aspectRatio == null;
             return Image(
               image: provider,
               width: boxWidth,
-              height: boxHeight,
+              height: free ? null : boxHeight,
+              gaplessPlayback: gaplessPlayback,
               fit: fit,
               excludeFromSemantics: true,
               errorBuilder: (_, _, _) => fallbackWidget,
@@ -230,11 +302,12 @@ class CImage extends StatelessWidget {
         child: content(CPressState.idle),
       );
     }
-    if (width != null || height != null) {
-      result = SizedBox(width: width, height: height, child: result);
-    }
     if (aspectRatio case final ratio?) {
       result = AspectRatio(aspectRatio: ratio, child: result);
+    }
+    // Outside, so that one of them is enough next to the ratio.
+    if (width != null || height != null) {
+      result = SizedBox(width: width, height: height, child: result);
     }
     return result;
   }

@@ -114,6 +114,9 @@ class CPopup extends StatefulWidget {
     this.matchWidth = false,
     this.bindings = const {},
     this.takesFocus = true,
+    this.consumeOutsideTaps = true,
+    this.onOpen,
+    this.onClose,
     super.key,
   });
 
@@ -153,6 +156,16 @@ class CPopup extends StatefulWidget {
   /// Whether the keyboard focus moves into the panel. Turn it off for
   /// suggestions below a text field.
   final bool takesFocus;
+
+  /// Whether a tap elsewhere only closes the panel. Otherwise it also reaches
+  /// what is there.
+  final bool consumeOutsideTaps;
+
+  /// Called when it opens.
+  final VoidCallback? onOpen;
+
+  /// Called when it starts to close.
+  final VoidCallback? onClose;
 
   @override
   State<CPopup> createState() => _PopupState();
@@ -224,6 +237,7 @@ class _PopupState extends State<CPopup> with SingleTickerProviderStateMixin {
     _controller._update(isOpen: true);
     _portal.show();
     _progress.springTo(context, 1, spring: _spring);
+    if (!wasOpen) widget.onOpen?.call();
     // The panel isn't there yet. By then it may have focused something itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isOpen && widget.takesFocus && !_scope.hasFocus) {
@@ -244,6 +258,7 @@ class _PopupState extends State<CPopup> with SingleTickerProviderStateMixin {
     }
     _previousFocus = null;
     setState(() => _controller._update(isOpen: false));
+    widget.onClose?.call();
     _progress.springTo(
       context,
       0,
@@ -310,7 +325,8 @@ class _PopupState extends State<CPopup> with SingleTickerProviderStateMixin {
       panel = TapRegion(
         groupId: group,
         onTapOutside: group == this && _isOpen ? _tapOutside : null,
-        consumeOutsideTaps: group == this && _isOpen,
+        consumeOutsideTaps:
+            group == this && _isOpen && widget.consumeOutsideTaps,
         child: panel,
       );
     }
@@ -381,9 +397,13 @@ class _PopupScope extends InheritedWidget {
   final fits = length <= (after ? behind : before);
   final goesAfter = fits || behind == before ? after : behind > before;
   // The keyboard may cover the anchor. The panel stays above both.
-  final main = goesAfter
-      ? anchorEnd + gap
-      : math.min(anchorStart - gap, areaEnd) - length;
+  // Better on top of the anchor than off the screen.
+  final main =
+      (goesAfter
+              ? anchorEnd + gap
+              : math.min(anchorStart - gap, areaEnd) - length)
+          .clamp(areaStart, math.max(areaStart, areaEnd - length))
+          .toDouble();
 
   double cross(double start, double end, double length, double lo, double hi) {
     final wanted = switch (align) {

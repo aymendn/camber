@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:camber/src/components/button.dart';
+import 'package:camber/src/components/step_flow.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
@@ -53,6 +54,7 @@ class CSheetStyle extends CStyle<CSheetStyle> {
     this.barrier,
     this.margin,
     this.maxWidth,
+    this.variants,
   });
 
   /// The sheet itself. Its padding goes around the content of a [CSheet].
@@ -76,6 +78,9 @@ class CSheetStyle extends CStyle<CSheetStyle> {
   /// The width on large screens.
   final double? maxWidth;
 
+  /// More changes for one variant.
+  final Map<CSheetVariant, CSheetStyle>? variants;
+
   @override
   CSheetStyle merge(CSheetStyle closer) => CSheetStyle(
     panel: CPartStyle.merge(panel, closer.panel),
@@ -85,7 +90,14 @@ class CSheetStyle extends CStyle<CSheetStyle> {
     barrier: closer.barrier ?? barrier,
     margin: closer.margin ?? margin,
     maxWidth: closer.maxWidth ?? maxWidth,
+    variants: mergeStyles(variants, closer.variants),
   );
+
+  @override
+  CSheetStyle select(List<Enum> when) {
+    final part = when.isEmpty ? null : variants?[when.first];
+    return part == null ? this : merge(part);
+  }
 
   @override
   List<Object?> get props => [
@@ -96,6 +108,7 @@ class CSheetStyle extends CStyle<CSheetStyle> {
     barrier,
     margin,
     maxWidth,
+    variants,
   ];
 }
 
@@ -115,6 +128,7 @@ class CSheetStyle extends CStyle<CSheetStyle> {
 /// ```
 class CSheetController extends ChangeNotifier {
   SheetMotion? _motion;
+  CSheetRoute<dynamic>? _route;
 
   /// The controller of the sheet around [context].
   ///
@@ -142,25 +156,33 @@ class CSheetController extends ChangeNotifier {
   void animateTo(int detent) {
     final motion = _motion;
     assert(motion != null, 'This controller is not attached to a sheet.');
-    motion?.settle(detent);
+    final last = (_route?.detents.length ?? 1) - 1;
+    motion?.settle(detent.clamp(0, last));
   }
+
+  /// Closes the sheet, unless a [PopScope] in it keeps it open.
+  void close() => _route?.close();
 
   @override
   void dispose() {
     // The page that owns it may be gone before the sheet has closed.
     _motion?.removeListener(notifyListeners);
     _motion = null;
+    _route = null;
     super.dispose();
   }
 
-  void _attach(SheetMotion motion) {
+  void _attach(SheetMotion motion, CSheetRoute<dynamic> route) {
+    _route = route;
     _motion?.removeListener(notifyListeners);
     _motion = motion..addListener(notifyListeners);
   }
 
   void _detach(SheetMotion motion) {
     motion.removeListener(notifyListeners);
-    if (_motion == motion) _motion = null;
+    if (_motion != motion) return;
+    _motion = null;
+    _route = null;
   }
 }
 
@@ -187,6 +209,7 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
     this.onDetentChanged,
     this.style,
     this.capturedThemes,
+    this.motion,
     super.settings,
   }) : grabber = grabber ?? draggable,
        assert(detents.isNotEmpty, 'A sheet needs at least one detent.'),
@@ -215,6 +238,7 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
 
   /// Whether the user can close the sheet: by dragging it down, tapping outside
   /// or going back. [Navigator.pop] always works.
+  @override
   final bool dismissible;
 
   /// Whether the user can drag the sheet.
@@ -236,6 +260,10 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
   /// The themes to use inside, from [InheritedTheme.capture].
   final CapturedThemes? capturedThemes;
 
+  /// How the sheet moves. [CSheet.show] passes the motion of the theme at its
+  /// context. Null uses the one around the navigator.
+  final CMotion? motion;
+
   CHaptics _haptics = CHaptics.auto;
   late final SheetMotion _motion;
   late final CSheetController _controller =
@@ -256,10 +284,6 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
   Duration get transitionDuration => const Duration(milliseconds: 250);
 
   @override
-  RoutePopDisposition get popDisposition =>
-      dismissible ? super.popDisposition : RoutePopDisposition.doNotPop;
-
-  @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) =>
       nextRoute is CSheetRoute;
 
@@ -275,14 +299,14 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
       dismissible: dismissible,
       draggable: draggable,
       still: MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false,
-      spring: CSpring.move.resolve(motionOf(navigator!.context)),
+      spring: CSpring.move.resolve(motion ?? motionOf(navigator!.context)),
       onDetentChanged: (index) {
         _haptics.play(CHaptic.selection);
         onDetentChanged?.call(index);
       },
       onDismiss: _dismiss,
     );
-    _controller._attach(_motion);
+    _controller._attach(_motion, this);
     super.install();
   }
 
@@ -320,7 +344,7 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
   @override
   Widget buildModalBarrier() => barrier == CSheetBarrier.none
       ? const SizedBox.shrink()
-      : _themed(_Barrier(route: this));
+      : guardBarrier(_themed(_Barrier(route: this)));
 
   @override
   Widget buildPage(
@@ -421,12 +445,13 @@ CSheetStyle _resolveStyle(BuildContext context, CSheetRoute<dynamic> route) {
         hovered: .new(background: CColor.foreground.withOpacity(.42)),
       ),
       title: theme.text.lg.medium,
-      description: theme.text.base,
+      description: theme.text.base.copyWith(color: theme.colors.muted),
       barrier: blur ? CColor.backdrop.withOpacity(.4) : CColor.backdrop,
       margin: 12,
       maxWidth: 560,
     ),
     route.style,
+    [route.variant],
   );
 }
 
@@ -493,7 +518,10 @@ class _SurfaceState extends State<_Surface> {
   late final Widget _content = PrimaryScrollController(
     controller: _scroll,
     automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-    child: Builder(builder: _route.builder),
+    child: SheetMeasureScope(
+      measures: detentsMeasure(_route.detents),
+      child: Builder(builder: _route.builder),
+    ),
   );
 
   @override
@@ -540,9 +568,9 @@ class _SurfaceState extends State<_Surface> {
                       SheetDragRecognizer.new,
                       (recognizer) => recognizer
                         ..onUpdate = ((details) =>
-                            _motion.dragBy(-details.primaryDelta!))
+                            _motion.dragBy(-(details.primaryDelta ?? 0)))
                         ..onEnd = ((details) =>
-                            _motion.endDrag(-details.primaryVelocity!))
+                            _motion.endDrag(-(details.primaryVelocity ?? 0)))
                         ..onCancel = () => _motion.endDrag(0),
                     ),
             },
@@ -665,6 +693,23 @@ class CSheet extends StatelessWidget {
     super.key,
   }) : assert(child != null || !childScrolls, 'There is no child to scroll.');
 
+  /// Switches between complete sheets on the same route.
+  ///
+  /// Change [step] to move forward or back. Pages retain their state by
+  /// default. Use stable positions in [pages] for the lifetime of the route.
+  static Widget pages({
+    required int step,
+    required List<CSheet> pages,
+    bool keepAlive = true,
+    Key? key,
+  }) => CStepFlow(
+    key: key,
+    step: step,
+    keepAlive: keepAlive,
+    alignment: Alignment.bottomCenter,
+    children: pages,
+  );
+
   /// Opens a sheet and returns what it is popped with.
   ///
   /// It uses the theme at [context], including the parts of it that a [CTheme]
@@ -682,10 +727,11 @@ class CSheet extends StatelessWidget {
     bool? grabber,
     CSheetController? controller,
     ValueChanged<int>? onDetentChanged,
+    bool useRootNavigator = true,
     CSheetStyle? style,
     RouteSettings? routeSettings,
   }) {
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
     return navigator.push(
       CSheetRoute<T>(
         builder: builder,
@@ -699,6 +745,7 @@ class CSheet extends StatelessWidget {
         sheetController: controller,
         onDetentChanged: onDetentChanged,
         style: style,
+        motion: motionOf(context),
         capturedThemes: InheritedTheme.capture(
           from: context,
           to: navigator.context,
@@ -739,6 +786,7 @@ class CSheet extends StatelessWidget {
     bool dismissible = true,
     bool draggable = true,
     bool? grabber,
+    bool useRootNavigator = true,
     CSheetStyle? style,
     RouteSettings? routeSettings,
   }) async {
@@ -749,6 +797,7 @@ class CSheet extends StatelessWidget {
       dismissible: dismissible,
       draggable: draggable,
       grabber: grabber,
+      useRootNavigator: useRootNavigator,
       style: style,
       routeSettings: routeSettings,
       builder: (context) => AsyncModal<bool>(
@@ -807,6 +856,7 @@ class CSheet extends StatelessWidget {
     bool dismissible = true,
     bool draggable = true,
     bool? grabber,
+    bool useRootNavigator = true,
     CSheetStyle? style,
     RouteSettings? routeSettings,
   }) => show<void>(
@@ -816,6 +866,7 @@ class CSheet extends StatelessWidget {
     dismissible: dismissible,
     draggable: draggable,
     grabber: grabber,
+    useRootNavigator: useRootNavigator,
     style: style,
     routeSettings: routeSettings,
     builder: (context) => AsyncModal<void>(
@@ -988,7 +1039,6 @@ class CSheet extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, CSheetStyle style) {
-    final colors = context.colors;
     final leading = this.leading;
     final title = this.title;
     final description = this.description;
@@ -1015,7 +1065,7 @@ class CSheet extends StatelessWidget {
             padding: EdgeInsets.only(top: title == null ? 0 : 6),
             child: Text(
               description,
-              style: style.description!.copyWith(color: colors.muted),
+              style: style.description,
               textAlign: align,
             ),
           ),
@@ -1042,7 +1092,7 @@ class CSheet extends StatelessWidget {
         iconSize: 18,
         foreground: .muted,
       ),
-      onPressed: () => Navigator.pop(context),
+      onPressed: () => closeModal(context),
     );
     return withHeader(
       Row(

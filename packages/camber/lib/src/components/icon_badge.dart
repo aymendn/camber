@@ -71,8 +71,13 @@ class CIconBadgeStyle extends CStyle<CIconBadgeStyle> {
   @override
   CIconBadgeStyle select(List<Enum> when) {
     var result = this;
-    for (final part in [sizes?[when[0]], variants?[when[1]]]) {
-      if (part != null) result = result._merge(part.select(when));
+    for (final part in [
+      sizes?[when.whereType<CSize>().firstOrNull],
+      variants?[when.whereType<CVariant>().firstOrNull],
+    ]) {
+      if (part != null) {
+        result = result._merge(part.select(when), repaints: part.color != null);
+      }
     }
     return result;
   }
@@ -137,7 +142,11 @@ class CIconBadge extends StatelessWidget {
       CSize.lg => (56.0, 28.0, CRadius.lg),
     };
     final style = theme.style(
-      CIconBadgeStyle(size: extent, iconSize: iconSize, radius: radius),
+      CIconBadgeStyle(
+        size: theme.scaled(extent),
+        iconSize: iconSize,
+        radius: radius,
+      ),
       this.style,
       [size, variant],
       CIconBadgeStyle(color: color),

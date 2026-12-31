@@ -364,6 +364,50 @@ void main() {
     expect(sheet.height, peek + 200);
   });
 
+  testWidgets('pages resize immediately and keep actions at the bottom', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final step = ValueNotifier(0);
+    addTearDown(step.dispose);
+    unawaited(
+      open<void>(
+        builder: (_) => ValueListenableBuilder(
+          valueListenable: step,
+          builder: (_, value, _) => CSheet.pages(
+            step: value,
+            pages: const [
+              CSheet(
+                title: 'Details',
+                actions: [SizedBox(height: 64), Text('Next')],
+                child: SizedBox(height: 240),
+              ),
+              CSheet(actions: [Text('Done')]),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final tall = sheet.height;
+    final bottom = tester.getBottomLeft(find.text('Next')).dy;
+    for (final page in [1, 0]) {
+      final before = sheet.height;
+      step.value = page;
+      await tester.pump();
+      await tester.pump();
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(sheet.height, page == 1 ? lessThan(before) : greaterThan(before));
+      final action = find.text(page == 1 ? 'Done' : 'Next');
+      expect(tester.getBottomLeft(action).dy, closeTo(bottom, .1));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(action).dy, closeTo(bottom, .1));
+    }
+    expect(sheet.height, closeTo(tall, .1));
+  });
+
   testWidgets('springs to a new height when its content changes', (
     tester,
   ) async {

@@ -43,7 +43,10 @@ class _SignUpPageState extends State<SignUpPage> {
           label: 'Email',
           placeholder: 'you@example.com',
           keyboardType: TextInputType.emailAddress,
-          validator: CValidators.email(),
+          validator: CValidators.all([
+            CValidators.required(),
+            CValidators.email(),
+          ]),
         ),
         CSelect(
           label: 'Country',

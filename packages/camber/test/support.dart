@@ -42,3 +42,22 @@ Future<void> pumpPage(
     ),
   );
 }
+
+/// Keeps a value, the way a page does.
+class Held<T> extends StatefulWidget {
+  const new(this.initial, this.builder, {super.key});
+
+  final T initial;
+  final Widget Function(T value, ValueChanged<T> set) builder;
+
+  @override
+  State<Held<T>> createState() => _HeldState<T>();
+}
+
+class _HeldState<T> extends State<Held<T>> {
+  late T value = widget.initial;
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(value, (next) => setState(() => value = next));
+}

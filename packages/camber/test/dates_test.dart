@@ -104,7 +104,7 @@ void main() {
     expect(picked, (start: DateTime(2024, 2, 14), end: DateTime(2024, 2, 21)));
   });
 
-  testWidgets('one tab stop, localized week edges and leap day', (
+  testWidgets('one tab stop for the days, localized week edges and leap day', (
     tester,
   ) async {
     final picks = <DateTime>[];
@@ -127,6 +127,10 @@ void main() {
       ),
     );
     for (final key in <LogicalKeyboardKey>[
+      // Past the title and the two arrows.
+      .tab,
+      .tab,
+      .tab,
       .tab,
       .pageDown,
       .enter,

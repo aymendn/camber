@@ -52,13 +52,16 @@ class COtpField extends StatefulWidget {
     this.length = 6,
     this.groupLength,
     this.controller,
+    this.initialValue,
     this.focusNode,
     this.label,
     this.description,
     this.error,
     this.validator,
     this.variant = CFieldVariant.surface,
+    this.semanticLabel,
     this.enabled = true,
+    this.readOnly = false,
     this.autofocus = false,
     this.obscureText = false,
     this.digitsOnly = true,
@@ -66,7 +69,15 @@ class COtpField extends StatefulWidget {
     this.onCompleted,
     this.style,
     super.key,
-  }) : assert(length > 0, 'A code needs at least one character.');
+  }) : assert(length > 0, 'A code needs at least one character.'),
+       assert(
+         groupLength == null || groupLength > 0,
+         'A group needs at least one character.',
+       ),
+       assert(
+         controller == null || initialValue == null,
+         'Put the initial code in the controller.',
+       );
 
   /// How many characters the code has.
   final int length;
@@ -80,6 +91,9 @@ class COtpField extends StatefulWidget {
 
   /// Controls the keyboard focus.
   final FocusNode? focusNode;
+
+  /// The code to start with, without a [controller].
+  final String? initialValue;
 
   /// Shown above the field.
   final String? label;
@@ -98,6 +112,12 @@ class COtpField extends StatefulWidget {
 
   /// Whether the field can be used.
   final bool enabled;
+
+  /// Whether the code can only be read and copied.
+  final bool readOnly;
+
+  /// Names the field for screen readers. By default, they read the [label].
+  final String? semanticLabel;
 
   /// Whether to take focus when first shown.
   final bool autofocus;
@@ -130,15 +150,25 @@ class _COtpFieldState extends State<COtpField> {
   FocusNode? _ownFocusNode;
   String _last = '';
 
+  /// What [CFormController.reset] goes back to.
+  String _initial = '';
+
+  /// Whether the whole code is selected, to copy or replace it.
+  bool _all = false;
+
+  /// Where the menu was asked for.
+  Offset? _menuAt;
+
   TextEditingController get _controller =>
-      widget.controller ?? (_ownController ??= TextEditingController());
+      widget.controller ??
+      (_ownController ??= TextEditingController(text: widget.initialValue));
   FocusNode get _focusNode =>
       widget.focusNode ?? (_ownFocusNode ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
-    _last = _controller.text;
+    _last = _initial = _controller.text;
     _controller.addListener(_edited);
     _focusNode.addListener(_focusChanged);
   }
@@ -175,7 +205,7 @@ class _COtpFieldState extends State<COtpField> {
   void _restartBlink() {
     _blink?.cancel();
     _caretShown.value = true;
-    if (!_focusNode.hasFocus || MediaQuery.disableAnimationsOf(context)) return;
+    if (!_focusNode.hasFocus || stillOf(context)) return;
     _blink = Timer.periodic(
       const Duration(milliseconds: 500),
       (_) => _caretShown.value = !_caretShown.value,
@@ -185,8 +215,13 @@ class _COtpFieldState extends State<COtpField> {
   void _edited() {
     final value = _controller.value;
     final end = TextSelection.collapsed(offset: value.text.length);
-    // Always edits the end, because that is where the caret is shown.
-    if (value.selection.isValid && value.selection != end) {
+    final all =
+        !value.selection.isCollapsed &&
+        value.selection.start == 0 &&
+        value.selection.end == value.text.length;
+    if (all != _all) setState(() => _all = all);
+    // Otherwise it edits the end, because that is where the caret is shown.
+    if (value.selection.isValid && !all && value.selection != end) {
       _controller.selection = end;
       return;
     }
@@ -201,7 +236,8 @@ class _COtpFieldState extends State<COtpField> {
     if (code.length == widget.length) widget.onCompleted?.call(code);
   }
 
-  void _showMenu() {
+  void _showMenu(Offset at) {
+    _menuAt = at;
     _focusNode.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _editable.currentState?.showToolbar(),
@@ -209,18 +245,14 @@ class _COtpFieldState extends State<COtpField> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.validator == null
-      ? _build(context, widget.error)
-      : ValueListenableBuilder(
-          valueListenable: _controller,
-          builder: (context, text, _) => validated<String>(
-            value: text.text,
-            validator: widget.validator,
-            error: widget.error,
-            onReset: _controller.clear,
-            builder: _build,
-          ),
-        );
+  Widget build(BuildContext context) => validated<String>(
+    // Built again by [_edited].
+    value: _controller.text,
+    validator: widget.validator,
+    error: widget.error,
+    onReset: () => _controller.text = _initial,
+    builder: _build,
+  );
 
   Widget _build(BuildContext context, String? error) {
     final theme = CTheme.of(context);
@@ -238,6 +270,7 @@ class _COtpFieldState extends State<COtpField> {
     );
     final cell = resolveFieldStyle(context, widget.variant, outer: style.cell);
     final touch = isTouchPlatform;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return CFieldFrame(
       enabled: widget.enabled,
@@ -251,73 +284,82 @@ class _COtpFieldState extends State<COtpField> {
             : SystemMouseCursors.basic,
         child: IgnorePointer(
           ignoring: !widget.enabled,
-          child: TextFieldTapRegion(
-            child: Semantics(
-              container: true,
-              label: widget.label,
-              enabled: widget.enabled,
-              currentValueLength: _controller.text.length,
-              maxValueLength: widget.length,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: () {
-                  _editable.currentState?.hideToolbar();
-                  _editable.currentState?.requestKeyboard();
-                },
-                onLongPress: touch ? _showMenu : null,
-                onSecondaryTap: touch ? null : _showMenu,
-                child: Stack(
-                  children: [
-                    // Codes read left to right in every language.
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: ExcludeSemantics(
-                        child: _slots(
-                          context,
-                          style,
-                          cell,
-                          wrong: error != null,
+          child: ExcludeFocus(
+            excluding: !widget.enabled,
+            child: TextFieldTapRegion(
+              child: Semantics(
+                container: true,
+                label: widget.semanticLabel ?? widget.label,
+                enabled: widget.enabled,
+                currentValueLength: _controller.text.length,
+                maxValueLength: widget.length,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: () {
+                    _editable.currentState?.hideToolbar();
+                    _editable.currentState?.requestKeyboard();
+                  },
+                  onLongPressStart: touch
+                      ? (details) => _showMenu(details.globalPosition)
+                      : null,
+                  onSecondaryTapUp: touch
+                      ? null
+                      : (details) => _showMenu(details.globalPosition),
+                  child: Stack(
+                    children: [
+                      // Codes read left to right in every language.
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: ExcludeSemantics(
+                          child: _slots(
+                            context,
+                            style,
+                            cell,
+                            wrong: error != null,
+                            rtl: rtl,
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: 0,
-                        alwaysIncludeSemantics: true,
-                        child: EditableText(
-                          key: _editable,
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          onTapOutside: (_) => _focusNode.unfocus(),
-                          readOnly: !widget.enabled,
-                          autofocus: widget.autofocus,
-                          obscureText: widget.obscureText,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          keyboardType: widget.digitsOnly
-                              ? TextInputType.number
-                              : TextInputType.visiblePassword,
-                          autofillHints: const [AutofillHints.oneTimeCode],
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              widget.digitsOnly
-                                  ? RegExp('[0-9]')
-                                  : RegExp('[0-9a-zA-Z]'),
-                            ),
-                            LengthLimitingTextInputFormatter(widget.length),
-                          ],
-                          onChanged: _changed,
-                          contextMenuBuilder: buildContextMenu,
-                          rendererIgnoresPointer: true,
-                          style: cell.text!,
-                          cursorColor: const Color(0x00000000),
-                          backgroundCursorColor: const Color(0x00000000),
-                          keyboardAppearance: theme.colors.brightness,
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: 0,
+                          alwaysIncludeSemantics: true,
+                          child: EditableText(
+                            key: _editable,
+                            controller: _controller,
+                            focusNode: _focusNode,
+                            onTapOutside: (_) => _focusNode.unfocus(),
+                            readOnly: !widget.enabled || widget.readOnly,
+                            autofocus: widget.autofocus,
+                            obscureText: widget.obscureText,
+                            enableSuggestions: false,
+                            autocorrect: false,
+                            keyboardType: widget.digitsOnly
+                                ? TextInputType.number
+                                : TextInputType.visiblePassword,
+                            autofillHints: const [AutofillHints.oneTimeCode],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                widget.digitsOnly
+                                    ? RegExp('[0-9]')
+                                    : RegExp('[0-9a-zA-Z]'),
+                              ),
+                              LengthLimitingTextInputFormatter(widget.length),
+                            ],
+                            onChanged: _changed,
+                            contextMenuBuilder: (context, state) =>
+                                buildContextMenu(context, state, at: _menuAt),
+                            rendererIgnoresPointer: true,
+                            style: cell.text!,
+                            cursorColor: const Color(0x00000000),
+                            backgroundCursorColor: const Color(0x00000000),
+                            keyboardAppearance: theme.colors.brightness,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -332,12 +374,15 @@ class _COtpFieldState extends State<COtpField> {
     COtpFieldStyle style,
     CFieldStyle cell, {
     required bool wrong,
+    required bool rtl,
   }) {
     final colors = CTheme.of(context).colors;
     final group = widget.groupLength;
     // The last box stays active when the code is complete.
     final active = math.min(_controller.text.length, widget.length - 1);
     return Row(
+      // The boxes start where the page does.
+      mainAxisAlignment: rtl ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
         for (var i = 0; i < widget.length; i++) ...[
           if (i > 0) SizedBox(width: style.gap),
@@ -354,7 +399,9 @@ class _COtpFieldState extends State<COtpField> {
               child: _slot(
                 cell,
                 i,
-                active: _focusNode.hasFocus && i == active,
+                active:
+                    _focusNode.hasFocus &&
+                    (_all ? i < _controller.text.length : i == active),
                 wrong: wrong,
               ),
             ),
@@ -373,17 +420,19 @@ class _COtpFieldState extends State<COtpField> {
     final colors = CTheme.of(context).colors;
     final code = _controller.text;
     final filled = index < code.length;
+    final still = stillOf(context);
     return FieldBox(
       style: style,
       focused: active,
       enabled: widget.enabled,
+      readOnly: widget.readOnly,
       error: wrong,
       padding: EdgeInsets.zero,
       child: Center(
         heightFactor: 1,
         child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          reverseDuration: const Duration(milliseconds: 100),
+          duration: Duration(milliseconds: still ? 0 : 180),
+          reverseDuration: Duration(milliseconds: still ? 0 : 100),
           switchInCurve: Curves.easeOutCubic,
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,

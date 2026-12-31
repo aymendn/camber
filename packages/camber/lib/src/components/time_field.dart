@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
+import 'package:camber/src/components/select.dart';
 import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/motion.dart';
@@ -101,9 +102,14 @@ class CTimeField extends StatelessWidget {
     this.leading,
     this.variant = CFieldVariant.surface,
     this.focusNode,
+    this.use24HourFormat,
+    this.presentation = CPresentation.adaptive,
     this.style,
     super.key,
-  });
+  }) : assert(
+         minuteStep > 0 && minuteStep <= 60 && 60 % minuteStep == 0,
+         'Use a step that divides an hour, such as 5 or 15.',
+       );
 
   /// The chosen time, or null for none.
   final CTime? value;
@@ -147,11 +153,28 @@ class CTimeField extends StatelessWidget {
   /// Controls the keyboard focus.
   final FocusNode? focusNode;
 
+  /// Whether to count 24 hours. By default, it follows the device.
+  final bool? use24HourFormat;
+
+  /// Whether the picker opens next to the field or as a sheet.
+  final CPresentation presentation;
+
   /// Changes the look of this field only.
   final CTimeFieldStyle? style;
 
   @override
-  Widget build(BuildContext context) => validated<CTime>(
+  Widget build(BuildContext context) {
+    final field = _field();
+    final full = use24HourFormat;
+    if (full == null) return field;
+    // What writes the time asks the device.
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: full),
+      child: field,
+    );
+  }
+
+  Widget _field() => validated<CTime>(
     value: value,
     validator: validator,
     error: error,
@@ -171,6 +194,7 @@ class CTimeField extends StatelessWidget {
         variant: variant,
         onCleared: onCleared,
         focusNode: focusNode,
+        presentation: presentation,
         style: style.field,
         maxWidth: 280,
         picker: (context, close) =>
@@ -199,10 +223,16 @@ class _PickerState extends State<_Picker> {
     widget.field.max,
   );
 
+  /// Whether the time was handed over already. In a sheet, [_Picker.field] is
+  /// the one from when it opened.
+  bool _told = false;
+
   void _done() {
     widget.onDone();
     // Whoever only looks at the suggested time wants it too.
-    if (widget.field.value == null) widget.field.onChanged?.call(_time);
+    if (widget.field.value == null && !_told) {
+      widget.field.onChanged?.call(_time);
+    }
   }
 
   @override
@@ -219,8 +249,10 @@ class _PickerState extends State<_Picker> {
           min: widget.field.min,
           max: widget.field.max,
           minuteStep: widget.field.minuteStep,
+          use24HourFormat: widget.field.use24HourFormat,
           style: widget.style,
           onChanged: (time) {
+            _told = true;
             setState(() => _time = time);
             widget.field.onChanged?.call(time);
           },
@@ -263,6 +295,7 @@ class CTimePicker extends StatefulWidget {
     this.minuteStep = 1,
     this.rows = 5,
     this.autofocus = false,
+    this.use24HourFormat,
     this.style,
     super.key,
   }) : assert(
@@ -288,6 +321,9 @@ class CTimePicker extends StatefulWidget {
 
   /// How many numbers are visible in each wheel. An odd number.
   final int rows;
+
+  /// Whether to count 24 hours. By default, it follows the device.
+  final bool? use24HourFormat;
 
   /// Whether to take the keyboard focus when first shown.
   final bool autofocus;
@@ -327,6 +363,10 @@ class _CTimePickerState extends State<CTimePicker> {
       (widget.min == null || hour >= widget.min!.hour) &&
       (widget.max == null || hour <= widget.max!.hour);
 
+  bool _halfAllowed({required bool afternoon}) =>
+      (widget.min == null || afternoon || widget.min!.hour < 12) &&
+      (widget.max == null || !afternoon || widget.max!.hour >= 12);
+
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
@@ -346,7 +386,8 @@ class _CTimePickerState extends State<CTimePicker> {
       widget.style,
     );
     final height = MediaQuery.textScalerOf(context).scale(style.itemHeight!);
-    final full = MediaQuery.alwaysUse24HourFormatOf(context);
+    final full =
+        widget.use24HourFormat ?? MediaQuery.alwaysUse24HourFormatOf(context);
     final step = widget.minuteStep;
     final hour = _shown.hour;
     final afternoon = hour >= 12;
@@ -359,12 +400,14 @@ class _CTimePickerState extends State<CTimePicker> {
       required int index,
       required ValueChanged<int> onTurned,
       required bool Function(int index) allowed,
+      List<int> numbers = const [],
       bool loops = true,
       bool autofocus = false,
     }) => _Wheel(
       key: ValueKey(label),
       label: label,
       items: items,
+      numbers: numbers,
       index: index,
       loops: loops,
       rows: widget.rows,
@@ -384,6 +427,10 @@ class _CTimePickerState extends State<CTimePicker> {
           for (var i = 0; i < (full ? 24 : 12); i++)
             if (full) two(i) else labels.formatNumber(i == 0 ? 12 : i),
         ],
+        numbers: [
+          if (full) 0 else 12,
+          for (var i = 1; i < (full ? 24 : 12); i++) i,
+        ],
         index: full ? hour : hour % 12,
         allowed: (i) => _hourAllowed(full || !afternoon ? i : i + 12),
         onTurned: (i) =>
@@ -392,6 +439,7 @@ class _CTimePickerState extends State<CTimePicker> {
       wheel(
         label: labels.minute,
         items: [for (var i = 0; i < 60; i += step) two(i)],
+        numbers: [for (var i = 0; i < 60; i += step) i],
         index: _shown.minute ~/ step,
         allowed: (i) => _allowed(CTime(hour, i * step)),
         onTurned: (i) => _turn(CTime(hour, i * step)),
@@ -402,10 +450,20 @@ class _CTimePickerState extends State<CTimePicker> {
           loops: false,
           items: [labels.am, labels.pm],
           index: afternoon ? 1 : 0,
-          allowed: (i) => true,
+          allowed: (i) => _halfAllowed(afternoon: i == 1),
           onTurned: (i) => _turn(CTime(hour % 12 + i * 12, _shown.minute)),
         ),
     ];
+    final colon = ExcludeSemantics(
+      child: CSurface(
+        style: style.item!,
+        state: const CPressState(selected: 1),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 2,
+          child: const Text(':'),
+        ),
+      ),
+    );
     return Opacity(
       opacity: widget.onChanged == null ? theme.disabledOpacity : 1,
       child: SizedBox(
@@ -424,7 +482,10 @@ class _CTimePickerState extends State<CTimePicker> {
                 child: Row(
                   textDirection: TextDirection.ltr,
                   children: [
-                    for (final wheel in wheels) Expanded(child: wheel),
+                    for (final (index, wheel) in wheels.indexed) ...[
+                      if (index == 1) colon,
+                      Expanded(child: wheel),
+                    ],
                   ],
                 ),
               ),
@@ -440,6 +501,7 @@ class _Wheel extends StatefulWidget {
   const new({
     required this.label,
     required this.items,
+    required this.numbers,
     required this.index,
     required this.loops,
     required this.rows,
@@ -454,6 +516,9 @@ class _Wheel extends StatefulWidget {
 
   final String label;
   final List<String> items;
+
+  /// What the items say, for typing. Empty if those are no numbers.
+  final List<int> numbers;
   final int index;
   final bool loops;
   final int rows;
@@ -526,16 +591,26 @@ class _WheelState extends State<_Wheel> {
     unawaited(_goTo(next % _count));
   }
 
+  /// A typed digit, also from another script.
+  int? _digit(String? character) {
+    if (character == null) return null;
+    final latin = int.tryParse(character);
+    if (latin != null) return latin;
+    final labels = CLabels.of(context);
+    for (var i = 0; i < 10; i++) {
+      if (labels.formatNumber(i) == character) return i;
+    }
+    return null;
+  }
+
   KeyEventResult _key(FocusNode _, KeyEvent event) {
-    final digit = event is KeyDownEvent
-        ? int.tryParse(event.character ?? '')
+    final digit = event is KeyDownEvent && widget.numbers.isNotEmpty
+        ? _digit(event.character)
         : null;
     if (digit == null || widget.onTurned == null) return KeyEventResult.ignored;
     _typing?.cancel();
     _typing = Timer(const Duration(seconds: 1), () => _typed = '');
-    int find(String text) => widget.items.indexWhere(
-      (item) => int.tryParse(item) == int.parse(text),
-    );
+    int find(String text) => widget.numbers.indexOf(int.parse(text));
     var index = find('$_typed$digit');
     _typed = index < 0 ? '$digit' : '$_typed$digit';
     if (index < 0) index = find(_typed);

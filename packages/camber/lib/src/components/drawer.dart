@@ -65,6 +65,9 @@ class _DrawerRoute<T> extends PopupRoute<T>
     required this.builder,
     required this.side,
     required this.dismissible,
+    required this.draggable,
+    required this.style,
+    required this.motion,
     required this.themes,
     required this.barrierLabel,
     super.settings,
@@ -72,8 +75,14 @@ class _DrawerRoute<T> extends PopupRoute<T>
 
   final WidgetBuilder builder;
   final CSide side;
+  @override
   final bool dismissible;
+  final bool draggable;
+  final CDrawerStyle? style;
   final CapturedThemes themes;
+
+  @override
+  final CMotion motion;
 
   @override
   final String barrierLabel;
@@ -101,6 +110,8 @@ class _DrawerRoute<T> extends PopupRoute<T>
   ) => themes.wrap(
     _DrawerScope(
       side: side,
+      style: style,
+      dismissible: dismissible,
       child: _DrawerFrame(
         route: this,
         child: Builder(builder: builder),
@@ -108,27 +119,39 @@ class _DrawerRoute<T> extends PopupRoute<T>
     ),
   );
 
-  void drag(double delta) => controller!.value += delta;
+  void drag(double delta) {
+    if (isCurrent) controller!.value += delta;
+  }
 
   void letGo(double velocity) {
     if (!isCurrent) return;
     releaseVelocity = velocity;
     final stays = velocity.abs() > 1 ? velocity > 0 : controller!.value > .5;
-    if (stays || !dismissible) {
+    if (stays || !close()) {
       controller!.animateWith(createSimulation(forward: true)!);
-    } else {
-      navigator!.pop();
     }
   }
 }
 
+/// Internal. The side of the drawer around [context], or null outside of one.
+CSide? drawerSideOf(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<_DrawerScope>()?.side;
+
 class _DrawerScope extends InheritedWidget {
-  const new({required this.side, required super.child});
+  const new({
+    required this.side,
+    required this.style,
+    required this.dismissible,
+    required super.child,
+  });
 
   final CSide side;
+  final CDrawerStyle? style;
+  final bool dismissible;
 
   @override
-  bool updateShouldNotify(_DrawerScope oldWidget) => side != oldWidget.side;
+  bool updateShouldNotify(_DrawerScope oldWidget) =>
+      side != oldWidget.side || style != oldWidget.style;
 }
 
 /// Puts the panel at its side, and lets it be dragged away.
@@ -158,6 +181,7 @@ class _DrawerFrameState extends State<_DrawerFrame> {
   Widget build(BuildContext context) {
     final route = widget.route;
     final start = route.side == CSide.start;
+    final drags = route.draggable && route.dismissible;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -166,7 +190,10 @@ class _DrawerFrameState extends State<_DrawerFrame> {
             opacity: route.animation!,
             child: ColoredBox(
               color: CTheme.of(context)
-                  .style(const CDrawerStyle(barrier: CColor.backdrop))
+                  .style(
+                    const CDrawerStyle(barrier: CColor.backdrop),
+                    route.style,
+                  )
                   .barrier!
                   .of(context),
             ),
@@ -188,13 +215,19 @@ class _DrawerFrameState extends State<_DrawerFrame> {
             child: GestureDetector(
               key: _panel,
               behavior: HitTestBehavior.opaque,
-              onHorizontalDragUpdate: (details) =>
-                  route.drag(_toWidths(details.primaryDelta!)),
-              onHorizontalDragEnd: (details) =>
-                  route.letGo(_toWidths(details.primaryVelocity ?? 0)),
-              onHorizontalDragCancel: () {
-                if (route.animation!.value < 1) route.letGo(0);
-              },
+              onHorizontalDragUpdate: !drags
+                  ? null
+                  : (details) =>
+                        route.drag(_toWidths(details.primaryDelta ?? 0)),
+              onHorizontalDragEnd: !drags
+                  ? null
+                  : (details) =>
+                        route.letGo(_toWidths(details.primaryVelocity ?? 0)),
+              onHorizontalDragCancel: !drags
+                  ? null
+                  : () {
+                      if (route.animation!.value < 1) route.letGo(0);
+                    },
               child: Semantics(
                 scopesRoute: true,
                 namesRoute: true,
@@ -231,7 +264,7 @@ class CDrawer extends StatelessWidget {
     this.description,
     this.child,
     this.actions = const [],
-    this.closeButton = true,
+    this.closeButton,
     this.childScrolls = false,
     this.style,
     super.key,
@@ -247,19 +280,25 @@ class CDrawer extends StatelessWidget {
     required WidgetBuilder builder,
     CSide side = CSide.start,
     bool dismissible = true,
+    bool draggable = true,
+    bool useRootNavigator = true,
+    CDrawerStyle? style,
     RouteSettings? routeSettings,
   }) {
     assert(
       side == CSide.start || side == CSide.end,
       'A drawer comes from the start or the end. Use CSheet for the bottom.',
     );
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
     return navigator.push(
       _DrawerRoute<T>(
         builder: builder,
         side: side,
         dismissible: dismissible,
+        draggable: draggable,
+        style: style,
         barrierLabel: CLabels.of(context).dismiss,
+        motion: motionOf(context),
         themes: InheritedTheme.capture(from: context, to: navigator.context),
         settings: routeSettings,
       ),
@@ -278,8 +317,9 @@ class CDrawer extends StatelessWidget {
   /// Buttons at the bottom, from top to bottom. They fill the width.
   final List<Widget> actions;
 
-  /// Whether to show a button that closes the drawer.
-  final bool closeButton;
+  /// Whether to show a button that closes the drawer. By default, there is one
+  /// if the drawer is dismissible.
+  final bool? closeButton;
 
   /// Whether [child] scrolls by itself, such as a [ListView]. It then goes up
   /// to the edges of the drawer.
@@ -291,6 +331,7 @@ class CDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
+    final scope = context.dependOnInheritedWidgetOfExactType<_DrawerScope>();
     final style = theme.style(
       CDrawerStyle(
         panel: .new(
@@ -302,14 +343,21 @@ class CDrawer extends StatelessWidget {
           text: theme.text.base,
         ),
         title: theme.text.lg.medium,
-        description: theme.text.base,
+        description: theme.text.base.copyWith(color: theme.colors.muted),
         width: 340,
       ),
       this.style,
+      const [],
+      scope?.style,
     );
-    final side =
-        context.dependOnInheritedWidgetOfExactType<_DrawerScope>()?.side ??
-        CSide.start;
+    final side = scope?.side ?? CSide.start;
+    final closeButton = this.closeButton ?? scope?.dismissible ?? true;
+    final atLeft =
+        (side == CSide.start) ==
+        (Directionality.of(context) == TextDirection.ltr);
+    // A notch on that side makes the panel wider, not its content narrower.
+    final media = MediaQuery.of(context);
+    final notch = atLeft ? media.padding.left : media.padding.right;
     final corner = theme.corner(style.panel!.radius ?? CRadius.none);
     final panel = CPartStyle.merge(
       withoutPadding(style.panel!),
@@ -332,23 +380,23 @@ class CDrawer extends StatelessWidget {
             children: [
               if (title != null) Text(title, style: style.title),
               if (description != null)
-                Text(
-                  description,
-                  style: style.description!.copyWith(color: theme.colors.muted),
-                ),
+                Text(description, style: style.description),
             ],
           );
     final hasHeader = title != null || description != null || closeButton;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: math.min(style.width!, MediaQuery.sizeOf(context).width - 48),
+        maxWidth: math.max(
+          0,
+          math.min(style.width! + notch, media.size.width - 48),
+        ),
         minHeight: double.infinity,
       ),
       child: CSurface(
         style: panel,
         child: SafeArea(
-          left: false,
-          right: false,
+          left: atLeft,
+          right: !atLeft,
           child: Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -365,7 +413,7 @@ class CDrawer extends StatelessWidget {
                             end: FieldAction(
                               glyph: Glyph.close,
                               label: CLabels.of(context).close,
-                              onPressed: () => Navigator.pop(context),
+                              onPressed: () => closeModal(context),
                             ),
                           )
                         : heading,

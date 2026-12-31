@@ -1,7 +1,13 @@
+import 'dart:math' as math;
+
+import 'package:camber/src/components/avatar.dart';
 import 'package:camber/src/components/checkbox.dart';
+import 'package:camber/src/components/icon_badge.dart';
 import 'package:camber/src/components/swipe_actions.dart';
 import 'package:camber/src/components/switch.dart';
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/haptics.dart';
+import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/glyph.dart';
@@ -10,6 +16,7 @@ import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/primitives/title_row.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:camber/src/theme/theme_data.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CList] and its rows.
@@ -79,8 +86,8 @@ CListStyle _resolve(BuildContext context, CListStyle? style) {
       ),
       separator: CColor.separator,
       title: theme.text.base,
-      description: theme.text.sm,
-      header: theme.text.sm.medium,
+      description: theme.text.sm.copyWith(color: theme.colors.muted),
+      header: theme.text.sm.medium.copyWith(color: theme.colors.muted),
     ),
     style,
   );
@@ -117,10 +124,38 @@ class CList extends StatelessWidget {
   /// Changes the look of the group and its rows.
   final CListStyle? style;
 
-  static bool _hasLeading(Widget row) => switch (row) {
-    CListItem(:final leading) => leading != null,
-    CSwipeActions(:final child) => _hasLeading(child),
-    _ => false,
+  /// How far the text of a row is behind its start.
+  static double _inset(CThemeValues theme, Widget row) => switch (row) {
+    CListItem(:final leading?) => 12 + math.max(24, _width(theme, leading)),
+    CSwipeActions(:final child) => _inset(theme, child),
+    _ => 0,
+  };
+
+  static double _width(CThemeValues theme, Widget leading) => switch (leading) {
+    CAvatar(:final size, :final style) => theme.style(
+      CAvatarStyle(
+        size: switch (size) {
+          CSize.sm => 40,
+          CSize.md => 48,
+          CSize.lg => 64,
+        },
+      ),
+      style,
+      [size],
+    ).size!,
+    CIconBadge(:final size, :final variant, :final style) => theme.style(
+      CIconBadgeStyle(
+        size: theme.scaled(switch (size) {
+          CSize.sm => 36,
+          CSize.md => 44,
+          CSize.lg => 56,
+        }),
+      ),
+      style,
+      [size, variant],
+    ).size!,
+    SizedBox(:final width?) when width.isFinite => width,
+    _ => 0,
   };
 
   @override
@@ -145,38 +180,36 @@ class CList extends StatelessWidget {
             header: true,
             child: Padding(
               padding: padding,
-              child: Text(
-                text,
-                style: resolved.header!.copyWith(color: theme.colors.muted),
+              child: Text(text, style: resolved.header),
+            ),
+          ),
+        if (children.isNotEmpty)
+          CSurface(
+            style: resolved.group!,
+            clip: true,
+            child: _Group(
+              style: resolved,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, row) in children.indexed) ...[
+                    if (index > 0)
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: start + _inset(theme, row),
+                        ),
+                        child: ColoredBox(
+                          color: resolved.separator!.or(.separator).of(context),
+                          child: const SizedBox(height: 1),
+                        ),
+                      ),
+                    row,
+                  ],
+                ],
               ),
             ),
           ),
-        CSurface(
-          style: resolved.group!,
-          clip: true,
-          child: _Group(
-            style: resolved,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, row) in children.indexed) ...[
-                  if (index > 0)
-                    Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: start + (_hasLeading(row) ? 36 : 0),
-                      ),
-                      child: ColoredBox(
-                        color: resolved.separator!.of(context),
-                        child: const SizedBox(height: 1),
-                      ),
-                    ),
-                  row,
-                ],
-              ],
-            ),
-          ),
-        ),
         if (footer case final text?)
           Padding(
             padding: padding,
@@ -324,10 +357,7 @@ class CListItem extends StatelessWidget {
           children: [
             Text(title!, style: resolved.title),
             if (description case final description?)
-              Text(
-                description,
-                style: resolved.description!.copyWith(color: colors.muted),
-              ),
+              Text(description, style: resolved.description),
           ],
         );
     final content = ConstrainedBox(
@@ -353,9 +383,7 @@ class CListItem extends StatelessWidget {
                     : TitleRow(
                         title: text,
                         end: DefaultTextStyle(
-                          style: resolved.description!.copyWith(
-                            color: colors.muted,
-                          ),
+                          style: resolved.description!,
                           textAlign: TextAlign.end,
                           child: control,
                         ),
@@ -363,7 +391,17 @@ class CListItem extends StatelessWidget {
               ),
               if (toggle)
                 ExcludeFocus(
-                  child: IgnorePointer(child: ExcludeSemantics(child: control)),
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      // The row fades already.
+                      child: enabled
+                          ? control
+                          : CTheme(
+                              data: const CThemeData(disabledOpacity: 1),
+                              child: control!,
+                            ),
+                    ),
+                  ),
                 ),
               if (showArrow) SideArrow(size: 18, color: colors.muted),
             ],
@@ -372,41 +410,39 @@ class CListItem extends StatelessWidget {
       ),
     );
     final interactive = toggle || onPressed != null;
+    final faded = {if (!enabled) WidgetState.disabled};
     return MergeSemantics(
       child: Semantics(
         selected: selected ? true : null,
+        enabled: enabled ? null : false,
         toggled: control is CSwitch ? control.value : null,
         checked: control is CCheckbox ? control.value ?? false : null,
         mixed: control is CCheckbox && control.value == null ? true : null,
-        child: Opacity(
-          opacity: enabled ? 1 : theme.disabledOpacity,
-          child: interactive
-              ? CPressable(
-                  button: !toggle,
-                  pressedScale: 1,
-                  focusNode: focusNode,
-                  onPressed: active ? action : null,
-                  builder: (context, state) => FocusRing(
-                    visible: state.focus,
-                    radius: theme.radius * .5,
-                    gap: -3,
-                    child: CSurface(
-                      style: look,
-                      ring: false,
-                      state: state.copyWith(
-                        states: const {},
-                        selected: selected ? 1 : 0,
-                      ),
-                      child: content,
-                    ),
+        child: interactive
+            ? CPressable(
+                button: !toggle,
+                haptic: toggle ? CHaptic.selection : CHaptic.none,
+                selected: selected ? true : null,
+                pressedScale: 1,
+                focusNode: focusNode,
+                onPressed: active ? action : null,
+                builder: (context, state) => FocusRing(
+                  visible: state.focus,
+                  corners: (item.radius ?? const .scaled(.5)).of(context),
+                  gap: -3,
+                  child: CSurface(
+                    style: look,
+                    ring: false,
+                    state: state.copyWith(states: faded),
+                    child: content,
                   ),
-                )
-              : CSurface(
-                  style: look,
-                  state: CPressState(selected: selected ? 1 : 0),
-                  child: content,
                 ),
-        ),
+              )
+            : CSurface(
+                style: look,
+                state: CPressState(states: faded, selected: selected ? 1 : 0),
+                child: content,
+              ),
       ),
     );
   }

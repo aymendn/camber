@@ -51,6 +51,10 @@ class CPopover extends StatelessWidget {
     this.align = CAlign.center,
     this.gap = 8,
     this.takesFocus = true,
+    this.consumeOutsideTaps = true,
+    this.childScrolls = false,
+    this.onOpen,
+    this.onClose,
     this.style,
     super.key,
   });
@@ -76,6 +80,20 @@ class CPopover extends StatelessWidget {
 
   /// Move keyboard focus into the panel when opened.
   final bool takesFocus;
+
+  /// Whether a tap elsewhere only closes the panel. Otherwise it also reaches
+  /// what is there.
+  final bool consumeOutsideTaps;
+
+  /// Whether the content scrolls by itself, like a list. It then has no padding
+  /// around it.
+  final bool childScrolls;
+
+  /// Called when it opens.
+  final VoidCallback? onOpen;
+
+  /// Called when it starts to close.
+  final VoidCallback? onClose;
 
   /// Changes the look of this popover only.
   final CPopoverStyle? style;
@@ -105,6 +123,9 @@ class CPopover extends StatelessWidget {
       align: align,
       gap: gap,
       takesFocus: takesFocus,
+      consumeOutsideTaps: consumeOutsideTaps,
+      onOpen: onOpen,
+      onClose: onClose,
       maxWidth: style.maxWidth!,
       maxHeight: style.maxHeight!,
       builder: builder,
@@ -113,10 +134,13 @@ class CPopover extends StatelessWidget {
         clip: true,
         child: IconTheme.merge(
           data: const IconThemeData(size: 20),
-          child: SingleChildScrollView(
-            padding: panel.padding,
-            child: Builder(builder: content),
-          ),
+          child: childScrolls
+              ? Builder(builder: content)
+              : SingleChildScrollView(
+                  primary: false,
+                  padding: panel.padding,
+                  child: Builder(builder: content),
+                ),
         ),
       ),
     );

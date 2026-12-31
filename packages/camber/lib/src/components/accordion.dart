@@ -23,7 +23,14 @@ enum CAccordionVariant {
 @immutable
 class CAccordionStyle extends CStyle<CAccordionStyle> {
   /// Creates a partial style.
-  const new({this.group, this.header, this.content, this.separator, this.text});
+  const new({
+    this.group,
+    this.header,
+    this.content,
+    this.separator,
+    this.text,
+    this.variants,
+  });
 
   /// The box around all items.
   final CPartStyle? group;
@@ -40,6 +47,9 @@ class CAccordionStyle extends CStyle<CAccordionStyle> {
   /// The font of plain text in the content.
   final TextStyle? text;
 
+  /// More changes for one variant.
+  final Map<CAccordionVariant, CAccordionStyle>? variants;
+
   @override
   CAccordionStyle merge(CAccordionStyle closer) => CAccordionStyle(
     group: CPartStyle.merge(group, closer.group),
@@ -47,10 +57,24 @@ class CAccordionStyle extends CStyle<CAccordionStyle> {
     content: closer.content ?? content,
     separator: closer.separator ?? separator,
     text: text?.merge(closer.text) ?? closer.text,
+    variants: mergeStyles(variants, closer.variants),
   );
 
   @override
-  List<Object?> get props => [group, header, content, separator, text];
+  CAccordionStyle select(List<Enum> when) {
+    final part = when.isEmpty ? null : variants?[when.first];
+    return part == null ? this : merge(part);
+  }
+
+  @override
+  List<Object?> get props => [
+    group,
+    header,
+    content,
+    separator,
+    text,
+    variants,
+  ];
 }
 
 /// One item of a [CAccordion].
@@ -94,6 +118,8 @@ class CAccordion extends StatefulWidget {
     this.variant = CAccordionVariant.plain,
     this.multiple = false,
     this.initiallyOpen = const {},
+    this.open,
+    this.collapsible = true,
     this.onChanged,
     this.style,
     super.key,
@@ -113,6 +139,13 @@ class CAccordion extends StatefulWidget {
   /// is true.
   final Set<int> initiallyOpen;
 
+  /// The indexes of the open items. With it, the accordion no longer decides
+  /// itself: store what [onChanged] reports.
+  final Set<int>? open;
+
+  /// Whether the last open item can be closed too.
+  final bool collapsible;
+
   /// Called with the indexes of the open items whenever that changes.
   final ValueChanged<Set<int>>? onChanged;
 
@@ -124,7 +157,9 @@ class CAccordion extends StatefulWidget {
 }
 
 class _CAccordionState extends State<CAccordion> {
-  late Set<int> _open = {...widget.initiallyOpen};
+  late Set<int> _own = {...widget.initiallyOpen};
+
+  Set<int> get _open => widget.open ?? _own;
 
   @override
   void initState() {
@@ -135,13 +170,28 @@ class _CAccordionState extends State<CAccordion> {
     );
   }
 
+  @override
+  void didUpdateWidget(CAccordion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Start from here if it decides itself again.
+    if (widget.open == null && oldWidget.open != null) {
+      _own = {...oldWidget.open!};
+    }
+    if (widget.items.length < oldWidget.items.length) {
+      _own.removeWhere((index) => index >= widget.items.length);
+    }
+  }
+
   void _toggle(int index) {
-    setState(() {
-      _open = _open.contains(index)
-          ? _open.difference({index})
-          : {if (widget.multiple) ..._open, index};
-    });
-    widget.onChanged?.call({..._open});
+    final open = _open;
+    if (!widget.collapsible && open.contains(index) && open.length == 1) {
+      return;
+    }
+    final next = open.contains(index)
+        ? open.difference({index})
+        : {if (widget.multiple) ...open, index};
+    if (widget.open == null) setState(() => _own = next);
+    widget.onChanged?.call({...next});
   }
 
   @override
@@ -159,14 +209,17 @@ class _CAccordionState extends State<CAccordion> {
           text: theme.text.base.medium,
         ),
         separator: CColor.separator,
-        text: theme.text.base,
+        text: theme.text.base.copyWith(color: theme.colors.muted),
       ),
       widget.style,
+      [widget.variant],
     );
     final inset = style.header!.padding!.resolve(Directionality.of(context));
 
     return CSurface(
       style: style.group!,
+      // The fill of a header must not go over the corners.
+      clip: surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -178,7 +231,7 @@ class _CAccordionState extends State<CAccordion> {
                   right: surface ? inset.right : 0,
                 ),
                 child: ColoredBox(
-                  color: style.separator!.of(context),
+                  color: style.separator!.or(.separator).of(context),
                   child: const SizedBox(height: 1),
                 ),
               ),
@@ -219,45 +272,47 @@ class _Item extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Opacity(
-          opacity: item.enabled ? 1 : theme.disabledOpacity,
-          child: MergeSemantics(
-            child: Semantics(
-              expanded: open,
-              child: CPressable(
-                onPressed: item.enabled ? onPressed : null,
-                pressedScale: 1,
-                builder: (context, state) => FocusRing(
-                  visible: state.focus,
-                  corners: (header.radius ?? style.group!.radius)?.of(context),
-                  gap: -2,
-                  child: Opacity(
-                    opacity: 1 - .4 * state.press.clamp(0, 1),
-                    child: CSurface(
-                      style: header,
-                      ring: false,
-                      // Fading is enough here, unless the style says more.
-                      state: header.hovered == null
-                          ? state.copyWith(hover: 0, press: 0)
-                          : state,
-                      child: IconTheme.merge(
-                        data: IconThemeData(color: colors.muted, size: 20),
-                        child: Row(
-                          spacing: 12,
-                          children: [
-                            ?leading,
-                            Expanded(child: Text(item.title)),
-                            CSpringBuilder(
-                              target: open ? 1 : 0,
-                              builder: (context, value, child) =>
-                                  Transform.rotate(
-                                    angle: value * 3.1416,
-                                    child: child,
-                                  ),
-                              child: const GlyphIcon(Glyph.chevron, size: 18),
-                            ),
-                          ],
-                        ),
+        MergeSemantics(
+          child: Semantics(
+            expanded: open,
+            child: CPressable(
+              onPressed: item.enabled ? onPressed : null,
+              pressedScale: 1,
+              builder: (context, state) => FocusRing(
+                visible: state.focus,
+                corners: (header.radius ?? style.group!.radius)?.of(context),
+                gap: -2,
+                child: Opacity(
+                  opacity: header.pressed == null
+                      ? 1 - .4 * state.press.clamp(0, 1)
+                      : 1,
+                  child: CSurface(
+                    style: header,
+                    ring: false,
+                    // Fading is enough here, unless the style says more.
+                    state: state.copyWith(
+                      hover: header.hovered == null ? 0 : null,
+                      press: header.hovered == null && header.pressed == null
+                          ? 0
+                          : null,
+                    ),
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: colors.muted, size: 20),
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          ?leading,
+                          Expanded(child: Text(item.title)),
+                          CSpringBuilder(
+                            target: open ? 1 : 0,
+                            builder: (context, value, child) =>
+                                Transform.rotate(
+                                  angle: value * 3.1416,
+                                  child: child,
+                                ),
+                            child: const GlyphIcon(Glyph.chevron, size: 18),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -271,7 +326,7 @@ class _Item extends StatelessWidget {
           child: Padding(
             padding: style.content ?? padding.copyWith(top: 0),
             child: DefaultTextStyle(
-              style: style.text!.copyWith(color: colors.muted),
+              style: style.text!,
               // Starts below the title, however narrow it is.
               child: Align(
                 alignment: AlignmentDirectional.topStart,

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/field_style.dart';
-import 'package:camber/src/components/select.dart';
+import 'package:camber/src/components/menu.dart';
+import 'package:camber/src/components/select.dart' show COptionSearch;
 import 'package:camber/src/components/spinner.dart';
 import 'package:camber/src/components/text_field.dart';
 import 'package:camber/src/foundation/labels.dart';
@@ -9,9 +11,33 @@ import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/option.dart';
 import 'package:camber/src/primitives/menu_panel.dart';
 import 'package:camber/src/primitives/popup.dart';
+import 'package:camber/src/primitives/surface.dart';
+import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+/// The look of a [CAutocomplete].
+@immutable
+class CAutocompleteStyle extends CStyle<CAutocompleteStyle> {
+  /// Creates a partial style.
+  const new({this.field, this.menu});
+
+  /// The field.
+  final CFieldStyle? field;
+
+  /// The suggestions.
+  final CMenuStyle? menu;
+
+  @override
+  CAutocompleteStyle merge(CAutocompleteStyle closer) => CAutocompleteStyle(
+    field: mergeStyle(field, closer.field),
+    menu: mergeStyle(menu, closer.menu),
+  );
+
+  @override
+  List<Object?> get props => [field, menu];
+}
 
 /// A text field that suggests options while the user types.
 ///
@@ -41,6 +67,10 @@ class CAutocomplete<T extends Object> extends StatefulWidget {
     this.placeholder,
     this.leading,
     this.minLength = 1,
+    this.debounce = const Duration(milliseconds: 250),
+    this.clearable = false,
+    this.readOnly = false,
+    this.autofocus = false,
     this.variant = CFieldVariant.surface,
     this.enabled = true,
     this.onChanged,
@@ -88,6 +118,18 @@ class CAutocomplete<T extends Object> extends StatefulWidget {
   /// suggestions as soon as the field has the focus.
   final int minLength;
 
+  /// How long to wait for the next letter before searching.
+  final Duration debounce;
+
+  /// Whether to show a button that clears the text.
+  final bool clearable;
+
+  /// Whether the text can only be read and selected.
+  final bool readOnly;
+
+  /// Whether to focus the field right away.
+  final bool autofocus;
+
   /// How the field sits on the page.
   final CFieldVariant variant;
 
@@ -104,7 +146,7 @@ class CAutocomplete<T extends Object> extends StatefulWidget {
   final FormFieldValidator<String>? validator;
 
   /// Changes the look of this field and its suggestions only.
-  final CSelectStyle? style;
+  final CAutocompleteStyle? style;
 
   @override
   State<CAutocomplete<T>> createState() => _CAutocompleteState<T>();
@@ -117,6 +159,12 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
 
   List<COption<T>> _options = const [];
   bool _loading = false;
+
+  /// Whether the last search failed.
+  bool _failed = false;
+
+  /// Finds the highlighted row, to scroll to it.
+  final GlobalKey _row = GlobalKey();
   int _search = 0;
   Timer? _waiting;
   int _highlighted = -1;
@@ -139,6 +187,11 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
       (oldWidget.focusNode ?? _ownFocus)?.removeListener(_focusChanged);
       _focus.addListener(_focusChanged);
     }
+    if ((!widget.enabled || widget.readOnly) && _popup.isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _close();
+      });
+    }
   }
 
   @override
@@ -153,7 +206,9 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
 
   void _focusChanged() {
     if (!_focus.hasFocus) return _close();
-    if (widget.minLength == 0 && _text.text.isEmpty) unawaited(_find(''));
+    if (widget.readOnly || _text.text.trim().length < widget.minLength) return;
+    // Not while this very frame gives the focus away.
+    unawaited(_find(_text.text));
   }
 
   void _close() {
@@ -167,17 +222,18 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
     widget.onChanged?.call(text);
     if (text.trim().length < widget.minLength) return _close();
     _waiting?.cancel();
-    setState(() => _loading = true);
-    _waiting = Timer(const Duration(milliseconds: 250), () => _find(text));
+    _waiting = Timer(widget.debounce, () => _find(text));
   }
 
   Future<void> _find(String text) async {
     final search = ++_search;
     setState(() => _loading = true);
+    var failed = false;
     var options = <COption<T>>[];
     try {
       options = await widget.onSearch(text.trim());
     } on Object catch (error, stack) {
+      failed = true;
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
@@ -190,10 +246,11 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
     if (!mounted || search != _search) return;
     setState(() {
       _loading = false;
+      _failed = failed;
       _options = options;
       _highlighted = -1;
     });
-    options.isEmpty || !_focus.hasFocus ? _popup.close() : _popup.open();
+    _focus.hasFocus && widget.enabled ? _popup.open() : _popup.close();
   }
 
   void _choose(COption<T> option) {
@@ -214,7 +271,19 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
     if (usable.isEmpty) return;
     final now = usable.indexOf(_highlighted);
     final next = now < 0 ? (by > 0 ? 0 : usable.length - 1) : now + by;
-    setState(() => _highlighted = usable[next % usable.length]);
+    final target = usable[next % usable.length];
+    final down = target > _highlighted;
+    setState(() => _highlighted = target);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _row.currentContext;
+      if (row == null) return;
+      Scrollable.ensureVisible(
+        row,
+        alignmentPolicy: down
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+            : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {
@@ -246,7 +315,8 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final style = CTheme.of(context).style(const CSelectStyle(), widget.style);
+    final style = CTheme.of(context)
+        .style(const CAutocompleteStyle(), widget.style);
     final menu = resolveMenuStyle(context, outer: style.menu);
     return CPopup(
       controller: _popup,
@@ -269,6 +339,9 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
           trailing: _loading ? const CSpinner(size: CSize.sm) : null,
           variant: widget.variant,
           enabled: widget.enabled,
+          clearable: widget.clearable,
+          readOnly: widget.readOnly,
+          autofocus: widget.autofocus,
           onChanged: _changed,
           onSubmitted: _submitted,
           validator: widget.validator,
@@ -287,21 +360,54 @@ class _CAutocompleteState<T extends Object> extends State<CAutocomplete<T>> {
             child: MenuPanel(
               style: menu,
               children: [
+                if (_failed || _options.isEmpty) _message(context, menu),
                 for (final (index, option) in _options.indexed)
-                  MenuRow(
+                  KeyedSubtree(
                     key: ValueKey(option.value),
-                    style: menu,
-                    label: option.label,
-                    description: option.description,
-                    leading: option.leading,
-                    enabled: option.enabled,
-                    highlighted: index == _highlighted,
-                    onHighlight: () => setState(() => _highlighted = index),
-                    onPressed: () => _choose(option),
+                    child: MenuRow(
+                      key: index == _highlighted ? _row : null,
+                      style: menu,
+                      label: option.label,
+                      description: option.description,
+                      leading: option.leading,
+                      enabled: option.enabled,
+                      highlighted: index == _highlighted,
+                      onHighlight: () => setState(() => _highlighted = index),
+                      onPressed: () => _choose(option),
+                    ),
                   ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// What to show when there is nothing to choose from.
+  Widget _message(BuildContext context, CMenuStyle style) {
+    final labels = CLabels.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: style.item!.padding ?? EdgeInsets.zero,
+        child: Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: Text(
+                _failed ? labels.loadFailed : labels.noResults,
+                style: TextStyle(color: context.colors.muted),
+              ),
+            ),
+            if (_failed)
+              CButton(
+                labels.retry,
+                size: CSize.sm,
+                variant: CVariant.soft,
+                onPressed: () => _find(_text.text),
+              ),
+          ],
         ),
       ),
     );

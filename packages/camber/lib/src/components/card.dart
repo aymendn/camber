@@ -35,6 +35,8 @@ class CCardStyle extends CStyle<CCardStyle> {
     this.hovered,
     this.focused,
     this.pressed,
+    this.selected,
+    this.disabled,
     this.variants,
   });
 
@@ -71,6 +73,12 @@ class CCardStyle extends CStyle<CCardStyle> {
   /// While it is held down.
   final CStateStyle? pressed;
 
+  /// While it is chosen.
+  final CStateStyle? selected;
+
+  /// While it can't be pressed.
+  final CStateStyle? disabled;
+
   /// More changes for one variant.
   final Map<CCardVariant, CCardStyle>? variants;
 
@@ -100,12 +108,14 @@ class CCardStyle extends CStyle<CCardStyle> {
     hovered: state(hovered, closer.hovered),
     focused: state(focused, closer.focused),
     pressed: state(pressed, closer.pressed),
+    selected: CStateStyle.merge(selected, closer.selected),
+    disabled: CStateStyle.merge(disabled, closer.disabled),
     variants: mergeStyles(variants, closer.variants),
   );
 
   @override
   CCardStyle select(List<Enum> when) {
-    final part = variants?[when.first];
+    final part = when.isEmpty ? null : variants?[when.first];
     return part == null ? this : _merge(part, CStateStyle.merge);
   }
 
@@ -122,6 +132,8 @@ class CCardStyle extends CStyle<CCardStyle> {
     hovered,
     focused,
     pressed,
+    selected,
+    disabled,
     variants,
   ];
 }
@@ -141,7 +153,13 @@ class CCard extends StatelessWidget {
     this.trailing,
     this.actions = const [],
     this.variant = CCardVariant.elevated,
+    this.media,
     this.onPressed,
+    this.selected,
+    this.enabled = true,
+    this.clip = false,
+    this.focusNode,
+    this.semanticLabel,
     this.style,
     super.key,
   });
@@ -167,6 +185,25 @@ class CCard extends StatelessWidget {
   /// Called when pressed.
   final VoidCallback? onPressed;
 
+  /// Goes from edge to edge above everything else, such as an image.
+  final Widget? media;
+
+  /// Whether it is chosen. Null for a card that can't be.
+  final bool? selected;
+
+  /// Whether it can be pressed. It fades otherwise.
+  final bool enabled;
+
+  /// Whether to cut off what goes over the corners. A card with [media] always
+  /// does.
+  final bool clip;
+
+  /// Controls the keyboard focus of a card with [onPressed].
+  final FocusNode? focusNode;
+
+  /// Read by screen readers instead of the content.
+  final String? semanticLabel;
+
   /// Changes the look of this card only.
   final CCardStyle? style;
 
@@ -189,7 +226,8 @@ class CCard extends StatelessWidget {
         radius: CRadius.lg,
         padding: const EdgeInsets.all(16),
         title: theme.text.lg.medium,
-        description: theme.text.sm,
+        description: theme.text.sm.copyWith(color: colors.muted),
+        selected: const .new(border: .new(.accent, width: 2)),
       ),
       this.style,
       [variant],
@@ -200,23 +238,56 @@ class CCard extends StatelessWidget {
       border: style.border,
       shadow: style.shadow,
       radius: style.radius,
-      padding: style.padding,
+      padding: media == null ? style.padding : null,
       text: theme.text.base,
       hovered: style.hovered,
       focused: style.focused,
       pressed: style.pressed,
+      selected: style.selected,
+      disabled: style.disabled,
     );
-    final content = _content(style, colors.muted);
-    if (onPressed == null) return CSurface(style: box, child: content);
+    var content = _content(style);
+    if (media case final media?) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          media,
+          if (content != null) Padding(padding: style.padding!, child: content),
+        ],
+      );
+    }
+    if (semanticLabel != null) content = ExcludeSemantics(child: content);
+    final clip = this.clip || media != null;
+    if (onPressed == null) {
+      return Semantics(
+        label: semanticLabel,
+        selected: selected,
+        child: CSurface(
+          style: box,
+          clip: clip,
+          state: CPressState(
+            states: {if (!enabled) WidgetState.disabled},
+            selected: selected ?? false ? 1 : 0,
+          ),
+          child: content,
+        ),
+      );
+    }
     return CPressable(
-      onPressed: onPressed,
+      onPressed: enabled ? onPressed : null,
+      selected: selected,
+      focusNode: focusNode,
+      semanticLabel: semanticLabel,
       pressedScale: pressScale(style.pressed),
-      builder: (context, state) =>
-          CSurface(style: box, state: state, child: content),
+      builder: (context, state) => Semantics(
+        selected: selected,
+        child: CSurface(style: box, state: state, clip: clip, child: content),
+      ),
     );
   }
 
-  Widget? _content(CCardStyle style, Color muted) {
+  Widget? _content(CCardStyle style) {
     final title = this.title;
     final description = this.description;
     final hasHeader = title != null || description != null || trailing != null;
@@ -236,10 +307,7 @@ class CCard extends StatelessWidget {
                   children: [
                     if (title != null) Text(title, style: style.title),
                     if (description != null)
-                      Text(
-                        description,
-                        style: style.description!.copyWith(color: muted),
-                      ),
+                      Text(description, style: style.description),
                   ],
                 ),
               ),

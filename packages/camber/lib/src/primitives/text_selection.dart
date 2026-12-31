@@ -77,13 +77,21 @@ class _HandlePainter extends CustomPainter {
 }
 
 /// The cut, copy and paste menu. Uses the system's own one where possible.
-Widget buildContextMenu(BuildContext context, EditableTextState state) {
+///
+/// It opens next to the text, or at [at] on the screen.
+Widget buildContextMenu(
+  BuildContext context,
+  EditableTextState state, {
+  Offset? at,
+}) {
   if (SystemContextMenu.isSupportedByField(state)) {
     return SystemContextMenu.editableText(editableTextState: state);
   }
   final items = state.contextMenuButtonItems;
   if (items.isEmpty) return const SizedBox.shrink();
-  final anchors = state.contextMenuAnchors;
+  final anchors = at == null
+      ? state.contextMenuAnchors
+      : TextSelectionToolbarAnchors(primaryAnchor: at);
   final touch = isTouchPlatform;
   final top = MediaQuery.paddingOf(context).top + 8;
   final menu = _ContextMenu(items: items, vertical: !touch);

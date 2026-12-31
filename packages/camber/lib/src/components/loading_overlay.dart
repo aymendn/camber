@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:camber/src/components/spinner.dart';
@@ -6,6 +7,7 @@ import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
+import 'package:camber/src/primitives/shape.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
@@ -16,7 +18,7 @@ import 'package:flutter/widgets.dart';
 @immutable
 class CLoadingOverlayStyle extends CStyle<CLoadingOverlayStyle> {
   /// Creates a partial style.
-  const new({this.barrier, this.panel, this.blur});
+  const new({this.barrier, this.panel, this.blur, this.radius});
 
   /// The tint drawn over the blocked content.
   final CColor? barrier;
@@ -28,16 +30,20 @@ class CLoadingOverlayStyle extends CStyle<CLoadingOverlayStyle> {
   /// off.
   final double? blur;
 
+  /// The corners of the tint and the blur. Match the content behind.
+  final CRadius? radius;
+
   @override
   CLoadingOverlayStyle merge(CLoadingOverlayStyle closer) =>
       CLoadingOverlayStyle(
         barrier: closer.barrier ?? barrier,
         panel: CPartStyle.merge(panel, closer.panel),
         blur: closer.blur ?? blur,
+        radius: closer.radius ?? radius,
       );
 
   @override
-  List<Object?> get props => [barrier, panel, blur];
+  List<Object?> get props => [barrier, panel, blur, radius];
 }
 
 /// Blocks interaction with [child] while an operation runs.
@@ -52,13 +58,15 @@ class CLoadingOverlayStyle extends CStyle<CLoadingOverlayStyle> {
 ///
 /// While [loading] is true, taps and keyboard focus stay out of [child] and
 /// screen readers hear [semanticLabel] or [label] instead of the blocked tree.
-class CLoadingOverlay extends StatelessWidget {
+class CLoadingOverlay extends StatefulWidget {
   /// Creates a loading overlay.
   const new({
     required this.loading,
     required this.child,
     this.label,
     this.indicator,
+    this.radius,
+    this.delay = Duration.zero,
     this.semanticLabel,
     this.style,
     super.key,
@@ -73,8 +81,17 @@ class CLoadingOverlay extends StatelessWidget {
   /// A short message shown next to the spinner.
   final String? label;
 
-  /// Replaces the default spinner and label.
+  /// Replaces the default spinner and label. It can be used, so it is the place
+  /// for a button that cancels.
   final Widget? indicator;
+
+  /// The corners of the overlay. Match the corners of [child], such as
+  /// [CRadius.lg] for a card.
+  final CRadius? radius;
+
+  /// How long to wait before showing the overlay, so that quick work doesn't
+  /// flash. [child] is blocked right away.
+  final Duration delay;
 
   /// Read by screen readers while [loading]. Defaults to [label] or
   /// `CLabels.loading`.
@@ -84,31 +101,73 @@ class CLoadingOverlay extends StatelessWidget {
   final CLoadingOverlayStyle? style;
 
   @override
+  State<CLoadingOverlay> createState() => _CLoadingOverlayState();
+}
+
+class _CLoadingOverlayState extends State<CLoadingOverlay> {
+  Timer? _timer;
+  late bool _shown = widget.loading && widget.delay <= Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loading && !_shown) _wait();
+  }
+
+  @override
+  void didUpdateWidget(CLoadingOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.loading == oldWidget.loading) return;
+    _timer?.cancel();
+    if (widget.loading && widget.delay > Duration.zero) {
+      _wait();
+    } else {
+      _shown = widget.loading;
+    }
+  }
+
+  void _wait() =>
+      _timer = Timer(widget.delay, () => setState(() => _shown = true));
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final loading = widget.loading;
+    final label = widget.label ?? '';
     final theme = CTheme.of(context);
-    final colors = theme.colors;
-    final hasLabel = label != null && label!.isNotEmpty;
-    final resolved = theme.style(
+    final style = theme.style(
       CLoadingOverlayStyle(
-        barrier: .from(colors.background.withValues(alpha: .64)),
+        barrier: .from(theme.colors.background.withValues(alpha: .64)),
         panel: .new(
           background: .surface,
           foreground: .foreground,
           shadow: CShadow.overlay,
           radius: CRadius.lg,
-          padding: hasLabel
+          padding: label.isNotEmpty
               ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
               : const EdgeInsets.all(14),
           text: theme.text.sm.medium,
         ),
         blur: 1.5,
+        radius: CRadius.none,
       ),
-      style,
+      widget.style,
+      const [],
+      CLoadingOverlayStyle(radius: widget.radius),
     );
-    final barrier = resolved.barrier!.of(context);
-    final blur = resolved.blur!;
+    final barrier = style.barrier!.of(context);
+    final clipper = ShapeBorderClipper(
+      shape: CShape.only(style.radius!.of(context)),
+    );
+    final indicator = widget.indicator;
     final spoken =
-        semanticLabel ?? (hasLabel ? label! : CLabels.of(context).loading);
+        widget.semanticLabel ??
+        (label.isNotEmpty ? label : CLabels.of(context).loading);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -117,29 +176,38 @@ class CLoadingOverlay extends StatelessWidget {
           ignoring: loading,
           child: ExcludeFocus(
             excluding: loading,
-            child: ExcludeSemantics(excluding: loading, child: child),
+            child: ExcludeSemantics(excluding: loading, child: widget.child),
           ),
         ),
         Positioned.fill(
           child: CSpringBuilder(
-            target: loading ? 1 : 0,
+            target: _shown ? 1 : 0,
             builder: (context, value, _) {
               final progress = value.clamp(0.0, 1.0);
-              if (!loading && progress == 0) return const SizedBox.shrink();
-              final sigma = blur * progress;
-              final badge =
+              // Swallows taps from the start, also before the delay is over.
+              if (progress == 0) {
+                return loading
+                    ? const AbsorbPointer()
+                    : const SizedBox.shrink();
+              }
+              final sigma = style.blur! * progress;
+              final tint = ColoredBox(
+                color: barrier.withValues(alpha: barrier.a * progress),
+                child: const SizedBox.expand(),
+              );
+              final panel =
                   indicator ??
                   CSurface(
-                    style: resolved.panel!,
+                    style: style.panel!,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 10,
                       children: [
                         const CSpinner(size: CSize.sm),
-                        if (hasLabel)
+                        if (label.isNotEmpty)
                           Flexible(
                             child: Text(
-                              label!,
+                              label,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -147,41 +215,55 @@ class CLoadingOverlay extends StatelessWidget {
                       ],
                     ),
                   );
-              Widget overlay = ColoredBox(
-                color: barrier.withValues(alpha: barrier.a * progress),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Opacity(
-                      opacity: progress,
-                      alwaysIncludeSemantics: loading,
-                      child: Transform.scale(
-                        scale: .94 + .06 * progress,
-                        child: loading
-                            ? Semantics(
-                                container: true,
-                                liveRegion: true,
-                                excludeSemantics: true,
-                                label: spoken,
-                                child: badge,
-                              )
-                            : ExcludeSemantics(child: badge),
-                      ),
+              return IgnorePointer(
+                ignoring: !loading,
+                child: ExcludeFocus(
+                  excluding: !loading,
+                  child: ExcludeSemantics(
+                    excluding: !loading,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AbsorbPointer(
+                          child: ClipPath(
+                            clipper: clipper,
+                            child: sigma > .01
+                                ? BackdropFilter(
+                                    filter: ImageFilter.blur(
+                                      sigmaX: sigma,
+                                      sigmaY: sigma,
+                                    ),
+                                    child: tint,
+                                  )
+                                : tint,
+                          ),
+                        ),
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Opacity(
+                              opacity: progress,
+                              alwaysIncludeSemantics: true,
+                              child: Transform.scale(
+                                scale: .94 + .06 * progress,
+                                child: Semantics(
+                                  container: true,
+                                  liveRegion: true,
+                                  // A button in a custom indicator stays
+                                  // reachable.
+                                  explicitChildNodes: indicator != null,
+                                  excludeSemantics: indicator == null,
+                                  label: spoken,
+                                  child: panel,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              );
-              if (sigma > .01) {
-                overlay = ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                    child: overlay,
-                  ),
-                );
-              }
-              return IgnorePointer(
-                ignoring: !loading,
-                child: AbsorbPointer(absorbing: loading, child: overlay),
               );
             },
           ),

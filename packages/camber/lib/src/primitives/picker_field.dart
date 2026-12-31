@@ -3,6 +3,7 @@
 
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/popover.dart';
+import 'package:camber/src/components/select.dart';
 import 'package:camber/src/components/sheet.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/primitives/field_action.dart';
@@ -30,6 +31,7 @@ class PickerField extends StatefulWidget {
     this.leading,
     this.onCleared,
     this.focusNode,
+    this.presentation = CPresentation.adaptive,
     this.style,
     super.key,
   });
@@ -51,6 +53,9 @@ class PickerField extends StatefulWidget {
   final Widget? leading;
   final VoidCallback? onCleared;
   final FocusNode? focusNode;
+
+  /// Whether it opens next to the field or as a sheet.
+  final CPresentation presentation;
   final CFieldStyle? style;
 
   @override
@@ -69,7 +74,12 @@ class _PickerFieldState extends State<PickerField> {
 
   Future<void> _open() async {
     if (_sheetOpen) return;
-    if (MediaQuery.sizeOf(context).width >= 600) return _popup.toggle();
+    final sheet = switch (widget.presentation) {
+      CPresentation.menu => false,
+      CPresentation.sheet => true,
+      CPresentation.adaptive => MediaQuery.sizeOf(context).width < 600,
+    };
+    if (!sheet) return _popup.toggle();
     setState(() => _sheetOpen = true);
     final title = widget.label ?? widget.placeholder;
     await CSheet.show<void>(
@@ -178,11 +188,11 @@ class _PickerFieldState extends State<PickerField> {
       children: [
         field,
         Padding(
-          padding: const EdgeInsetsDirectional.only(end: 38),
+          padding: beforeEndIcon(context, style.padding!),
           child: FieldAction(
             glyph: Glyph.close,
             label: CLabels.of(context).clear,
-            onPressed: widget.onCleared!,
+            onPressed: widget.onCleared,
           ),
         ),
       ],

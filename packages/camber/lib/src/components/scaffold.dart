@@ -100,11 +100,13 @@ class CScaffold extends StatefulWidget {
     this.footer,
     this.floating,
     this.onRefresh,
+    this.refreshController,
     this.controller,
     this.align = MainAxisAlignment.start,
     this.padding,
     this.spacing,
     this.hideBarsOnScroll = false,
+    this.resizeToAvoidBottomInset = true,
     this.style,
     super.key,
   }) : itemCount = null,
@@ -139,10 +141,12 @@ class CScaffold extends StatefulWidget {
     this.footer,
     this.floating,
     this.onRefresh,
+    this.refreshController,
     this.controller,
     this.padding,
     this.spacing,
     this.hideBarsOnScroll = false,
+    this.resizeToAvoidBottomInset = true,
     this.style,
     super.key,
   }) : children = null,
@@ -167,10 +171,12 @@ class CScaffold extends StatefulWidget {
     this.footer,
     this.floating,
     this.onRefresh,
+    this.refreshController,
     this.controller,
     this.padding,
     this.spacing,
     this.hideBarsOnScroll = false,
+    this.resizeToAvoidBottomInset = true,
     this.style,
     super.key,
   }) : children = null,
@@ -200,6 +206,7 @@ class CScaffold extends StatefulWidget {
     this.footer,
     this.floating,
     this.hideBarsOnScroll = false,
+    this.resizeToAvoidBottomInset = true,
     this.style,
     super.key,
   }) : children = null,
@@ -214,6 +221,7 @@ class CScaffold extends StatefulWidget {
        loadMoreThreshold = 0,
        slivers = null,
        onRefresh = null,
+       refreshController = null,
        controller = null,
        padding = null,
        spacing = null,
@@ -283,6 +291,9 @@ class CScaffold extends StatefulWidget {
   /// Adds pull to refresh.
   final Future<void> Function()? onRefresh;
 
+  /// Refreshes from code, such as a button. Needs [onRefresh].
+  final CRefreshController? refreshController;
+
   /// Controls the scroll position of the page.
   final ScrollController? controller;
 
@@ -298,6 +309,10 @@ class CScaffold extends StatefulWidget {
   /// Whether the bars make room while scrolling down. They come back when
   /// scrolling up.
   final bool hideBarsOnScroll;
+
+  /// Whether the page gets shorter to make room for the keyboard. Otherwise,
+  /// the keyboard covers the end of it.
+  final bool resizeToAvoidBottomInset;
 
   /// Changes the look of this page only.
   final CScaffoldStyle? style;
@@ -446,7 +461,7 @@ class _CScaffoldState extends State<CScaffold>
   }
 
   void _animateTo(ScrollPosition position, double target) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (stillOf(context)) {
       position.jumpTo(target);
     } else {
       unawaited(
@@ -557,9 +572,10 @@ class _CScaffoldState extends State<CScaffold>
   @override
   Widget build(BuildContext context) {
     final style = _style;
-    final color = style.background!.of(context);
+    final color = style.background!.or(.background).of(context);
     final media = MediaQuery.of(context);
-    final keyboard = media.viewInsets.bottom;
+    final resize = widget.resizeToAvoidBottomInset;
+    final keyboard = resize ? media.viewInsets.bottom : 0.0;
     final bar =
         widget.appBar ??
         (widget.title == null
@@ -570,7 +586,7 @@ class _CScaffoldState extends State<CScaffold>
                 actions: widget.actions,
               ));
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _systemBars(color.computeLuminance() < .4),
+      value: _systemBars(_isDark(color)),
       child: ColoredBox(
         color: color,
         child: LayoutBuilder(
@@ -583,7 +599,7 @@ class _CScaffoldState extends State<CScaffold>
                 ? 96 + (rtl ? media.padding.right : media.padding.left)
                 : 0.0;
             final page = media
-                .removeViewInsets(removeBottom: true)
+                .removeViewInsets(removeBottom: resize)
                 .removePadding(
                   removeLeft: rail && !rtl,
                   removeRight: rail && rtl,
@@ -618,7 +634,11 @@ class _CScaffoldState extends State<CScaffold>
                       bottom: 0,
                       width: side,
                       child: MediaQuery(
-                        data: media,
+                        // A notch on the other side is not its concern.
+                        data: media.removePadding(
+                          removeLeft: rtl,
+                          removeRight: !rtl,
+                        ),
                         child: BarScope(
                           overlap: false,
                           rail: true,
@@ -662,7 +682,7 @@ class _CScaffoldState extends State<CScaffold>
     required EdgeInsets padding,
     required CScaffoldStyle style,
   }) {
-    final color = style.background!.of(context);
+    final color = style.background!.or(.background).of(context);
     final custom = widget.child != null;
     // A custom page may not even scroll, so its title only opens on request.
     final large =
@@ -702,7 +722,7 @@ class _CScaffoldState extends State<CScaffold>
           );
     if (bar == null) _extra = 0;
 
-    // The keyboard slides over the bar. Once it covers it, the bar is gone.
+    // The keyboard slides over the bar. Once it covers it, the bar is hidden.
     final covered = keyboard > 160;
     final footer = widget.footer;
     final reveal = CTransition(spring: style.motion!);
@@ -786,7 +806,11 @@ class _CScaffoldState extends State<CScaffold>
               ),
             ),
             if (header != null) LayoutId(id: _Slot.top, child: header),
-            if (!covered) LayoutId(id: _Slot.navigation, child: navigationBar),
+            LayoutId(
+              id: _Slot.navigation,
+              // It keeps its state for when the keyboard is gone.
+              child: Offstage(offstage: covered, child: navigationBar),
+            ),
             LayoutId(id: _Slot.footer, child: footerBar),
             LayoutId(
               id: _Slot.floating,
@@ -811,8 +835,7 @@ class _CScaffoldState extends State<CScaffold>
   double get _space {
     final space = _extra - _scroll.value.pixels;
     // The refresh indicator needs the space below the bar for itself.
-    final stretches =
-        widget.onRefresh == null && !MediaQuery.disableAnimationsOf(context);
+    final stretches = widget.onRefresh == null && !stillOf(context);
     return space.clamp(0, _extra == 0 || !stretches ? _extra : double.infinity);
   }
 
@@ -870,10 +893,18 @@ class _CScaffoldState extends State<CScaffold>
   }
 
   /// Light icons over a cover, and otherwise what is readable on the bar.
+  // A see-through page is as dark as what is most likely behind it.
+  bool _isDark(Color color) =>
+      Color.alphaBlend(
+        color,
+        CTheme.of(context).colors.background,
+      ).computeLuminance() <
+      .4;
+
   SystemUiOverlayStyle _statusBar(AppBarHeader header, double space) {
     final light =
         header.bar.cover != null && space > header.extra * .4 ||
-        header.background.computeLuminance() < .4;
+        _isDark(header.background);
     return _systemBars(light);
   }
 
@@ -964,7 +995,13 @@ class _CScaffoldState extends State<CScaffold>
     final onRefresh = widget.onRefresh;
     return onRefresh == null
         ? scroll
-        : CRefresh(onRefresh: _refresh, child: scroll);
+        : CRefresh(
+            onRefresh: _refresh,
+            controller: widget.refreshController,
+            // Below the bar of the page, not behind it.
+            edgeOffset: insets.top,
+            child: scroll,
+          );
   }
 }
 

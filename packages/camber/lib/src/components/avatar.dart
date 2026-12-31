@@ -2,6 +2,7 @@ import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
+import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
@@ -30,7 +31,7 @@ class CAvatarStyle extends CStyle<CAvatarStyle> {
   /// The outline.
   final CBorder? border;
 
-  /// The corners. [CRadius.xl] by default, which is round.
+  /// The corners. [CRadius.full] by default, which is round.
   final CRadius? radius;
 
   /// The width and height.
@@ -55,7 +56,7 @@ class CAvatarStyle extends CStyle<CAvatarStyle> {
 
   @override
   CAvatarStyle select(List<Enum> when) {
-    final part = sizes?[when.first];
+    final part = when.isEmpty ? null : sizes?[when.first];
     return part == null ? this : merge(part);
   }
 
@@ -83,6 +84,8 @@ class CAvatar extends StatelessWidget {
     this.image,
     this.size = CSize.md,
     this.color,
+    this.fallback,
+    this.onPressed,
     this.style,
     super.key,
   });
@@ -95,6 +98,12 @@ class CAvatar extends StatelessWidget {
 
   /// 40, 48 or 64 across.
   final CSize size;
+
+  /// Shown instead of the initials, usually an icon.
+  final Widget? fallback;
+
+  /// Called when pressed, for example to open a profile.
+  final VoidCallback? onPressed;
 
   /// Tints the initials. Gray by default.
   final CColor? color;
@@ -123,7 +132,7 @@ class CAvatar extends StatelessWidget {
         background: paint.background,
         foreground: paint.foreground,
         size: extent,
-        radius: CRadius.xl,
+        radius: CRadius.full,
         text: text.medium,
       ),
       this.style,
@@ -135,38 +144,95 @@ class CAvatar extends StatelessWidget {
               foreground: paint.foreground,
             ),
     );
+    final short = _initials;
+    final fallback = this.fallback ?? (short.isEmpty ? const _Person() : null);
     final initials = Center(
-      child: Text(_initials, textScaler: TextScaler.noScaling),
+      child: fallback == null
+          ? Text(short, textScaler: TextScaler.noScaling)
+          : IconTheme.merge(
+              data: IconThemeData(size: style.size! * .5),
+              child: fallback,
+            ),
     );
     final image = this.image;
+    Widget face([CPressState state = CPressState.idle]) => CSurface(
+      state: state,
+      style: .new(
+        background: style.background,
+        foreground: style.foreground,
+        border: style.border,
+        radius: style.radius,
+        size: Size.square(style.size!),
+        text: style.text,
+      ),
+      clip: image != null,
+      child: image == null
+          ? initials
+          : Image(
+              image: image,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => initials,
+              frameBuilder: (_, child, frame, _) => AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: frame == null ? initials : SizedBox.expand(child: child),
+              ),
+            ),
+    );
+    if (onPressed != null) {
+      return CPressable(
+        onPressed: onPressed,
+        semanticLabel: name,
+        builder: (context, state) => ExcludeSemantics(child: face(state)),
+      );
+    }
     return Semantics(
       label: name,
       image: true,
       excludeSemantics: true,
-      child: CSurface(
-        style: .new(
-          background: style.background,
-          foreground: style.foreground,
-          border: style.border,
-          radius: style.radius,
-          size: Size.square(style.size!),
-          text: style.text,
-        ),
-        clip: image != null,
-        child: image == null
-            ? initials
-            : Image(
-                image: image,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initials,
-                frameBuilder: (_, child, frame, _) => AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: frame == null
-                      ? initials
-                      : SizedBox.expand(child: child),
-                ),
-              ),
-      ),
+      child: face(),
     );
   }
+}
+
+/// Somebody without a name.
+class _Person extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(IconTheme.of(context).size ?? 20),
+    painter: _PersonPainter(
+      IconTheme.of(context).color ?? CColor.muted.of(context),
+    ),
+  );
+}
+
+class _PersonPainter extends CustomPainter {
+  const new(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.shortestSide / 24;
+    final paint = Paint()..color = color;
+    canvas
+      ..drawCircle(Offset(12 * unit, 8 * unit), 4.5 * unit, paint)
+      ..drawRRect(
+        RRect.fromLTRBAndCorners(
+          3.5 * unit,
+          14.5 * unit,
+          20.5 * unit,
+          21.5 * unit,
+          topLeft: Radius.circular(6 * unit),
+          topRight: Radius.circular(6 * unit),
+          bottomLeft: Radius.circular(3 * unit),
+          bottomRight: Radius.circular(3 * unit),
+        ),
+        paint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_PersonPainter oldDelegate) => oldDelegate.color != color;
 }

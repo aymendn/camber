@@ -11,8 +11,12 @@ import 'package:flutter/widgets.dart';
 double toolbarHeight(BuildContext context) =>
     math.max(56, MediaQuery.textScalerOf(context).scale(18) * 28 / 18 + 12);
 
-double destinationHeight(BuildContext context) =>
-    52 + (MediaQuery.textScalerOf(context).scale(12) * 4 / 3).ceilToDouble();
+/// How tall one line of text is.
+double lineHeight(BuildContext context, TextStyle style) {
+  final size = style.fontSize ?? 14;
+  return (MediaQuery.textScalerOf(context).scale(size) * (style.height ?? 1.3))
+      .ceilToDouble();
+}
 
 class BarScope extends InheritedWidget {
   const new({

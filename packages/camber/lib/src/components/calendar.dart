@@ -70,6 +70,9 @@ class CCalendar extends StatefulWidget {
     this.firstDate,
     this.lastDate,
     this.isUnavailable,
+    this.displayedMonth,
+    this.onMonthChanged,
+    this.dayBuilder,
     this.focusNode,
     this.autofocus = false,
     this.style,
@@ -85,6 +88,9 @@ class CCalendar extends StatefulWidget {
     this.firstDate,
     this.lastDate,
     this.isUnavailable,
+    this.displayedMonth,
+    this.onMonthChanged,
+    this.dayBuilder,
     this.focusNode,
     this.autofocus = false,
     this.style,
@@ -117,6 +123,17 @@ class CCalendar extends StatefulWidget {
 
   /// Days that cannot be chosen or crossed. A tap past one starts a new range.
   final bool Function(DateTime day)? isUnavailable;
+
+  /// Any day of the month to show. By default, it starts with the one of the
+  /// value. Changing it turns the page.
+  final DateTime? displayedMonth;
+
+  /// Called with the first day of the month that came into view.
+  final ValueChanged<DateTime>? onMonthChanged;
+
+  /// Builds the content of a day around its number, for example to add a dot.
+  final Widget Function(BuildContext context, DateTime day, Widget number)?
+  dayBuilder;
 
   /// Controls keyboard focus for the whole grid.
   final FocusNode? focusNode;
@@ -179,7 +196,16 @@ class _CCalendarState extends State<CCalendar>
   void initState() {
     super.initState();
     _bounds();
-    _cursor = _initial;
+    final month = widget.displayedMonth;
+    _cursor = month == null || _index(month) == _index(_initial)
+        ? _initial
+        : _clamp(DateTime(month.year, month.month));
+  }
+
+  /// Tells which month is on screen, if that is not the one of [before].
+  void _report(DateTime before) {
+    if (_index(before) == _index(_cursor)) return;
+    widget.onMonthChanged?.call(DateTime(_cursor.year, _cursor.month));
   }
 
   @override
@@ -195,6 +221,12 @@ class _CCalendarState extends State<CCalendar>
       }
     }
     _cursor = _clamp(_cursor);
+    final month = widget.displayedMonth;
+    if (month != null &&
+        month != oldWidget.displayedMonth &&
+        _index(month) != _index(_cursor)) {
+      _cursor = _clamp(DateTime(month.year, month.month));
+    }
     if (_anchor != null && !_available(_anchor!)) _anchor = null;
   }
 
@@ -229,6 +261,7 @@ class _CCalendarState extends State<CCalendar>
 
   void _move(DateTime target) {
     final next = _clamp(target);
+    final before = _cursor;
     final delta = _index(next) - _index(_cursor);
     setState(() {
       _cursor = next;
@@ -238,6 +271,7 @@ class _CCalendarState extends State<CCalendar>
       }
     });
     if (_neighbor != 0) _settle();
+    _report(before);
   }
 
   void _settle() {
@@ -282,10 +316,12 @@ class _CCalendarState extends State<CCalendar>
 
   void _activate(DateTime d) {
     if (_view == _View.days) return _pick(d);
+    final before = _cursor;
     setState(() {
       _cursor = _clamp(d);
       _view = _view == _View.years ? _View.months : _View.days;
     });
+    _report(before);
   }
 
   void _heading() {
@@ -370,33 +406,40 @@ class _CCalendarState extends State<CCalendar>
       ),
       widget.style,
     );
-    return Focus(
-      canRequestFocus: false,
-      includeSemantics: false,
-      onKeyEvent: _key,
-      child: FocusableActionDetector(
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
-        descendantsAreFocusable: false,
-        includeFocusSemantics: false,
-        onShowFocusHighlight: (value) => setState(() => _focused = value),
-        child: Align(
-          heightFactor: 1,
-          widthFactor: 1,
-          child: SizedBox(
-            width: 350,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _header(),
-                if (_view == _View.days) ...[
-                  _weekdays(),
-                  _pages(),
-                ] else
-                  _choices(),
-              ],
+    return Align(
+      heightFactor: 1,
+      widthFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 350),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _header(),
+            // The buttons above are reached with Tab, the days with the arrows.
+            Focus(
+              canRequestFocus: false,
+              includeSemantics: false,
+              onKeyEvent: _key,
+              child: FocusableActionDetector(
+                focusNode: widget.focusNode,
+                autofocus: widget.autofocus,
+                descendantsAreFocusable: false,
+                includeFocusSemantics: false,
+                onShowFocusHighlight: (value) =>
+                    setState(() => _focused = value),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_view == _View.days) ...[
+                      _weekdays(),
+                      _pages(),
+                    ] else
+                      _choices(),
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -600,8 +643,13 @@ class _CCalendarState extends State<CCalendar>
     final diameter = (cell - 4).clamp(0.0, 38.0);
     Widget week(int row) {
       final dates = List.generate(7, (i) => _offset(origin, row * 7 + i));
+      // The days around the month belong to other pages.
       bool inside(DateTime d) =>
-          a != null && b != null && !d.isBefore(a) && !d.isAfter(b);
+          a != null &&
+          b != null &&
+          d.month == month.month &&
+          !d.isBefore(a) &&
+          !d.isAfter(b);
       final left = dates.indexWhere(inside);
       final right = dates.lastIndexWhere(inside);
       return SizedBox(
@@ -635,7 +683,7 @@ class _CCalendarState extends State<CCalendar>
                       outside: d.month != month.month,
                       today: d == today,
                       selected: inside(d),
-                      endpoint: d == a || d == b,
+                      endpoint: inside(d) && (d == a || d == b),
                     ),
                   ),
               ],
@@ -663,6 +711,10 @@ class _CCalendarState extends State<CCalendar>
     final enabled = !outside && _available(d);
     final focused = !outside && _focused && d == _cursor;
     final ink = today && !endpoint ? _style.today!.of(context) : null;
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(_labels.formatNumber(d.day), style: TextStyle(color: ink)),
+    );
     return MergeSemantics(
       child: CPressable(
         selected: selected,
@@ -697,13 +749,10 @@ class _CCalendarState extends State<CCalendar>
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              _labels.formatNumber(d.day),
-                              style: TextStyle(color: ink),
-                            ),
-                          ),
+                          if (outside || widget.dayBuilder == null)
+                            number
+                          else
+                            widget.dayBuilder!(context, d, number),
                           if (today)
                             Positioned(
                               bottom: 3,

@@ -50,7 +50,6 @@ class AppBarHeader extends SliverPersistentHeaderDelegate {
     double edge = 20,
   }) {
     final theme = CTheme.of(context);
-    final toolbar = toolbarHeight(context);
     final top = MediaQuery.paddingOf(context).top;
     final page = BarScope.of(context)?.color;
     final style = theme.style(
@@ -59,24 +58,34 @@ class AppBarHeader extends SliverPersistentHeaderDelegate {
         foreground: .foreground,
         title: theme.text.lg.semibold,
         largeTitle: theme.text.xxl.copyWith(fontWeight: FontWeight.w700),
+        description: theme.text.sm,
       ),
       bar.style,
+    );
+    final below = bar.description == null
+        ? 0.0
+        : lineHeight(context, style.description!);
+    final toolbar = math.max(
+      toolbarHeight(context),
+      below == 0 ? 0.0 : lineHeight(context, style.title!) + below + 8,
     );
     return AppBarHeader._(
       bar: bar,
       style: style,
       background: style.background!.resolve(theme.colors),
       foreground: style.foreground!.resolve(theme.colors),
-      back: bar.leading == null && (ModalRoute.canPopOf(context) ?? false),
+      back:
+          bar.leading == null &&
+          (bar.onBack != null || (ModalRoute.canPopOf(context) ?? false)),
       toolbar: toolbar,
       top: top,
       extra: !large
           ? 0
           : bar.cover != null
           ? math.max(0, bar.coverHeight - toolbar - top)
-          : MediaQuery.textScalerOf(context).scale(34) * 40 / 34 + 16,
+          : MediaQuery.textScalerOf(context).scale(34) * 40 / 34 + 16 + below,
       edge: edge,
-      stretch: !MediaQuery.disableAnimationsOf(context),
+      stretch: !stillOf(context),
     );
   }
 
@@ -123,6 +132,49 @@ class AppBarHeader extends SliverPersistentHeaderDelegate {
           ),
         );
 
+  /// The bar on its own, fully open.
+  Widget standalone(BuildContext context) {
+    final bottom = bar.bottom;
+    final header = extra == 0
+        ? SizedBox(
+            height: minExtent,
+            child: content(context, 0, overlap: false),
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final height = constraints.hasTightHeight
+                  ? math.max(minExtent, constraints.maxHeight)
+                  : maxExtent;
+              return SizedBox(
+                height: height,
+                child: content(context, height - minExtent, overlap: false),
+              );
+            },
+          );
+    if (bottom == null) return header;
+    final safe = MediaQuery.paddingOf(context);
+    return BarSurface(
+      overlap: false,
+      color: background,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BarBackground(child: header),
+          Padding(
+            padding: EdgeInsets.only(
+              left: safe.left + edge,
+              right: safe.right + edge,
+              top: 4,
+              bottom: 10,
+            ),
+            child: bottom,
+          ),
+        ],
+      ),
+    );
+  }
+
   /// The bar when it is [space] taller than folded.
   ///
   /// [shown] fades what is in it, for bars that hide while scrolling.
@@ -148,7 +200,7 @@ class AppBarHeader extends SliverPersistentHeaderDelegate {
                 ),
                 label: CLabels.of(context).back,
                 style: .new(foreground: .from(foreground), iconSize: 28),
-                onPressed: () => Navigator.maybePop(context),
+                onPressed: bar.onBack ?? () => Navigator.maybePop(context),
               )
             : null);
     final titleStyle = TextStyle.lerp(style.title, style.largeTitle, expanded)!;
@@ -180,11 +232,26 @@ class AppBarHeader extends SliverPersistentHeaderDelegate {
             ),
           ),
         ),
+        if (bar.description case final description?)
+          LayoutId(
+            id: _Slot.description,
+            child: Text(
+              description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.description!.copyWith(
+                color:
+                    style.description!.color ??
+                    Color.lerp(foreground, background, .4)!,
+              ),
+            ),
+          ),
         if (bar.actions.isNotEmpty)
           LayoutId(
             id: _Slot.actions,
             child: Row(
               mainAxisSize: MainAxisSize.min,
+              spacing: bar.actionsSpacing,
               children: [
                 for (final action in bar.actions) Flexible(child: action),
               ],
@@ -258,7 +325,7 @@ class AppBarHeader extends SliverPersistentHeaderDelegate {
       stretch != oldDelegate.stretch;
 }
 
-enum _Slot { leading, title, actions }
+enum _Slot { leading, title, description, actions }
 
 class _Layout extends MultiChildLayoutDelegate {
   new({
@@ -313,18 +380,29 @@ class _Layout extends MultiChildLayoutDelegate {
         maxHeight: size.height,
       ),
     );
-    final center = math.max(
+    final below = hasChild(_Slot.description)
+        ? layoutChild(
+            _Slot.description,
+            BoxConstraints(maxWidth: math.max(0, size.width - start - end)),
+          )
+        : Size.zero;
+    double x(double width) => lerpDouble(
+      math.max(
+        start,
+        math.min((size.width - width) / 2, size.width - end - width),
+      ),
       start,
-      math.min((size.width - child.width) / 2, size.width - end - child.width),
-    );
-    final open = cover ? toolbar + extra - child.height - 16 : toolbar + 8;
-    final y = lerpDouble((toolbar - child.height) / 2, open, expanded)!;
-    place(
-      _Slot.title,
-      child,
-      lerpDouble(center, start, expanded)!,
-      y + math.max(0, size.height - toolbar - extra),
-    );
+      expanded,
+    )!;
+    final height = child.height + below.height;
+    final open = cover ? toolbar + extra - height - 16 : toolbar + 8;
+    final y =
+        lerpDouble((toolbar - height) / 2, open, expanded)! +
+        math.max(0, size.height - toolbar - extra);
+    place(_Slot.title, child, x(child.width), y);
+    if (hasChild(_Slot.description)) {
+      place(_Slot.description, below, x(below.width), y + child.height);
+    }
   }
 
   @override

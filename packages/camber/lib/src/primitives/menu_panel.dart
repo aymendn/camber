@@ -38,7 +38,7 @@ CMenuStyle resolveMenuStyle(
         text: theme.text.base.medium,
         hovered: const .new(background: .neutral),
       ),
-      section: theme.text.sm.medium,
+      section: theme.text.sm.medium.copyWith(color: theme.colors.muted),
       minWidth: 200,
       maxWidth: 320,
       maxHeight: 420,
@@ -179,6 +179,7 @@ class MenuRow extends StatefulWidget {
     required this.onPressed,
     this.leading,
     this.description,
+    this.child,
     this.trailing,
     this.selected,
     this.color,
@@ -197,6 +198,9 @@ class MenuRow extends StatefulWidget {
   final VoidCallback onPressed;
   final Widget? leading;
   final String? description;
+
+  /// Replaces the texts on screen.
+  final Widget? child;
   final Widget? trailing;
   final bool? selected;
   final CColor? color;
@@ -247,15 +251,22 @@ class _MenuRowState extends State<MenuRow> {
     final description = widget.description;
     final trailing = widget.trailing;
     final selected = widget.selected ?? false;
+    // A choice in a menu, and not in a select.
+    final inMenu =
+        widget.role == SemanticsRole.menuItem && widget.selected != null;
 
     return Opacity(
       opacity: widget.enabled ? 1 : theme.disabledOpacity,
       child: MergeSemantics(
         child: Semantics(
-          role: widget.role,
+          role: !inMenu
+              ? widget.role
+              : widget.exclusive
+              ? SemanticsRole.menuItemRadio
+              : SemanticsRole.menuItemCheckbox,
           expanded: widget.expanded,
-          checked: widget.exclusive ? null : widget.selected,
-          selected: widget.exclusive ? widget.selected : null,
+          checked: inMenu || !widget.exclusive ? widget.selected : null,
+          selected: !inMenu && widget.exclusive ? widget.selected : null,
           inMutuallyExclusiveGroup: widget.exclusive ? true : null,
           child: MouseRegion(
             onEnter: (_) {
@@ -291,19 +302,21 @@ class _MenuRowState extends State<MenuRow> {
                     children: [
                       ?leading,
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(widget.label),
-                            if (description != null)
-                              Text(
-                                description,
-                                style: theme.text.sm.copyWith(
-                                  color: colors.muted,
-                                ),
-                              ),
-                          ],
-                        ),
+                        child:
+                            widget.child ??
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(widget.label),
+                                if (description != null)
+                                  Text(
+                                    description,
+                                    style: theme.text.sm.copyWith(
+                                      color: colors.muted,
+                                    ),
+                                  ),
+                              ],
+                            ),
                       ),
                       if (trailing != null)
                         DefaultTextStyle(

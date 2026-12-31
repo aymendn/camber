@@ -41,6 +41,37 @@ class CCarouselStyle extends CStyle<CCarouselStyle> {
   List<Object?> get props => [dot, arrow, gap];
 }
 
+/// When a [CCarousel] shows the arrows at its sides.
+enum CCarouselArrows {
+  /// While a mouse is over it.
+  hover,
+
+  /// All the time.
+  always,
+
+  /// Not at all.
+  never,
+}
+
+/// Moves a [CCarousel] from your code, and tells you when it moved.
+class CCarouselController extends ChangeNotifier {
+  _CCarouselState? _carousel;
+
+  /// The slide that is shown, counted from 0.
+  int get index => _carousel?._index ?? 0;
+
+  /// Goes to a slide.
+  void goTo(int index) => _carousel?._select(index);
+
+  /// Goes to the next slide, if there is one.
+  void next() => _carousel?._move(1);
+
+  /// Goes back to the previous slide, if there is one.
+  void previous() => _carousel?._move(-1);
+
+  void _moved() => notifyListeners();
+}
+
 /// Slides to swipe through, one at a time.
 ///
 /// ```dart
@@ -50,29 +81,65 @@ class CCarouselStyle extends CStyle<CCarouselStyle> {
 /// )
 /// ```
 ///
-/// Dots show the position. With a mouse, arrows appear on top. Screen readers
-/// and the arrow keys move through the slides too.
+/// Dots show the position and lead to a slide. With a mouse, arrows appear on
+/// top. Screen readers and the arrow keys move through the slides too.
 class CCarousel extends StatefulWidget {
   /// Creates a carousel.
   const new({
     required this.children,
     this.aspectRatio = 16 / 9,
+    this.height,
     this.fraction = 1,
     this.loop = false,
     this.autoplay,
     this.dots = true,
+    this.arrows = CCarouselArrows.hover,
     this.initialIndex = 0,
+    this.controller,
     this.onChanged,
     this.semanticLabel,
     this.style,
     super.key,
-  }) : assert(fraction > 0 && fraction <= 1, 'Use a part of the width.');
+  }) : itemCount = null,
+       itemBuilder = null,
+       assert(fraction > 0 && fraction <= 1, 'Use a part of the width.');
+
+  /// Creates a carousel that builds each slide when it is close, for many of
+  /// them.
+  const new builder({
+    required int this.itemCount,
+    required IndexedWidgetBuilder this.itemBuilder,
+    this.aspectRatio = 16 / 9,
+    this.height,
+    this.fraction = 1,
+    this.loop = false,
+    this.autoplay,
+    this.dots = true,
+    this.arrows = CCarouselArrows.hover,
+    this.initialIndex = 0,
+    this.controller,
+    this.onChanged,
+    this.semanticLabel,
+    this.style,
+    super.key,
+  }) : children = const [],
+       assert(itemCount >= 0, 'There cannot be less than no slides.'),
+       assert(fraction > 0 && fraction <= 1, 'Use a part of the width.');
 
   /// The slides. Each one fills its place.
   final List<Widget> children;
 
+  /// How many slides [itemBuilder] makes.
+  final int? itemCount;
+
+  /// Builds a slide.
+  final IndexedWidgetBuilder? itemBuilder;
+
   /// The width divided by the height.
   final double aspectRatio;
+
+  /// A fixed height, in place of [aspectRatio].
+  final double? height;
 
   /// How much of the width a slide takes. With less than 1, the next ones peek
   /// in from the sides.
@@ -83,15 +150,22 @@ class CCarousel extends StatefulWidget {
 
   /// How long to show each slide before moving on. Null waits for the user.
   ///
-  /// It pauses while someone touches or points at it, and stays still for
+  /// It pauses while someone touches it, points at it or moves through it with
+  /// the keyboard, and stays still for
   /// screen readers and with reduced motion.
   final Duration? autoplay;
 
   /// Whether to show the dots.
   final bool dots;
 
+  /// When to show the arrows.
+  final CCarouselArrows arrows;
+
   /// The slide to start with.
   final int initialIndex;
+
+  /// Moves it from your code.
+  final CCarouselController? controller;
 
   /// Called with the slide that came into view.
   final ValueChanged<int>? onChanged;
@@ -111,16 +185,23 @@ class _CCarouselState extends State<CCarousel> {
   static const _rounds = 10000;
 
   late PageController _pages = _controller(
-    widget.initialIndex + (widget.loop ? _rounds * _count : 0),
+    (_count == 0 ? 0 : widget.initialIndex.clamp(0, _count - 1)) +
+        (widget.loop ? _rounds * _count : 0),
   );
   late int _page = _pages.initialPage;
   Timer? _timer;
   bool _hovered = false;
   bool _touched = false;
   bool _focused = false;
+
+  /// Whether the focus is on the carousel or something in it.
+  bool _inside = false;
   bool _still = false;
 
-  int get _count => widget.children.length;
+  int get _count => _countOf(widget);
+  static int _countOf(CCarousel widget) =>
+      widget.itemCount ?? widget.children.length;
+
   int get _index => _count == 0 ? 0 : _page % _count;
 
   PageController _controller(int page) =>
@@ -129,23 +210,35 @@ class _CCarouselState extends State<CCarousel> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
+    _still = stillOf(context) || MediaQuery.accessibleNavigationOf(context);
     _play();
   }
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller?._carousel = this;
+    FocusManager.instance.addHighlightModeListener(_modeChanged);
+  }
+
+  void _modeChanged(FocusHighlightMode _) => _play();
+
+  @override
   void didUpdateWidget(CCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      if (oldWidget.controller?._carousel == this) {
+        oldWidget.controller?._carousel = null;
+      }
+      widget.controller?._carousel = this;
+    }
     if (oldWidget.fraction != widget.fraction ||
         oldWidget.loop != widget.loop ||
-        oldWidget.children.length != _count) {
+        _countOf(oldWidget) != _count) {
       final old = _pages;
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-      final index = oldWidget.children.isEmpty
-          ? 0
-          : _page % oldWidget.children.length;
+      final before = _countOf(oldWidget);
+      final index = before == 0 ? 0 : _page % before;
       _page =
           index.clamp(0, _count == 0 ? 0 : _count - 1) +
           (widget.loop ? _rounds * _count : 0);
@@ -156,6 +249,10 @@ class _CCarouselState extends State<CCarousel> {
 
   @override
   void dispose() {
+    if (widget.controller?._carousel == this) {
+      widget.controller?._carousel = null;
+    }
+    FocusManager.instance.removeHighlightModeListener(_modeChanged);
     _timer?.cancel();
     _pages.dispose();
     super.dispose();
@@ -164,7 +261,15 @@ class _CCarouselState extends State<CCarousel> {
   void _play() {
     _timer?.cancel();
     final autoplay = widget.autoplay;
-    if (autoplay == null || _still || _hovered || _touched || _count < 2) {
+    final keyboard =
+        _inside &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    if (autoplay == null ||
+        _still ||
+        _hovered ||
+        _touched ||
+        keyboard ||
+        _count < 2) {
       return;
     }
     _timer = Timer(autoplay, () {
@@ -179,7 +284,7 @@ class _CCarouselState extends State<CCarousel> {
   void _goTo(int page) {
     if (!_pages.hasClients) return;
     final movement = CSpring.move.resolve(motionOf(context));
-    if (movement.ms == 0 || MediaQuery.disableAnimationsOf(context)) {
+    if (movement.ms == 0 || stillOf(context)) {
       return _pages.jumpToPage(page);
     }
     _pages.animateToPage(
@@ -187,6 +292,12 @@ class _CCarouselState extends State<CCarousel> {
       duration: Duration(milliseconds: movement.ms),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  /// Goes to a slide the short way.
+  void _select(int index) {
+    if (_count == 0) return;
+    _goTo(_page - _index + index.clamp(0, _count - 1));
   }
 
   void _move(int by) {
@@ -215,38 +326,45 @@ class _CCarouselState extends State<CCarousel> {
       widget.style,
     );
     final gap = style.gap!;
-    final slides = AspectRatio(
-      aspectRatio: widget.aspectRatio,
-      child: ScrollConfiguration(
-        // Drag with a mouse too.
-        behavior: ScrollConfiguration.of(context).copyWith(
-          scrollbars: false,
-          dragDevices: {...PointerDeviceKind.values},
-        ),
-        child: Listener(
-          onPointerDown: (_) {
-            _touched = true;
+    final pages = ScrollConfiguration(
+      // Drag with a mouse too.
+      behavior: ScrollConfiguration.of(
+        context,
+      ).copyWith(scrollbars: false, dragDevices: {...PointerDeviceKind.values}),
+      child: Listener(
+        onPointerDown: (_) {
+          _touched = true;
+          _play();
+        },
+        onPointerUp: (_) => _letGo(),
+        onPointerCancel: (_) => _letGo(),
+        child: PageView.builder(
+          controller: _pages,
+          clipBehavior: Clip.none,
+          itemCount: widget.loop && _count > 0 ? null : _count,
+          onPageChanged: (page) {
+            setState(() => _page = page);
+            widget.onChanged?.call(_index);
+            widget.controller?._moved();
             _play();
           },
-          onPointerUp: (_) => _letGo(),
-          onPointerCancel: (_) => _letGo(),
-          child: PageView.builder(
-            controller: _pages,
-            clipBehavior: Clip.none,
-            itemCount: widget.loop && _count > 0 ? null : _count,
-            onPageChanged: (page) {
-              setState(() => _page = page);
-              widget.onChanged?.call(_index);
-              _play();
-            },
-            itemBuilder: (context, index) => Padding(
-              padding: EdgeInsets.symmetric(horizontal: gap / 2),
-              child: widget.children[index % _count],
-            ),
+          itemBuilder: (context, index) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: gap / 2),
+            child:
+                widget.itemBuilder?.call(context, index % _count) ??
+                widget.children[index % _count],
           ),
         ),
       ),
     );
+    final slides = widget.height == null
+        ? AspectRatio(aspectRatio: widget.aspectRatio, child: pages)
+        : SizedBox(height: widget.height, child: pages);
+    final showArrows = switch (widget.arrows) {
+      CCarouselArrows.hover => _hovered,
+      CCarouselArrows.always => true,
+      CCarouselArrows.never => false,
+    };
 
     Widget arrow({required int by, required String label}) =>
         PositionedDirectional(
@@ -257,9 +375,9 @@ class _CCarouselState extends State<CCarousel> {
           child: Center(
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 150),
-              opacity: _hovered && _canGo(by) ? 1 : 0,
+              opacity: showArrows && _canGo(by) ? 1 : 0,
               child: IgnorePointer(
-                ignoring: !_hovered || !_canGo(by),
+                ignoring: !showArrows || !_canGo(by),
                 child: ExcludeFocus(
                   child: ExcludeSemantics(
                     child: CPressable(
@@ -313,6 +431,10 @@ class _CCarouselState extends State<CCarousel> {
             },
           ),
         },
+        onFocusChange: (value) {
+          _inside = value;
+          _play();
+        },
         onShowFocusHighlight: (value) => setState(() => _focused = value),
         child: MouseRegion(
           onEnter: (_) => _hover(value: true),
@@ -337,7 +459,8 @@ class _CCarouselState extends State<CCarousel> {
               ),
               if (widget.dots && _count > 1)
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  // The rest is around the dots, to make them easy to hit.
+                  padding: const EdgeInsets.only(top: 3),
                   child: AnimatedBuilder(
                     animation: _pages,
                     builder: (context, _) => _dots(style.dot!),
@@ -369,10 +492,22 @@ class _CCarouselState extends State<CCarousel> {
     return ExcludeSemantics(
       child: Wrap(
         alignment: WrapAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
         children: [
-          for (var i = 0; i < _count; i++) _dot(style, _nearness(position, i)),
+          for (var i = 0; i < _count; i++)
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _select(i),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 9,
+                  ),
+                  child: _dot(style, _nearness(position, i)),
+                ),
+              ),
+            ),
         ],
       ),
     );
