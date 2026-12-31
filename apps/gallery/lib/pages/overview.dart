@@ -45,13 +45,11 @@ class _Heading extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.typography.lg.medium.copyWith(
-            color: theme.colors.foreground,
-          ),
+          style: theme.text.lg.medium.copyWith(color: theme.colors.foreground),
         ),
         Text(
           description,
-          style: theme.typography.sm.copyWith(color: theme.colors.muted),
+          style: theme.text.sm.copyWith(color: theme.colors.muted),
         ),
       ],
     );
@@ -70,36 +68,30 @@ class _SignIn extends StatelessWidget {
       children: [
         const _Heading('Create an account', 'Start your free trial today.'),
         CTextField(
-          variant: CTextFieldVariant.secondary,
+          variant: .inset,
           label: 'Email',
           placeholder: 'you@example.com',
           keyboardType: TextInputType.emailAddress,
           leading: DemoIcon.mail.widget,
         ),
-        const CTextField(
-          variant: CTextFieldVariant.secondary,
-          label: 'Password',
+        const CTextField.password(
+          variant: .inset,
           placeholder: 'At least 8 characters',
-          obscureText: true,
         ),
         Stateful<bool>(
           initial: true,
           builder: (value, onChanged) => CCheckbox(
             value: value,
             onChanged: onChanged,
-            label: const Text('Send me product updates'),
+            label: 'Send me product updates',
           ),
         ),
+        CButton('Create account', expand: true, onPressed: () {}),
         CButton(
+          'I have an account',
           expand: true,
           onPressed: () {},
-          child: const Text('Create account'),
-        ),
-        CButton(
-          expand: true,
-          variant: CButtonVariant.outline,
-          onPressed: () {},
-          child: const Text('I have an account'),
+          variant: .outline,
         ),
       ],
     ),
@@ -122,21 +114,14 @@ class _Plan extends StatelessWidget {
           builder: (value, onChanged) => CRadioGroup<String>(
             value: value,
             onChanged: onChanged,
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CRadio(
-                  value: 'starter',
-                  label: Text('Starter'),
-                  description: Text('For trying things out'),
-                ),
-                CRadio(
-                  value: 'pro',
-                  label: Text('Pro'),
-                  description: Text('For people who ship'),
-                ),
-              ],
-            ),
+            options: const [
+              COption(
+                'Starter',
+                value: 'starter',
+                description: 'For trying things out',
+              ),
+              COption('Pro', value: 'pro', description: 'For people who ship'),
+            ],
           ),
         ),
       ],
@@ -154,7 +139,7 @@ class _Profile extends StatelessWidget {
       child: Row(
         spacing: 12,
         children: [
-          const CAvatar(name: 'Lina Haddad', color: CColor.accent),
+          const CAvatar('Lina Haddad', color: CColor.accent),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,14 +150,12 @@ class _Profile extends StatelessWidget {
                 ),
                 Text(
                   'Designer',
-                  style: theme.typography.sm.copyWith(
-                    color: theme.colors.muted,
-                  ),
+                  style: theme.text.sm.copyWith(color: theme.colors.muted),
                 ),
               ],
             ),
           ),
-          const CChip(color: CColor.success, child: Text('Active')),
+          const CChip('Active', color: CColor.success),
         ],
       ),
     );
@@ -195,10 +178,7 @@ class _Preferences extends StatelessWidget {
             expand: true,
             value: value,
             onChanged: onChanged,
-            tabs: const [
-              CTab(value: 0, child: Text('Alerts')),
-              CTab(value: 1, child: Text('Sound')),
-            ],
+            tabs: const [CTab('Alerts', value: 0), CTab('Sound', value: 1)],
           ),
         ),
         Stateful<bool>(
@@ -206,8 +186,8 @@ class _Preferences extends StatelessWidget {
           builder: (value, onChanged) => CSwitch(
             value: value,
             onChanged: onChanged,
-            label: const Text('Notifications'),
-            description: const Text('Messages and mentions'),
+            label: 'Notifications',
+            description: 'Messages and mentions',
           ),
         ),
         const CSeparator(),
@@ -216,8 +196,8 @@ class _Preferences extends StatelessWidget {
           builder: (value, onChanged) => CSwitch(
             value: value,
             onChanged: onChanged,
-            label: const Text('Weekly summary'),
-            description: const Text('Every Monday morning'),
+            label: 'Weekly summary',
+            description: 'Every Monday morning',
           ),
         ),
         const CSeparator(),
@@ -239,14 +219,14 @@ class _Upload extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CAlert(
+    'Storage almost full',
     color: CColor.warning,
-    title: const Text('Storage almost full'),
-    description: const Text('Free up space or upgrade.'),
-    action: CButton(
+    description: 'Free up space or upgrade.',
+    trailing: CButton(
+      'Upgrade',
       size: CSize.sm,
-      variant: CButtonVariant.secondary,
       onPressed: () {},
-      child: const Text('Upgrade'),
+      variant: .soft,
     ),
   );
 }

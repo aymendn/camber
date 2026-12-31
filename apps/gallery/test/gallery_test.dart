@@ -1,18 +1,19 @@
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/main.dart';
+import 'package:camber_gallery/settings.dart';
 import 'package:camber_gallery/shell.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Future<void> open(WidgetTester tester, Size size) async {
+  Future<void> open(WidgetTester tester, Size size, {String? page}) async {
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const GalleryApp());
+    await tester.pumpWidget(GalleryApp(parameters: {'c': ?page}));
   }
 
   // Some pages have endless animations, so this can't wait for them to settle.
@@ -45,6 +46,24 @@ void main() {
     await settle(tester);
     expect(Directionality.of(shell(tester)), TextDirection.rtl);
     expect(tester.takeException(), isNull);
+  });
+
+  test('the theme is written as code', () {
+    final settings = GallerySettings(parameters: const {});
+    addTearDown(settings.dispose);
+    expect(settings.code, 'const theme = CThemeData();');
+    settings
+      ..accent = GalleryAccent.pink
+      ..radius = 8
+      ..density = CDensity.compact
+      ..motion = GalleryMotion.lively;
+    expect(settings.code, '''
+const theme = CThemeData(
+  accent: .new(0xFFEC4899),
+  radius: 8,
+  density: .compact,
+  motion: .lively,
+);''');
   });
 
   for (final (name, size, options) in [
@@ -93,12 +112,9 @@ void main() {
     ('a phone with large text', const Size(375, 800), true),
   ]) {
     testWidgets('every sheet fits on $name', (tester) async {
-      await open(tester, size);
+      await open(tester, size, page: 'sheet');
       if (large) tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
-      final item = find.text('Bottom sheet').first;
-      await tester.ensureVisible(item);
-      await tester.tap(item);
       await settle(tester);
       final buttons = find.text('Open sheet');
       final count = tester.widgetList(buttons).length;

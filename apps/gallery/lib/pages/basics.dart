@@ -99,11 +99,11 @@ class _BackupState extends State<_Backup> {
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: CButton(
-          variant: CButtonVariant.secondary,
+          _synced == 40 ? 'Start over' : 'Sync 8 photos',
           size: CSize.sm,
           onPressed: () =>
               setState(() => _synced = _synced == 40 ? 0 : _synced + 8),
-          child: Text(_synced == 40 ? 'Start over' : 'Sync 8 photos'),
+          variant: .soft,
         ),
       ),
     ],
@@ -116,8 +116,11 @@ Widget _numbers(BuildContext context) => demos([
     note: 'Hold either button to speed up. Try the arrow keys while editing.',
     code: '''
 CNumberField(
-  label: 'Guests', min: 1, max: 12,
-  value: guests, onChanged: setGuests,
+  label: 'Guests',
+  min: 1,
+  max: 12,
+  value: guests,
+  onChanged: setGuests,
 )''',
     child: Stateful<int>(
       initial: 4,
@@ -135,8 +138,11 @@ CNumberField(
     title: 'Quarter steps',
     code: '''
 CNumberField(
-  step: .25, decimals: 2, min: 0,
-  value: price, onChanged: setPrice,
+  step: .25,
+  decimals: 2,
+  min: 0,
+  value: price,
+  onChanged: setPrice,
 )''',
     child: Stateful<double>(
       initial: 12.5,
@@ -154,8 +160,11 @@ CNumberField(
     title: 'In a cart',
     code: '''
 CNumberField(
-  compact: true, semanticLabel: 'Quantity',
-  min: 1, value: quantity, onChanged: setQuantity,
+  compact: true,
+  semanticLabel: 'Quantity',
+  min: 1,
+  value: quantity,
+  onChanged: setQuantity,
 )''',
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -202,26 +211,18 @@ CBadge(
           color: CColor.success,
           semanticLabel: 'Online',
           alignment: AlignmentDirectional.bottomEnd,
-          child: CAvatar(
-            name: 'Mila Park',
-            color: CColor.accent,
-            size: CSize.lg,
-          ),
+          child: CAvatar('Mila Park', color: CColor.accent, size: CSize.lg),
         ),
         CBadge(
           color: CColor.warning,
           semanticLabel: 'Away',
           alignment: AlignmentDirectional.bottomEnd,
-          child: CAvatar(name: 'Theo Kim', size: CSize.lg),
+          child: CAvatar('Theo Kim', size: CSize.lg),
         ),
         CBadge(
           semanticLabel: 'Busy',
           alignment: AlignmentDirectional.bottomEnd,
-          child: CAvatar(
-            name: 'Sam Cole',
-            color: CColor.warning,
-            size: CSize.lg,
-          ),
+          child: CAvatar('Sam Cole', color: CColor.warning, size: CSize.lg),
         ),
       ],
     ),
@@ -246,21 +247,21 @@ class _InboxState extends State<_Inbox> {
         count: _count,
         semanticLabel: '$_count unread',
         child: CButton.icon(
+          DemoIcon.mail.widget,
           onPressed: () => setState(() => _count = 0),
-          icon: DemoIcon.mail.widget,
-          semanticLabel: 'Inbox',
-          variant: CButtonVariant.tertiary,
+          label: 'Inbox',
+          variant: .soft,
         ),
       ),
       CButton(
+        'Add one',
         onPressed: () => setState(() => _count++),
-        variant: CButtonVariant.secondary,
-        child: const Text('Add one'),
+        variant: .soft,
       ),
       CButton(
+        'Add 100',
         onPressed: () => setState(() => _count += 100),
-        variant: CButtonVariant.ghost,
-        child: const Text('Add 100'),
+        variant: .ghost,
       ),
     ],
   );
@@ -274,7 +275,7 @@ CList(
   header: 'On this device',
   children: [
     CListItem(
-      title: const Text('Push alerts'),
+      'Push alerts',
       trailing: CSwitch(value: alerts, onChanged: setAlerts),
     ),
   ],
@@ -287,7 +288,7 @@ CList(
     code: '''
 ListView.builder(
   itemCount: teams.length,
-  itemBuilder: (_, i) => CListItem(title: Text(teams[i])),
+  itemBuilder: (_, i) => CListItem(teams[i]),
 )''',
     child: ListView.builder(
       primary: false,
@@ -297,10 +298,8 @@ ListView.builder(
       itemBuilder: (context, i) {
         final team = ['Design', 'Engineering', 'Support'][i];
         return CListItem(
-          leading: ExcludeSemantics(
-            child: CAvatar(name: team, size: CSize.sm),
-          ),
-          title: Text(team),
+          team,
+          leading: ExcludeSemantics(child: CAvatar(team, size: CSize.sm)),
           selected: i == 0,
         );
       },
@@ -320,16 +319,16 @@ class _SettingsState extends State<_Settings> {
   String _preview = 'When unlocked';
 
   Future<void> _choose() async {
-    final result = await showCSheet<String>(
-      context: context,
+    final result = await CSheet.show<String>(
+      context,
       builder: (context) => CSheet(
-        title: const Text('Show previews'),
+        title: 'Show previews',
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final option in ['Always', 'When unlocked', 'Never'])
               CListItem(
-                title: Text(option),
+                option,
                 selected: _preview == option,
                 chevron: false,
                 onPressed: () => Navigator.pop(context, option),
@@ -350,16 +349,16 @@ class _SettingsState extends State<_Settings> {
         header: 'On this device',
         children: [
           CListItem(
+            'Push alerts',
             leading: DemoIcon.bell.widget,
-            title: const Text('Push alerts'),
             trailing: CSwitch(
               value: _alerts,
               onChanged: (value) => setState(() => _alerts = value),
             ),
           ),
           CListItem(
+            'Previews',
             leading: DemoIcon.shield.widget,
-            title: const Text('Previews'),
             trailing: Text(_preview),
             enabled: _alerts,
             onPressed: _choose,
@@ -371,9 +370,9 @@ class _SettingsState extends State<_Settings> {
         footer: 'Sent on Mondays at 9 AM in your time zone.',
         children: [
           CListItem(
+            'Weekly digest',
             leading: DemoIcon.mail.widget,
-            title: const Text('Weekly digest'),
-            description: const Text('Highlights from your teams'),
+            description: 'Highlights from your teams',
             trailing: CCheckbox(
               value: _digest,
               onChanged: (value) => setState(() => _digest = value),
@@ -384,13 +383,10 @@ class _SettingsState extends State<_Settings> {
       CList(
         children: [
           CListItem(
+            'Clear notifications',
             leading: DemoIcon.trash.widget,
-            title: const Text('Clear notifications'),
-            danger: true,
-            onPressed: () => showCToast(
-              context: context,
-              toast: const CToast(title: Text('Notifications cleared')),
-            ),
+            color: .danger,
+            onPressed: () => CToast.show(context, 'Notifications cleared'),
           ),
         ],
       ),

@@ -61,7 +61,7 @@ class _Alerts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Panel([
-    Text('Notifications', style: CTheme.of(context).typography.lg.semibold),
+    Text('Notifications', style: CTheme.of(context).text.lg.semibold),
     for (final (label, description, initial) in [
       ('Payments', 'Every transaction', true),
       ('Card activity', 'Limits and freezes', true),
@@ -71,8 +71,8 @@ class _Alerts extends StatelessWidget {
       Stateful<bool>(
         initial: initial,
         builder: (value, change) => CSwitch(
-          label: Text(label),
-          description: Text(description),
+          label: label,
+          description: description,
           value: value,
           onChanged: change,
         ),
@@ -90,7 +90,7 @@ class _Payment extends StatelessWidget {
     final tone = theme.colors.tone(CColor.accent);
     return _Panel([
       ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(theme.radii.field),
+        borderRadius: BorderRadius.circular(theme.corner(.md)),
         child: ColoredBox(
           color: tone.solid,
           child: CustomPaint(
@@ -103,13 +103,13 @@ class _Payment extends StatelessWidget {
                 children: [
                   Text(
                     'Travel',
-                    style: theme.typography.lg.semibold.copyWith(
+                    style: theme.text.lg.semibold.copyWith(
                       color: tone.foreground,
                     ),
                   ),
                   Text(
                     '••••  4826',
-                    style: theme.typography.base.medium.copyWith(
+                    style: theme.text.base.medium.copyWith(
                       color: tone.foreground,
                       letterSpacing: 1,
                     ),
@@ -130,10 +130,7 @@ class _Payment extends StatelessWidget {
               spacing: 8,
               children: [
                 const Text('Daily limit'),
-                Text(
-                  '\$${limit.round()}',
-                  style: theme.typography.base.semibold,
-                ),
+                Text('\$${limit.round()}', style: theme.text.base.semibold),
               ],
             ),
             CSlider(
@@ -146,14 +143,10 @@ class _Payment extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             CButton(
+              'Save limit',
               expand: true,
-              onPressed: () => showCToast(
-                context: context,
-                toast: CToast(
-                  title: Text('Daily limit set to \$${limit.round()}'),
-                ),
-              ),
-              child: const Text('Save limit'),
+              onPressed: () =>
+                  CToast.show(context, 'Daily limit set to \$${limit.round()}'),
             ),
           ],
         ),
@@ -192,7 +185,7 @@ class _Team extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     return _Panel([
-      Text('Card access', style: theme.typography.lg.semibold),
+      Text('Card access', style: theme.text.lg.semibold),
       for (final (name, role) in [
         ('Lina Haddad', 'Admin'),
         ('Sam Rivera', 'Editor'),
@@ -207,7 +200,7 @@ class _Team extends StatelessWidget {
               spacing: 10,
               children: [
                 CAvatar(
-                  name: name,
+                  name,
                   color: role == 'Admin' ? CColor.accent : CColor.neutral,
                 ),
                 Expanded(
@@ -217,7 +210,7 @@ class _Team extends StatelessWidget {
                       Text(name),
                       Text(
                         value,
-                        style: theme.typography.sm.copyWith(
+                        style: theme.text.sm.copyWith(
                           color: theme.colors.muted,
                         ),
                       ),
@@ -227,16 +220,12 @@ class _Team extends StatelessWidget {
                 CMenu(
                   items: [
                     for (final option in ['Admin', 'Editor', 'Viewer'])
-                      CMenuItem(
-                        onPressed: () => change(option),
-                        child: Text(option),
-                      ),
+                      CMenuItem(option, onPressed: () => change(option)),
                   ],
                   builder: (context, menu) => CButton.icon(
+                    DemoIcon.more.widget,
                     size: CSize.sm,
-                    variant: CButtonVariant.ghost,
-                    semanticLabel: 'Change access for $name',
-                    icon: DemoIcon.more.widget,
+                    label: 'Change access for $name',
                     onPressed: menu.toggle,
                   ),
                 ),
@@ -283,15 +272,12 @@ class _Code extends StatelessWidget {
           child: DemoIcon.shield.widget,
         ),
       ),
-      Text('Confirm payment', style: theme.typography.lg.semibold),
+      Text('Confirm payment', style: theme.text.lg.semibold),
       const Text('Enter any four digits to try the code field.'),
       COtpField(
         length: 4,
-        variant: CTextFieldVariant.secondary,
-        onCompleted: (_) => showCToast(
-          context: context,
-          toast: const CToast(title: Text('Payment confirmed')),
-        ),
+        variant: .inset,
+        onCompleted: (_) => CToast.show(context, 'Payment confirmed'),
       ),
     ]);
   }
@@ -304,12 +290,12 @@ class _Receipts extends StatelessWidget {
   Widget build(BuildContext context) => Stateful<int>(
     initial: 3,
     builder: (count, change) => _Panel([
-      Text('Trip receipts', style: CTheme.of(context).typography.lg.semibold),
+      Text('Trip receipts', style: CTheme.of(context).text.lg.semibold),
       for (final (i, name) in ['Flight', 'Hotel', 'Taxi'].indexed)
         CCheckbox(
           value: count & (1 << i) != 0,
           onChanged: (_) => change(count ^ (1 << i)),
-          label: Text(name),
+          label: name,
         ),
       CProgress(
         label: 'Collected',

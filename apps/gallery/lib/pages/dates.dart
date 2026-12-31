@@ -99,6 +99,26 @@ CDateField(
       ),
     ),
     Demo(
+      title: 'With a time',
+      code: '''
+CDateField(
+  label: 'Starts',
+  time: true,
+  value: start,
+  onChanged: (value) => setState(() => start = value),
+)''',
+      child: Stateful<DateTime?>(
+        initial: null,
+        builder: (value, change) => CDateField(
+          label: 'Starts',
+          placeholder: 'Choose a day and time',
+          time: true,
+          value: value,
+          onChanged: change,
+        ),
+      ),
+    ),
+    Demo(
       title: 'Time away',
       child: Stateful<CDateRange?>(
         initial: null,

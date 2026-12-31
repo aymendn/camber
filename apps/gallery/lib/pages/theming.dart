@@ -12,108 +12,141 @@ const theming = GalleryPage(
   builder: _theming,
 );
 
-const _pink = Color(0xFFEC4899);
+const _checkout = CThemeData(accent: .pink);
+
+/// A whole design in a few lines.
+const _bakery = CThemeData(
+  accent: .new(0xFFB4532A),
+  background: .adaptive(light: .new(0xFFFBF5EC), dark: .new(0xFF1C1512)),
+  surface: .adaptive(light: .new(0xFFFFFDF9), dark: .new(0xFF2A201B)),
+  radius: 12,
+  styles: [
+    CButtonStyle(radius: .full),
+    CCardStyle(border: .new(.border), shadow: .none),
+  ],
+);
 
 Widget _theming(BuildContext context) => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,
   children: [
     Demo(
-      title: 'One token, one part of the screen',
+      title: 'A whole design',
+      note: 'Say only what is different. Everything else follows.',
+      code: '''
+const bakery = CThemeData(
+  accent: .new(0xFFB4532A),
+  background: .adaptive(light: .new(0xFFFBF5EC), dark: .new(0xFF1C1512)),
+  surface: .adaptive(light: .new(0xFFFFFDF9), dark: .new(0xFF2A201B)),
+  radius: 12,
+  styles: [
+    CButtonStyle(radius: .full),
+    CCardStyle(border: .new(.border), shadow: .none),
+  ],
+);
+
+runApp(const CApp(theme: bakery, home: HomePage()));''',
+      child: CTheme(
+        data: _bakery,
+        child: Builder(
+          builder: (context) => ColoredBox(
+            color: context.colors.background,
+            child: const Padding(
+              padding: EdgeInsets.all(20),
+              child: _Sample(title: 'Bakery'),
+            ),
+          ),
+        ),
+      ),
+    ),
+    const Demo(
+      title: 'One color, one part of the screen',
       note: 'Hover, soft, focus and text colors all follow the new accent.',
       code: '''
-CTheme.override(
-  (theme) => theme.withAccent(pink),
+CTheme(
+  data: const .new(accent: .pink),
   child: const CheckoutCard(),
 )''',
       child: Row(
         spacing: 12,
         children: [
-          const Expanded(child: _Sample(title: 'App theme')),
+          Expanded(child: _Sample(title: 'App theme')),
           Expanded(
-            child: CTheme.override(
-              (theme) => theme.withAccent(_pink),
-              child: const _Sample(title: 'Override'),
+            child: CTheme(
+              data: _checkout,
+              child: _Sample(title: 'Pink'),
             ),
           ),
         ],
       ),
     ),
-    Demo(
+    const Demo(
       title: 'Every button below',
-      note: 'Limit it to a variant or size with `when`.',
+      note: 'Change one variant or size with `variants` and `sizes`.',
       code: '''
-CTheme.override(
-  (theme) => theme
-      .withStyle(const CButtonStyle(radius: 8, height: 44))
-      .withStyle(
-        CButtonStyle(
-          background: theme.colors.foreground,
-          foreground: theme.colors.background,
-        ),
-        when: CButtonVariant.primary,
+CTheme(
+  data: const .new(
+    styles: [
+      CButtonStyle(
+        radius: .sm,
+        height: 44,
+        variants: {.filled: .new(background: .foreground)},
       ),
-  child: ...,
+    ],
+  ),
+  child: checkout,
 )''',
-      child: CTheme.override(
-        (theme) => theme
-            .withStyle(const CButtonStyle(radius: 8, height: 44))
-            .withStyle(
-              CButtonStyle(
-                background: theme.colors.foreground,
-                foreground: theme.colors.background,
-              ),
-              when: CButtonVariant.primary,
+      child: CTheme(
+        data: .new(
+          styles: [
+            CButtonStyle(
+              radius: .sm,
+              height: 44,
+              variants: {.filled: .new(background: .foreground)},
             ),
-        child: const _Buttons(),
+          ],
+        ),
+        child: _Buttons(),
       ),
     ),
     Demo(
       title: 'One button',
-      note: 'A plain color gets its pressed shade for free. Or set each state.',
+      note: 'A color is one word. Or decide about every state.',
       code: '''
+CButton('One word', onPressed: save, color: .green)
+
 CButton(
-  style: const CButtonStyle(
-    background: WidgetStateColor.fromMap({
-      WidgetState.pressed: Color(0xFFBE185D),
-      WidgetState.any: Color(0xFFEC4899),
-    }),
+  'Every state',
+  onPressed: save,
+  style: const .new(
+    background: .pink,
+    hovered: .new(background: .violet),
+    pressed: .new(background: .black, scale: .92),
   ),
-  ...
 )''',
       child: DemoRow(
         children: [
+          CButton('One word', onPressed: () {}, color: .green),
           CButton(
+            'Every state',
             onPressed: () {},
-            style: const CButtonStyle(background: Color(0xFF16A34A)),
-            child: const Text('Plain color'),
-          ),
-          CButton(
-            onPressed: () {},
-            style: const CButtonStyle(
-              background: WidgetStateColor.fromMap({
-                WidgetState.pressed: Color(0xFF831843),
-                WidgetState.any: _pink,
-              }),
+            style: const .new(
+              background: .pink,
+              hovered: .new(background: .violet),
+              pressed: .new(background: .black, scale: .92),
             ),
-            child: const Text('Per state'),
           ),
         ],
       ),
     ),
-    Demo(
+    const Demo(
       title: 'Always dark',
-      note: 'Replace the theme completely for a section.',
-      code: 'CTheme(data: CThemeData.dark(), child: ...)',
+      note: 'A mode for one section.',
+      code: 'CTheme(mode: .dark, child: hero)',
       child: CTheme(
-        data: CThemeData.dark(),
-        child: Builder(
-          builder: (context) => CCard(
-            style: CCardStyle(
-              background: CTheme.of(context).colors.background,
-              padding: const EdgeInsets.all(20),
-            ),
-            child: const _Buttons(),
-          ),
+        mode: .dark,
+        child: CCard(
+          style: .new(background: .background, padding: .all(20)),
+          child: _Buttons(),
         ),
       ),
     ),
@@ -122,13 +155,11 @@ CButton(
       note: 'Open it, then switch the mode inside. It follows both themes.',
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: CTheme.override(
-          (theme) => theme.withAccent(_pink),
+        child: CTheme(
+          data: _checkout,
           child: Builder(
-            builder: (context) => CButton(
-              onPressed: () => _openDialog(context),
-              child: const Text('Open dialog'),
-            ),
+            builder: (context) =>
+                CButton('Open dialog', onPressed: () => _openDialog(context)),
           ),
         ),
       ),
@@ -137,25 +168,25 @@ CButton(
       title: 'Your own tokens',
       note: 'Any class can travel with the theme.',
       code: '''
-theme.withExtension(GalleryTokens(heroStart: ..., heroEnd: ...));
+CThemeData(extensions: [GalleryTokens(heroEnd: .pink)])
 
-CTheme.of(context).extension<GalleryTokens>().heroStart;''',
+CTheme.extension<GalleryTokens>(context).heroEnd''',
       child: Builder(
         builder: (context) {
           final theme = CTheme.of(context);
-          final tokens = theme.extension<GalleryTokens>();
+          final tokens = CTheme.extension<GalleryTokens>(context);
           return Container(
             height: 96,
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               gradient: LinearGradient(
-                colors: [tokens.heroStart, tokens.heroEnd],
+                colors: [theme.colors.accent, tokens.heroEnd.of(context)],
               ),
-              shape: CShape(theme.radii.xl),
+              shape: CShape(theme.radius),
             ),
             child: Text(
               'GalleryTokens',
-              style: theme.typography.lg.semibold.copyWith(
+              style: theme.text.lg.semibold.copyWith(
                 color: theme.colors.accentForeground,
               ),
             ),
@@ -166,27 +197,19 @@ CTheme.of(context).extension<GalleryTokens>().heroStart;''',
   ],
 );
 
-void _openDialog(BuildContext context) => showCDialog<void>(
-  context: context,
+void _openDialog(BuildContext context) => CDialog.show<void>(
+  context,
   builder: (context) => CDialog(
-    title: const Text('Opened from a pink section'),
-    description: const Text(
-      'The accent comes from that section, the rest from the app.',
-    ),
+    title: 'Opened from a pink section',
+    description: 'The accent comes from that section, the rest from the app.',
     actions: [
+      CButton('Close', onPressed: () => Navigator.pop(context), variant: .soft),
       CButton(
-        variant: CButtonVariant.tertiary,
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-      CButton(
+        'Switch mode',
         onPressed: () {
           final dark = CTheme.of(context).brightness == Brightness.dark;
-          CThemeController.of(context).mode = dark
-              ? CThemeMode.light
-              : CThemeMode.dark;
+          context.themeMode = dark ? .light : .dark;
         },
-        child: const Text('Switch mode'),
       ),
     ],
   ),
@@ -203,22 +226,14 @@ class _Sample extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        CChip(color: CColor.accent, child: Text(title)),
+        CChip(title, color: CColor.accent),
         Stateful<bool>(
           initial: true,
-          builder: (value, onChanged) => CSwitch(
-            value: value,
-            onChanged: onChanged,
-            label: const Text('Enabled'),
-          ),
+          builder: (value, onChanged) =>
+              CSwitch(value: value, onChanged: onChanged, label: 'Enabled'),
         ),
-        CButton(expand: true, onPressed: () {}, child: const Text('Continue')),
-        CButton(
-          expand: true,
-          variant: CButtonVariant.secondary,
-          onPressed: () {},
-          child: const Text('Details'),
-        ),
+        CButton('Continue', expand: true, onPressed: () {}),
+        CButton('Details', expand: true, onPressed: () {}, variant: .soft),
       ],
     ),
   );
@@ -230,12 +245,8 @@ class _Buttons extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DemoRow(
     children: [
-      for (final variant in [
-        CButtonVariant.primary,
-        CButtonVariant.secondary,
-        CButtonVariant.outline,
-      ])
-        CButton(variant: variant, onPressed: () {}, child: Text(variant.name)),
+      for (final variant in [CVariant.filled, CVariant.soft, CVariant.outline])
+        CButton(variant.name, variant: variant, onPressed: () {}),
     ],
   );
 }
@@ -260,8 +271,8 @@ Widget _tokens(BuildContext context) {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            for (final color in CColor.values)
-              _ToneRow(name: color.name, tone: colors.tone(color)),
+            for (final MapEntry(:key, :value) in meanings.entries)
+              _ToneRow(name: key, tone: colors.tone(value)),
           ],
         ),
       ),
@@ -287,12 +298,12 @@ Widget _tokens(BuildContext context) {
             spacing: 8,
             children: [
               for (final (name, style) in [
-                ('xxl', theme.typography.xxl.semibold),
-                ('xl', theme.typography.xl.semibold),
-                ('lg', theme.typography.lg.medium),
-                ('base', theme.typography.base),
-                ('sm', theme.typography.sm),
-                ('xs', theme.typography.xs),
+                ('xxl', theme.text.xxl.semibold),
+                ('xl', theme.text.xl.semibold),
+                ('lg', theme.text.lg.medium),
+                ('base', theme.text.base),
+                ('sm', theme.text.sm),
+                ('xs', theme.text.xs),
               ])
                 Text(
                   'Polished $name',
@@ -334,9 +345,12 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CChip(
+    name,
     size: CSize.lg,
-    style: CChipStyle(background: background, foreground: foreground),
-    child: Text(name),
+    style: CChipStyle(
+      background: .from(background),
+      foreground: .from(foreground),
+    ),
   );
 }
 
@@ -358,15 +372,12 @@ class _SwatchBox extends StatelessWidget {
           decoration: ShapeDecoration(
             color: color,
             shape: CShape(
-              theme.radii.field,
+              theme.corner(.md),
               side: BorderSide(color: theme.colors.border),
             ),
           ),
         ),
-        Text(
-          name,
-          style: theme.typography.xs.copyWith(color: theme.colors.muted),
-        ),
+        Text(name, style: theme.text.xs.copyWith(color: theme.colors.muted)),
       ],
     );
   }

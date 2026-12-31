@@ -15,30 +15,40 @@ Widget _toast(BuildContext context) => demos([
     title: 'Colors',
     note: 'Open a few. Swipe one away, or rest the mouse on them.',
     code: '''
-showCToast(
-  context: context,
-  toast: const CToast(color: .success, title: Text('Changes saved')),
-);''',
+CToast.show(context, 'Changes saved', color: .success);''',
     child: DemoRow(
       children: [
-        for (final (color, title, description) in [
-          (CColor.neutral, 'Link copied', null),
-          (CColor.accent, 'New version available', 'Restart to update.'),
-          (CColor.success, 'Changes saved', null),
-          (CColor.warning, 'Storage almost full', '1 GB left of 15 GB.'),
-          (CColor.danger, 'Payment failed', 'Check your card and try again.'),
+        for (final (name, color, title, description) in [
+          ('Neutral', null, 'Link copied', null),
+          (
+            'Accent',
+            CColor.accent,
+            'New version available',
+            'Restart to update.',
+          ),
+          ('Success', CColor.success, 'Changes saved', null),
+          (
+            'Warning',
+            CColor.warning,
+            'Storage almost full',
+            '1 GB left of 15 GB.',
+          ),
+          (
+            'Danger',
+            CColor.danger,
+            'Payment failed',
+            'Check your card and try again.',
+          ),
         ])
           CButton(
-            variant: CButtonVariant.tertiary,
-            onPressed: () => showCToast(
-              context: context,
-              toast: CToast(
-                color: color,
-                title: Text(title),
-                description: description == null ? null : Text(description),
-              ),
+            name,
+            onPressed: () => CToast.show(
+              context,
+              title,
+              color: color,
+              description: description,
             ),
-            child: Text(titleOf(color)),
+            variant: .soft,
           ),
       ],
     ),
@@ -46,42 +56,23 @@ showCToast(
   Demo(
     title: 'With an action',
     code: '''
-showCToast(
-  context: context,
-  toast: CToast(
-    title: const Text('Message deleted'),
-    action: Builder(
-      builder: (context) => CButton(
-        size: .sm,
-        onPressed: () {
-          CToastEntry.of(context).close();
-          restore();
-        },
-        child: const Text('Undo'),
-      ),
-    ),
-  ),
+CToast.show(
+  context,
+  'Message deleted',
+  action: CToastAction('Undo', onPressed: restore),
 );''',
     child: DemoRow(
       children: [
         CButton(
-          variant: CButtonVariant.dangerSoft,
+          'Delete message',
           leading: DemoIcon.trash.widget,
-          onPressed: () => showCToast(
-            context: context,
-            toast: CToast(
-              title: const Text('Message deleted'),
-              action: Builder(
-                builder: (context) => CButton(
-                  variant: CButtonVariant.tertiary,
-                  size: CSize.sm,
-                  onPressed: CToastEntry.of(context).close,
-                  child: const Text('Undo'),
-                ),
-              ),
-            ),
+          onPressed: () => CToast.show(
+            context,
+            'Message deleted',
+            action: CToastAction('Undo', onPressed: () {}),
           ),
-          child: const Text('Delete message'),
+          variant: .soft,
+          color: .danger,
         ),
       ],
     ),
@@ -90,13 +81,9 @@ showCToast(
     title: 'Progress',
     note: 'One toast that changes when the work is done.',
     code: '''
-final toast = showCToast(
-  context: context,
-  duration: null,
-  toast: const CToast(loading: true, title: Text('Uploading 3 photos')),
-);
+final toast = CToast.show(context, 'Uploading 3 photos', loading: true);
 await upload();
-toast.update(const CToast(color: .success, title: Text('Photos uploaded')));''',
+toast.update('Photos uploaded', color: .success);''',
     child: DemoRow(children: [_Upload()]),
   ),
   Demo(
@@ -104,18 +91,16 @@ toast.update(const CToast(color: .success, title: Text('Photos uploaded')));''',
     child: DemoRow(
       children: [
         CButton(
-          variant: CButtonVariant.outline,
-          onPressed: () => showCToast(
-            context: context,
-            position: CToastPosition.bottom,
+          'Go offline',
+          onPressed: () => CToast.show(
+            context,
+            'You are offline',
+            description: 'Changes are saved on this device.',
+            side: .bottom,
             duration: null,
-            toast: const CToast(
-              title: Text('You are offline'),
-              description: Text('Changes are saved on this device.'),
-              closeButton: true,
-            ),
+            closeButton: true,
           ),
-          child: const Text('Go offline'),
+          variant: .outline,
         ),
       ],
     ),
@@ -127,17 +112,11 @@ class _Upload extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CButton(
+    'Upload',
     onPressed: () async {
-      final toast = showCToast(
-        context: context,
-        duration: null,
-        toast: const CToast(loading: true, title: Text('Uploading 3 photos')),
-      );
+      final toast = CToast.show(context, 'Uploading 3 photos', loading: true);
       await Future<void>.delayed(const Duration(milliseconds: 2500));
-      toast.update(
-        const CToast(color: CColor.success, title: Text('Photos uploaded')),
-      );
+      toast.update('Photos uploaded', color: .success);
     },
-    child: const Text('Upload'),
   );
 }

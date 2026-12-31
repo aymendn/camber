@@ -5,6 +5,7 @@ import 'package:camber_gallery/icons.dart';
 import 'package:camber_gallery/logo.dart';
 import 'package:camber_gallery/pages/components.dart';
 import 'package:camber_gallery/pages/overview.dart';
+import 'package:camber_gallery/pages/screens.dart';
 import 'package:camber_gallery/pages/showcase.dart';
 import 'package:camber_gallery/pages/theming.dart';
 import 'package:camber_gallery/theme_panel.dart';
@@ -12,7 +13,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const List<GalleryPage> _guides = [overviewPage, theming, tokensPage];
+const List<GalleryPage> _guides = [
+  overviewPage,
+  screensPage,
+  theming,
+  tokensPage,
+];
 
 final List<GalleryPage> galleryPages = [..._guides, ...componentPages];
 
@@ -72,13 +78,13 @@ class _GalleryShellState extends State<GalleryShell> {
                       ),
                     ),
                     CTabs<String>(
-                      variant: CTabsVariant.secondary,
+                      variant: .underline,
                       value: _page.id,
                       onChanged: (id) =>
                           _open(galleryPages.firstWhere((p) => p.id == id)),
                       tabs: [
                         for (final page in galleryPages)
-                          CTab(value: page.id, child: Text(page.title)),
+                          CTab(page.title, value: page.id),
                       ],
                     ),
                     Expanded(child: page),
@@ -120,10 +126,9 @@ class _Brand extends StatelessWidget {
     children: [
       if (kIsWeb)
         CButton.icon(
-          variant: CButtonVariant.ghost,
+          DemoIcon.back.widget,
           size: CSize.sm,
-          semanticLabel: 'Back to the home page',
-          icon: DemoIcon.back.widget,
+          label: 'Back to the home page',
           // The gallery is published one level below the landing page.
           onPressed: () =>
               launchUrl(Uri.base.resolve('../'), webOnlyWindowName: '_self'),
@@ -147,19 +152,18 @@ class _GitHubButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => iconOnly
       ? CButton.icon(
-          variant: CButtonVariant.ghost,
+          DemoIcon.github.widget,
           size: CSize.sm,
-          semanticLabel: 'GitHub',
-          icon: DemoIcon.github.widget,
+          label: 'GitHub',
           onPressed: _open,
         )
       : CButton(
-          variant: CButtonVariant.tertiary,
+          'GitHub',
           size: CSize.sm,
           expand: true,
           leading: DemoIcon.github.widget,
           onPressed: _open,
-          child: const Text('GitHub'),
+          variant: .soft,
         );
 }
 
@@ -169,23 +173,17 @@ class _ThemeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CButton.icon(
-    variant: CButtonVariant.ghost,
+    DemoIcon.palette.widget,
     size: CSize.sm,
-    semanticLabel: 'Theme',
-    icon: DemoIcon.palette.widget,
-    onPressed: () => showCSheet<void>(
-      context: context,
+    label: 'Theme',
+    onPressed: () => CSheet.show<void>(
+      context,
       // Leaves the page in view, to see it change.
       barrier: CSheetBarrier.none,
       detents: const [.fraction(.5), .fit],
       builder: (context) => CSheet(
-        title: const Text('Theme'),
-        actions: [
-          CButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
-          ),
-        ],
+        title: 'Theme',
+        actions: [CButton('Done', onPressed: () => Navigator.pop(context))],
         child: const ThemePanel(),
       ),
     ),
@@ -205,7 +203,7 @@ class _Sidebar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 20, 12, 6),
       child: Text(
         text,
-        style: theme.typography.xs.medium.copyWith(color: theme.colors.muted),
+        style: theme.text.xs.medium.copyWith(color: theme.colors.muted),
       ),
     );
     Widget item(GalleryPage page) => _SidebarItem(
@@ -271,11 +269,11 @@ class _SidebarItem extends StatelessWidget {
             colors.fill,
             selected || state.focus > .5 ? 1 : state.hover.clamp(0, 1),
           ),
-          shape: CShape(theme.radii.lg),
+          shape: CShape(theme.radius / 2),
         ),
         child: Text(
           title,
-          style: theme.typography.sm.medium.copyWith(
+          style: theme.text.sm.medium.copyWith(
             color: selected ? colors.foreground : colors.muted,
           ),
         ),
@@ -300,10 +298,7 @@ class _PageView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                page.title,
-                style: theme.typography.xxl.semibold.themed(context),
-              ),
+              Text(page.title, style: theme.text.xxl.semibold.themed(context)),
               const SizedBox(height: 4),
               Text(page.summary, style: TextStyle(color: theme.colors.muted)),
               const SizedBox(height: 32),

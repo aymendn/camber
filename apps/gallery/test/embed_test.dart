@@ -45,7 +45,7 @@ void main() {
     expect(settings.transition, CThemeTransition.fade);
     expect(CTheme.of(context).brightness, Brightness.dark);
     expect(CTheme.of(context).colors.accent, const Color(0xFFABCDEF));
-    expect(CTheme.of(context).radii.base, 3);
+    expect(CTheme.of(context).radius, 3);
     settings
       ..applyEmbedTheme(mode: 'light', radius: double.nan)
       ..applyEmbedTheme(mode: 'light', accent: '#123456');
@@ -54,7 +54,7 @@ void main() {
     settings.applyEmbedTheme(mode: 'light', radius: 0);
     await tester.pumpAndSettle();
     expect(CTheme.of(context).brightness, Brightness.light);
-    expect(CTheme.of(context).radii.base, 0);
+    expect(CTheme.of(context).radius, 0);
     expect(CTheme.of(context).colors.accent, const Color(0xFFABCDEF));
   });
 

@@ -1,5 +1,7 @@
 import 'package:camber/camber.dart';
+import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/settings.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Changes the theme of the whole gallery.
@@ -9,7 +11,6 @@ class ThemePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = GallerySettings.of(context);
-    final themes = settings.themes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -17,19 +18,16 @@ class ThemePanel extends StatelessWidget {
       children: [
         _Setting(
           label: 'Mode',
-          child: ListenableBuilder(
-            listenable: themes,
-            builder: (context, _) => CTabs<CThemeMode>(
-              expand: true,
-              value: themes.mode,
-              onChanged: (mode) => themes.mode = mode,
-              style: _small(context),
-              tabs: const [
-                CTab(value: CThemeMode.system, child: Text('System')),
-                CTab(value: CThemeMode.light, child: Text('Light')),
-                CTab(value: CThemeMode.dark, child: Text('Dark')),
-              ],
-            ),
+          child: CTabs<CThemeMode>(
+            expand: true,
+            value: context.themeMode,
+            onChanged: (mode) => context.themeMode = mode,
+            style: _small(context),
+            tabs: const [
+              CTab('System', value: .system),
+              CTab('Light', value: .light),
+              CTab('Dark', value: .dark),
+            ],
           ),
         ),
         _Setting(
@@ -41,7 +39,7 @@ class ThemePanel extends StatelessWidget {
             style: _small(context),
             tabs: [
               for (final design in GalleryTheme.values)
-                CTab(value: design, child: Text(design.label)),
+                CTab(design.label, value: design),
             ],
           ),
         ),
@@ -66,12 +64,54 @@ class ThemePanel extends StatelessWidget {
           child: CSlider(
             semanticLabel: 'Radius',
             value: settings.radius,
-            max: 12,
-            divisions: 12,
+            max: 36,
+            divisions: 36,
             format: (value) => '${value.round()}',
             onChanged: (radius) => settings.radius = radius,
           ),
         ),
+        _Setting(
+          label: 'Density',
+          child: CTabs<CDensity>(
+            expand: true,
+            value: settings.density,
+            onChanged: (density) => settings.density = density,
+            style: _small(context),
+            tabs: [
+              for (final density in CDensity.values)
+                CTab(titleOf(density), value: density),
+            ],
+          ),
+        ),
+        _Setting(
+          label: 'Motion',
+          child: CTabs<GalleryMotion>(
+            expand: true,
+            value: settings.motion,
+            onChanged: (motion) => settings.motion = motion,
+            style: _small(context),
+            tabs: [
+              for (final motion in GalleryMotion.values)
+                CTab(titleOf(motion), value: motion),
+            ],
+          ),
+        ),
+        CButton(
+          'Copy this theme',
+          variant: .soft,
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: settings.code));
+            if (context.mounted) {
+              CToast.show(
+                context,
+                'Copied',
+                description: 'Give it to the theme of your CApp.',
+                color: .success,
+              );
+            }
+          },
+        ),
+        const CSeparator(),
         _Setting(
           label: 'Transition',
           child: CTabs<CThemeTransition>(
@@ -80,24 +120,23 @@ class ThemePanel extends StatelessWidget {
             onChanged: (value) => settings.transition = value,
             style: _small(context),
             tabs: const [
-              CTab(value: CThemeTransition.reveal, child: Text('Reveal')),
-              CTab(value: CThemeTransition.fade, child: Text('Fade')),
-              CTab(value: CThemeTransition.none, child: Text('None')),
+              CTab('Reveal', value: CThemeTransition.reveal),
+              CTab('Fade', value: CThemeTransition.fade),
+              CTab('None', value: CThemeTransition.none),
             ],
           ),
         ),
-        const CSeparator(),
         Column(
           children: [
             CSwitch(
               value: settings.rtl,
               onChanged: (value) => settings.rtl = value,
-              label: const Text('Right to left'),
+              label: 'Right to left',
             ),
             CSwitch(
               value: settings.largeText,
               onChanged: (value) => settings.largeText = value,
-              label: const Text('Large text'),
+              label: 'Large text',
             ),
           ],
         ),
@@ -106,8 +145,7 @@ class ThemePanel extends StatelessWidget {
   }
 
   CTabsStyle _small(BuildContext context) => CTabsStyle(
-    textStyle: CTheme.of(context).typography.sm.medium,
-    tabPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    tab: .new(text: context.text.sm.medium, padding: const EdgeInsets.all(6)),
   );
 }
 
@@ -126,7 +164,7 @@ class _Setting extends StatelessWidget {
       children: [
         Text(
           label,
-          style: theme.typography.sm.medium.copyWith(color: theme.colors.muted),
+          style: theme.text.sm.medium.copyWith(color: theme.colors.muted),
         ),
         child,
       ],

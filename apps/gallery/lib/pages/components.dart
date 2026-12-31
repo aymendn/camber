@@ -2,8 +2,12 @@ import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
 import 'package:camber_gallery/pages/basics.dart';
+import 'package:camber_gallery/pages/data.dart';
 import 'package:camber_gallery/pages/dates.dart';
+import 'package:camber_gallery/pages/forms.dart';
 import 'package:camber_gallery/pages/gestures.dart';
+import 'package:camber_gallery/pages/motion.dart';
+import 'package:camber_gallery/pages/navigation.dart';
 import 'package:camber_gallery/pages/popups.dart';
 import 'package:camber_gallery/pages/sheet.dart';
 import 'package:camber_gallery/pages/structure.dart';
@@ -32,7 +36,9 @@ const List<GalleryPage> componentPages = [
     builder: _codeField,
   ),
   selectPage,
+  autocompletePage,
   dateFieldPage,
+  timeFieldPage,
   calendarPage,
   GalleryPage(
     id: 'switch',
@@ -58,12 +64,15 @@ const List<GalleryPage> componentPages = [
     summary: 'Picks a value from a range.',
     builder: _slider,
   ),
+  toggleGroupPage,
+  formPage,
   GalleryPage(
     id: 'tabs',
     title: 'Tabs',
     summary: 'Switches between views.',
     builder: _tabs,
   ),
+  tabViewPage,
   GalleryPage(
     id: 'dialog',
     title: 'Dialog',
@@ -71,17 +80,27 @@ const List<GalleryPage> componentPages = [
     builder: _dialog,
   ),
   sheetPage,
+  drawerPage,
   menuPage,
   popoverPage,
   tooltipPage,
   toastPage,
   appBarPage,
   navigationBarPage,
+  sidebarPage,
+  breadcrumbPage,
+  paginationPage,
+  stepperPage,
   scaffoldPage,
   transitionsPage,
+  motionPage,
   refreshPage,
   swipeActionsPage,
   listPage,
+  tablePage,
+  treePage,
+  carouselPage,
+  emptyPage,
   GalleryPage(
     id: 'accordion',
     title: 'Accordion',
@@ -128,19 +147,48 @@ Widget _button(BuildContext context) => demos([
   Demo(
     title: 'Variants',
     code: '''
-CButton(
-  variant: .secondary,
-  onPressed: save,
-  child: const Text('Save'),
-)''',
+CButton('Save', onPressed: save)
+CButton('Cancel', onPressed: cancel, variant: .soft)
+CButton('Delete', onPressed: delete, color: .danger)''',
     child: DemoRow(
       children: [
-        for (final variant in CButtonVariant.values)
-          CButton(
-            variant: variant,
-            onPressed: _noop,
-            child: Text(titleOf(variant)),
+        for (final variant in CVariant.values)
+          CButton(titleOf(variant), variant: variant, onPressed: _noop),
+      ],
+    ),
+  ),
+  Demo(
+    title: 'Colors',
+    note: 'Every color works in every variant. Hover and text follow.',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        for (final variant in CVariant.values)
+          DemoRow(
+            children: [
+              for (final (name, color) in const [
+                ('Danger', CColor.danger),
+                ('Success', CColor.success),
+                ('Violet', CColor.violet),
+                ('Yellow', CColor.yellow),
+              ])
+                CButton(name, variant: variant, color: color, onPressed: _noop),
+            ],
           ),
+      ],
+    ),
+  ),
+  Demo(
+    title: 'Async',
+    note: 'Return a future. The button shows progress and ignores more taps.',
+    code: "CButton('Pay', onPressed: () => api.pay(order))",
+    child: DemoRow(
+      children: [
+        CButton(
+          'Pay',
+          onPressed: () => Future<void>.delayed(const Duration(seconds: 2)),
+        ),
       ],
     ),
   ),
@@ -149,7 +197,7 @@ CButton(
     child: DemoRow(
       children: [
         for (final size in CSize.values)
-          CButton(size: size, onPressed: _noop, child: Text(titleOf(size))),
+          CButton(titleOf(size), size: size, onPressed: _noop),
       ],
     ),
   ),
@@ -157,22 +205,19 @@ CButton(
     title: 'With icons',
     child: DemoRow(
       children: [
+        CButton('New project', onPressed: _noop, leading: DemoIcon.plus.widget),
         CButton(
-          onPressed: _noop,
-          leading: DemoIcon.plus.widget,
-          child: const Text('New project'),
-        ),
-        CButton(
-          variant: CButtonVariant.tertiary,
+          'Continue',
           onPressed: _noop,
           trailing: DemoIcon.arrow.widget,
-          child: const Text('Continue'),
+          variant: .soft,
         ),
         CButton(
-          variant: CButtonVariant.dangerSoft,
+          'Delete',
           onPressed: _noop,
           leading: DemoIcon.trash.widget,
-          child: const Text('Delete'),
+          variant: .soft,
+          color: .danger,
         ),
       ],
     ),
@@ -182,16 +227,16 @@ CButton(
     child: DemoRow(
       children: [
         for (final (icon, variant) in [
-          (DemoIcon.plus, CButtonVariant.primary),
-          (DemoIcon.heart, CButtonVariant.secondary),
-          (DemoIcon.search, CButtonVariant.outline),
-          (DemoIcon.trash, CButtonVariant.ghost),
+          (DemoIcon.plus, CVariant.filled),
+          (DemoIcon.heart, CVariant.soft),
+          (DemoIcon.search, CVariant.outline),
+          (DemoIcon.trash, CVariant.ghost),
         ])
           CButton.icon(
+            icon.widget,
             variant: variant,
             onPressed: _noop,
-            semanticLabel: titleOf(icon),
-            icon: icon.widget,
+            label: titleOf(icon),
           ),
       ],
     ),
@@ -204,13 +249,13 @@ CButton(
         Stateful<bool>(
           initial: false,
           builder: (loading, setLoading) => CButton(
+            'Save changes',
             loading: loading,
             onPressed: () async {
               setLoading(true);
               await Future<void>.delayed(const Duration(seconds: 2));
               if (context.mounted) setLoading(false);
             },
-            child: const Text('Save changes'),
           ),
         ),
       ],
@@ -220,18 +265,14 @@ CButton(
     title: 'Disabled',
     child: DemoRow(
       children: [
-        CButton(onPressed: null, child: Text('Primary')),
-        CButton(
-          variant: CButtonVariant.outline,
-          onPressed: null,
-          child: Text('Outline'),
-        ),
+        CButton('Filled', onPressed: null),
+        CButton('Outline', onPressed: null, variant: .outline),
       ],
     ),
   ),
   const Demo(
     title: 'Full width',
-    child: CButton(expand: true, onPressed: _noop, child: Text('Continue')),
+    child: CButton('Continue', expand: true, onPressed: _noop),
   ),
 ]);
 
@@ -263,13 +304,10 @@ Widget _textField(BuildContext context) => demos([
     ),
   ),
   const Demo(
-    title: 'Secondary',
+    title: 'Inset',
     note: 'For fields inside a card or dialog.',
     child: CCard(
-      child: CTextField(
-        variant: CTextFieldVariant.secondary,
-        placeholder: 'Search',
-      ),
+      child: CTextField(variant: .inset, placeholder: 'Search'),
     ),
   ),
   const Demo(
@@ -295,11 +333,7 @@ Widget _codeField(BuildContext context) => demos([
     title: 'Six digits',
     note: 'Paste the whole code, or let the system fill it in. Try 123456.',
     code: '''
-COtpField(
-  label: 'Enter the code',
-  groupLength: 3,
-  onCompleted: verify,
-)''',
+COtpField(label: 'Enter the code', groupLength: 3, onCompleted: verify)''',
     child: _Verify(),
   ),
   const Demo(
@@ -309,11 +343,7 @@ COtpField(
   const Demo(
     title: 'Letters and numbers, in a card',
     child: CCard(
-      child: COtpField(
-        length: 5,
-        digitsOnly: false,
-        variant: CTextFieldVariant.secondary,
-      ),
+      child: COtpField(length: 5, digitsOnly: false, variant: .inset),
     ),
   ),
   const Demo(title: 'Disabled', child: COtpField(length: 4, enabled: false)),
@@ -334,13 +364,7 @@ class _VerifyState extends State<_Verify> {
     if (code != '123456') {
       return setState(() => _error = 'That code is not right. Try again.');
     }
-    showCToast(
-      context: context,
-      toast: const CToast(
-        color: CColor.success,
-        title: Text('Number confirmed'),
-      ),
-    );
+    CToast.show(context, 'Number confirmed', color: .success);
   }
 
   @override
@@ -358,18 +382,18 @@ class _VerifyState extends State<_Verify> {
 
 const _questions = [
   CAccordionItem(
-    title: Text('When will my order arrive?'),
+    'When will my order arrive?',
     child: Text('Within two working days. You get a link to follow it.'),
   ),
   CAccordionItem(
-    title: Text('Can I return it?'),
+    'Can I return it?',
     child: Text(
       'Yes, for free within 30 days. Print the label from your account, '
       'and drop the parcel off at any post office.',
     ),
   ),
   CAccordionItem(
-    title: Text('Do you ship abroad?'),
+    'Do you ship abroad?',
     child: Text('To most countries. The price is shown before you pay.'),
   ),
 ];
@@ -381,7 +405,7 @@ Widget _accordion(BuildContext context) => demos([
 CAccordion(
   variant: .surface,
   items: const [
-    CAccordionItem(title: Text('Can I return it?'), child: Text('Yes.')),
+    CAccordionItem('Can I return it?', child: Text('Yes.')),
   ],
 )''',
     child: CAccordion(
@@ -401,26 +425,23 @@ CAccordion(
       multiple: true,
       items: [
         CAccordionItem(
+          'Notifications',
           leading: DemoIcon.bell.widget,
-          title: const Text('Notifications'),
           child: Stateful<bool>(
             initial: true,
-            builder: (value, onChanged) => CSwitch(
-              value: value,
-              onChanged: onChanged,
-              label: const Text('Messages'),
-            ),
+            builder: (value, onChanged) =>
+                CSwitch(value: value, onChanged: onChanged, label: 'Messages'),
           ),
         ),
         CAccordionItem(
+          'Privacy',
           leading: DemoIcon.shield.widget,
-          title: const Text('Privacy'),
           child: Stateful<bool>(
             initial: false,
             builder: (value, onChanged) => CSwitch(
               value: value,
               onChanged: onChanged,
-              label: const Text('Share usage data'),
+              label: 'Share usage data',
             ),
           ),
         ),
@@ -455,8 +476,8 @@ Widget _switch(BuildContext context) => demos([
         builder: (value, onChanged) => CSwitch(
           value: value,
           onChanged: onChanged,
-          label: const Text('Notifications'),
-          description: const Text('Messages and mentions'),
+          label: 'Notifications',
+          description: 'Messages and mentions',
         ),
       ),
     ),
@@ -483,7 +504,7 @@ Widget _checkbox(BuildContext context) => demos([
           builder: (value, onChanged) => CCheckbox(
             value: value,
             onChanged: onChanged,
-            label: const Text('Send me product updates'),
+            label: 'Send me product updates',
           ),
         ),
         Stateful<bool>(
@@ -491,8 +512,8 @@ Widget _checkbox(BuildContext context) => demos([
           builder: (value, onChanged) => CCheckbox(
             value: value,
             onChanged: onChanged,
-            label: const Text('Share usage data'),
-            description: const Text('Helps us find problems faster'),
+            label: 'Share usage data',
+            description: 'Helps us find problems faster',
           ),
         ),
       ],
@@ -504,11 +525,8 @@ Widget _checkbox(BuildContext context) => demos([
       alignment: AlignmentDirectional.centerStart,
       child: Stateful<bool?>(
         initial: null,
-        builder: (value, onChanged) => CCheckbox(
-          value: value,
-          onChanged: onChanged,
-          label: const Text('Select all'),
-        ),
+        builder: (value, onChanged) =>
+            CCheckbox(value: value, onChanged: onChanged, label: 'Select all'),
       ),
     ),
   ),
@@ -519,10 +537,10 @@ Widget _checkbox(BuildContext context) => demos([
       child: Stateful<bool>(
         initial: false,
         builder: (value, onChanged) => CCheckbox(
-          invalid: !value,
+          error: value ? null : 'Needed to go on',
           value: value,
           onChanged: onChanged,
-          label: const Text('I accept the terms'),
+          label: 'I accept the terms',
         ),
       ),
     ),
@@ -531,7 +549,7 @@ Widget _checkbox(BuildContext context) => demos([
     title: 'Disabled',
     child: Align(
       alignment: AlignmentDirectional.centerStart,
-      child: CCheckbox(value: true, onChanged: null, label: Text('Always on')),
+      child: CCheckbox(value: true, onChanged: null, label: 'Always on'),
     ),
   ),
 ]);
@@ -541,31 +559,24 @@ Widget _radio(BuildContext context) => demos([
     title: 'Group',
     note: 'Arrow keys move between options.',
     code: '''
-CRadioGroup<Plan>(
+CRadioGroup(
   value: plan,
-  onChanged: (plan) => setState(() => this.plan = plan),
-  child: const Column(children: [
-    CRadio(value: Plan.starter, label: Text('Starter')),
-    CRadio(value: Plan.pro, label: Text('Pro')),
-  ]),
+  onChanged: (value) => setState(() => plan = value),
+  options: const [
+    COption('Starter', value: Plan.starter),
+    COption('Pro', value: Plan.pro),
+  ],
 )''',
     child: Stateful<String>(
       initial: 'pro',
       builder: (value, onChanged) => CRadioGroup<String>(
         value: value,
         onChanged: onChanged,
-        child: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CRadio(value: 'starter', label: Text('Starter')),
-            CRadio(
-              value: 'pro',
-              label: Text('Pro'),
-              description: Text('For people who ship'),
-            ),
-            CRadio(value: 'team', label: Text('Team'), enabled: false),
-          ],
-        ),
+        options: const [
+          COption('Starter', value: 'starter'),
+          COption('Pro', value: 'pro', description: 'For people who ship'),
+          COption('Team', value: 'team', enabled: false),
+        ],
       ),
     ),
   ),
@@ -608,13 +619,13 @@ Widget _slider(BuildContext context) => demos([
 
 Widget _tabs(BuildContext context) {
   const tabs = [
-    CTab(value: 0, child: Text('General')),
-    CTab(value: 1, child: Text('Notifications')),
-    CTab(value: 2, child: Text('Billing')),
+    CTab('General', value: 0),
+    CTab('Notifications', value: 1),
+    CTab('Billing', value: 2),
   ];
   return demos([
     Demo(
-      title: 'Primary',
+      title: 'Segmented',
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: Stateful<int>(
@@ -633,19 +644,19 @@ Widget _tabs(BuildContext context) {
           value: value,
           onChanged: onChanged,
           tabs: const [
-            CTab(value: 0, child: Text('Day')),
-            CTab(value: 1, child: Text('Week')),
-            CTab(value: 2, child: Text('Month')),
+            CTab('Day', value: 0),
+            CTab('Week', value: 1),
+            CTab('Month', value: 2),
           ],
         ),
       ),
     ),
     Demo(
-      title: 'Secondary',
+      title: 'Underline',
       child: Stateful<int>(
         initial: 0,
         builder: (value, onChanged) => CTabs<int>(
-          variant: CTabsVariant.secondary,
+          variant: .underline,
           value: value,
           onChanged: onChanged,
           tabs: tabs,
@@ -659,36 +670,37 @@ Widget _dialog(BuildContext context) => demos([
   Demo(
     title: 'Confirmation',
     code: '''
-final confirmed = await showCDialog<bool>(
-  context: context,
-  builder: (context) => CDialog(title: ..., actions: [...]),
+final delete = await CDialog.confirm(
+  context,
+  title: 'Delete this project?',
+  confirm: 'Delete',
+  color: .danger,
 );''',
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CButton(
-        variant: CButtonVariant.dangerSoft,
-        onPressed: () => showCDialog<void>(
-          context: context,
+        'Delete project',
+        onPressed: () => CDialog.show<void>(
+          context,
           builder: (context) => CDialog(
-            title: const Text('Delete this project?'),
-            description: const Text(
-              'Its files and history are removed for everyone.',
-            ),
+            title: 'Delete this project?',
+            description: 'Its files and history are removed for everyone.',
             actions: [
               CButton(
-                variant: CButtonVariant.tertiary,
+                'Cancel',
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                variant: .soft,
               ),
               CButton(
-                variant: CButtonVariant.danger,
+                'Delete',
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Delete'),
+                color: .danger,
               ),
             ],
           ),
         ),
-        child: const Text('Delete project'),
+        variant: .soft,
+        color: .danger,
       ),
     ),
   ),
@@ -697,26 +709,21 @@ final confirmed = await showCDialog<bool>(
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CButton(
-        variant: CButtonVariant.secondary,
-        onPressed: () => showCDialog<void>(
-          context: context,
+        'Rename',
+        onPressed: () => CDialog.show<void>(
+          context,
           builder: (context) => CDialog(
-            title: const Text('Rename project'),
-            actions: [
-              CButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Save'),
-              ),
-            ],
+            title: 'Rename project',
+            actions: [CButton('Save', onPressed: () => Navigator.pop(context))],
             child: const CTextField(
               autofocus: true,
-              variant: CTextFieldVariant.secondary,
+              variant: .inset,
               label: 'Name',
               placeholder: 'My project',
             ),
           ),
         ),
-        child: const Text('Rename'),
+        variant: .soft,
       ),
     ),
   ),
@@ -729,15 +736,9 @@ Widget _card(BuildContext context) => demos([
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        CCard(child: Text('Primary, raised above the page')),
-        CCard(
-          variant: CCardVariant.secondary,
-          child: Text('Secondary, for nested content'),
-        ),
-        CCard(
-          variant: CCardVariant.tertiary,
-          child: Text('Tertiary, quieter still'),
-        ),
+        CCard(child: Text('Elevated, raised above the page')),
+        CCard(variant: .filled, child: Text('Filled, for nested content')),
+        CCard(variant: .outlined, child: Text('Outlined, quieter still')),
       ],
     ),
   ),
@@ -761,9 +762,9 @@ Widget _alert(BuildContext context) => demos([
           (CColor.danger, "Couldn't save your changes"),
         ])
           CAlert(
+            title,
             color: color,
-            title: Text(title),
-            description: const Text('A short line with what to do next.'),
+            description: 'A short line with what to do next.',
           ),
       ],
     ),
@@ -771,27 +772,27 @@ Widget _alert(BuildContext context) => demos([
   const Demo(
     title: 'With an action',
     child: CAlert(
+      "You're offline",
       color: CColor.danger,
-      title: Text("You're offline"),
-      description: Text('Check your connection.'),
-      action: CButton(
+      description: 'Check your connection.',
+      trailing: CButton(
+        'Retry',
         size: CSize.sm,
-        variant: CButtonVariant.danger,
         onPressed: _noop,
-        child: Text('Retry'),
+        color: .danger,
       ),
     ),
   ),
 ]);
 
 Widget _chip(BuildContext context) => demos([
-  for (final variant in CChipVariant.values)
+  for (final variant in CVariant.values)
     Demo(
       title: titleOf(variant),
       child: DemoRow(
         children: [
-          for (final color in CColor.values)
-            CChip(variant: variant, color: color, child: Text(titleOf(color))),
+          for (final MapEntry(:key, :value) in meanings.entries)
+            CChip(key, variant: variant, color: value),
         ],
       ),
     ),
@@ -800,7 +801,7 @@ Widget _chip(BuildContext context) => demos([
     child: DemoRow(
       children: [
         for (final size in CSize.values)
-          CChip(size: size, color: CColor.accent, child: Text(titleOf(size))),
+          CChip(titleOf(size), size: size, color: CColor.accent),
       ],
     ),
   ),
@@ -811,9 +812,9 @@ Widget _avatar(BuildContext context) => demos([
     title: 'Sizes',
     child: DemoRow(
       children: [
-        CAvatar(name: 'Lina Haddad', size: CSize.sm),
-        CAvatar(name: 'Lina Haddad'),
-        CAvatar(name: 'Lina Haddad', size: CSize.lg),
+        CAvatar('Lina Haddad', size: CSize.sm),
+        CAvatar('Lina Haddad'),
+        CAvatar('Lina Haddad', size: CSize.lg),
       ],
     ),
   ),
@@ -821,8 +822,8 @@ Widget _avatar(BuildContext context) => demos([
     title: 'Colors',
     child: DemoRow(
       children: [
-        for (final color in CColor.values)
-          CAvatar(name: titleOf(color), color: color),
+        for (final MapEntry(:key, :value) in meanings.entries)
+          CAvatar(key, color: value),
       ],
     ),
   ),
@@ -853,8 +854,8 @@ Widget _loading(BuildContext context) => demos([
               children: [
                 CSkeleton(
                   loading: loading,
-                  radius: 24,
-                  child: const CAvatar(name: 'Lina Haddad'),
+                  radius: .full,
+                  child: const CAvatar('Lina Haddad'),
                 ),
                 Expanded(
                   child: Column(
@@ -875,11 +876,7 @@ Widget _loading(BuildContext context) => demos([
               ],
             ),
           ),
-          CSwitch(
-            value: loading,
-            onChanged: setLoading,
-            label: const Text('Loading'),
-          ),
+          CSwitch(value: loading, onChanged: setLoading, label: 'Loading'),
         ],
       ),
     ),

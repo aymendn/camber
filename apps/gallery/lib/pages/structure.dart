@@ -20,30 +20,43 @@ const navigationBarPage = GalleryPage(
 const scaffoldPage = GalleryPage(
   id: 'scaffold',
   title: 'Scaffold',
-  summary: 'Frames a page with bars that let content scroll underneath.',
+  summary: 'A whole page: bars, scrolling, safe areas, keyboard and spacing.',
   builder: _scaffold,
 );
 
 Widget _appBar(BuildContext context) => demos([
   const Demo(
     title: 'Large title',
-    note: 'Scroll to shrink the title. Open a message to see the back button.',
+    note: 'Scroll to fold it. Open a message to see the back button.',
     code: '''
-CustomScrollView(slivers: [
-  const CAppBar.sliver(title: Text('Inbox')),
-  messages,
-]);''',
-    child: _Phone(large: true),
+CScaffold.list(
+  title: 'Inbox',
+  itemCount: mail.length,
+  itemBuilder: (context, i) => MessageRow(mail[i]),
+);''',
+    child: Phone(child: _Mail(folder: 'Inbox')),
   ),
   const Demo(
-    title: 'Fixed title',
-    note: 'The bar picks up a blur and a hairline as you scroll.',
+    title: 'Cover',
+    note: 'Pull down to stretch it.',
     code: '''
 CScaffold(
-  appBar: CAppBar(title: const Text('Inbox'), actions: [filter]),
-  body: ListView(children: messages),
+  appBar: CAppBar('Lisbon', cover: photo, actions: [save]),
+  footer: CButton('Book', onPressed: book),
+  children: details,
 );''',
-    child: _Phone(),
+    child: Phone(height: 520, child: _Trip()),
+  ),
+  const Demo(
+    title: 'Compact, with a search field',
+    note: 'Anything in bottom stays while the page scrolls.',
+    code: '''
+CScaffold.list(
+  appBar: CAppBar('Inbox', size: .compact, bottom: search),
+  itemCount: mail.length,
+  itemBuilder: (context, i) => MessageRow(mail[i]),
+);''',
+    child: Phone(child: _Mail(folder: 'Inbox', search: true)),
   ),
 ]);
 
@@ -56,9 +69,9 @@ CNavigationBar(
   value: folder,
   onChanged: select,
   destinations: [
-    CNavigationDestination(value: 0, icon: mail, label: 'Inbox', badge: 3),
-    CNavigationDestination(value: 1, icon: star, label: 'Saved', badge: 0),
-    CNavigationDestination(value: 2, icon: trash, label: 'Trash'),
+    CDestination('Inbox', value: 0, icon: mail, badge: 3),
+    CDestination('Saved', value: 1, icon: star, badge: 0),
+    CDestination('Trash', value: 2, icon: trash),
   ],
 );''',
     child: _choices(context, _folders),
@@ -66,13 +79,11 @@ CNavigationBar(
   Demo(
     title: 'Five destinations',
     code: '''
+// In a CScaffold, tapping the current section scrolls it to the top.
 CNavigationBar(
   value: section,
   destinations: sections,
-  onChanged: (next) {
-    if (next == section) scrollToTop();
-    setState(() => section = next);
-  },
+  onChanged: (next) => setState(() => section = next),
 );''',
     child: _choices(context, [
       for (final (name, icon) in [
@@ -82,117 +93,93 @@ CNavigationBar(
         ('Alerts', DemoIcon.bell),
         ('More', DemoIcon.more),
       ])
-        CNavigationDestination(value: name, icon: icon.widget, label: name),
+        CDestination(name, value: name, icon: icon.widget),
     ]),
   ),
 ]);
 
-Widget _choices(
-  BuildContext context,
-  List<CNavigationDestination<String>> choices,
-) => Stateful<String>(
-  initial: choices.first.value,
-  builder: (value, select) => CCard(
-    style: const CCardStyle(padding: EdgeInsets.all(8)),
-    child: MediaQuery.removePadding(
-      context: context,
-      removeBottom: true,
-      child: CNavigationBar(
-        value: value,
-        onChanged: select,
-        destinations: choices,
-        style: CNavigationBarStyle(
-          background: CTheme.of(context).colors.surface,
+Widget _choices(BuildContext context, List<CDestination<String>> choices) =>
+    Stateful<String>(
+      initial: choices.first.value,
+      builder: (value, select) => CCard(
+        style: const CCardStyle(padding: EdgeInsets.all(8)),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: CNavigationBar(
+            value: value,
+            onChanged: select,
+            destinations: choices,
+            style: const CNavigationBarStyle(bar: .new(background: .surface)),
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
 
 Widget _scaffold(BuildContext context) => demos([
   const Demo(
-    title: 'Mail',
-    note: 'Tap the current folder to scroll to the top.',
+    title: 'An app',
+    note:
+        'Pull to refresh. Tap the current section to scroll to the top. '
+        'Select messages to swap the bottom bar for a footer.',
     code: '''
-CScaffold(
-  body: CustomScrollView(slivers: [
-    CAppBar.sliver(title: Text(folder)),
-    SliverSafeArea(top: false, sliver: messages),
-  ]),
+CScaffold.custom(
   bottomBar: CNavigationBar(
     value: folder,
     onChanged: select,
     destinations: folders,
   ),
+  child: CScaffold.list(
+    title: folder,
+    onRefresh: load,
+    floating: compose,
+    itemCount: mail.length,
+    itemBuilder: (context, i) => MessageRow(mail[i]),
+  ),
 );''',
-    child: _Phone(large: true, navigation: true),
+    child: Phone(height: 560, child: _MailApp()),
+  ),
+  const Demo(
+    title: 'A form',
+    note:
+        'Short pages fill the screen, so Spacer works. Long ones scroll. The '
+        'footer rides on the keyboard.',
+    code: '''
+CScaffold(
+  title: 'New event',
+  footer: CButton('Create', onPressed: save),
+  children: [
+    const CTextField(label: 'Name'),
+    const CTextField(label: 'Place'),
+    const Spacer(),
+    const Text('Guests get an invitation by email.'),
+  ],
+);''',
+    child: Phone(height: 520, child: _EventForm()),
+  ),
+  const Demo(
+    title: 'Sticky headers',
+    note: 'Pinned slivers stop below the app bar by themselves.',
+    code: '''
+CScaffold.slivers(
+  title: 'Photos',
+  slivers: [
+    for (final month in months)
+      SliverMainAxisGroup(slivers: [
+        PinnedHeaderSliver(child: MonthTitle(month)),
+        SliverGrid.count(crossAxisCount: 3, children: month.photos),
+      ]),
+  ],
+);''',
+    child: Phone(height: 520, child: _Photos()),
   ),
 ]);
 
-final List<CNavigationDestination<String>> _folders = [
-  CNavigationDestination(
-    value: 'Inbox',
-    icon: DemoIcon.mail.widget,
-    label: 'Inbox',
-    badge: 3,
-  ),
-  CNavigationDestination(
-    value: 'Saved',
-    icon: DemoIcon.star.widget,
-    label: 'Saved',
-    badge: 0,
-  ),
-  CNavigationDestination(
-    value: 'Trash',
-    icon: DemoIcon.trash.widget,
-    label: 'Trash',
-  ),
+final List<CDestination<String>> _folders = [
+  CDestination('Inbox', value: 'Inbox', icon: DemoIcon.mail.widget, badge: 3),
+  CDestination('Saved', value: 'Saved', icon: DemoIcon.star.widget, badge: 0),
+  CDestination('Trash', value: 'Trash', icon: DemoIcon.trash.widget),
 ];
-
-class _Phone extends StatefulWidget {
-  const new({this.large = false, this.navigation = false});
-  final bool large;
-  final bool navigation;
-
-  @override
-  State<_Phone> createState() => _PhoneState();
-}
-
-class _PhoneState extends State<_Phone> {
-  final _navigator = GlobalKey<NavigatorState>();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      width: 350,
-      height: widget.navigation ? 500 : 320,
-      decoration: ShapeDecoration(
-        shape: const CShape(32),
-        shadows: CTheme.of(context).shadows.overlay,
-      ),
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(32),
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            viewInsets: EdgeInsets.zero,
-          ),
-          child: NavigatorPopHandler<void>(
-            onPopWithResult: (_) => _navigator.currentState!.maybePop(),
-            child: Navigator(
-              key: _navigator,
-              onGenerateRoute: (settings) => CPageRoute<void>(
-                settings: settings,
-                builder: (_) =>
-                    _Mail(large: widget.large, navigation: widget.navigation),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
 
 const List<(String, String, String, CColor)> _messages = [
   ('Lina Haddad', 'Photos from the coast', '9:41', CColor.accent),
@@ -207,166 +194,331 @@ const List<(String, String, String, CColor)> _messages = [
   ('Iris Soto', 'Summer workshop dates', '6:01', CColor.accent),
 ];
 
-class _Mail extends StatefulWidget {
-  const new({required this.large, required this.navigation});
-  final bool large;
-  final bool navigation;
+/// The sections share one bottom bar. Each has a scaffold of its own.
+class _MailApp extends StatefulWidget {
+  const new();
 
   @override
-  State<_Mail> createState() => _MailState();
+  State<_MailApp> createState() => _MailAppState();
 }
 
-class _MailState extends State<_Mail> {
-  final _scroll = ScrollController();
+class _MailAppState extends State<_MailApp> {
   String _folder = 'Inbox';
-  bool _unread = false;
+  bool _selecting = false;
 
   @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
+  Widget build(BuildContext context) => CScaffold.custom(
+    bottomBar: _selecting
+        ? null
+        : CNavigationBar(
+            value: _folder,
+            onChanged: (folder) => setState(() => _folder = folder),
+            destinations: _folders,
+          ),
+    child: _Mail(
+      key: ValueKey(_folder),
+      folder: _folder,
+      selecting: _selecting,
+      onSelecting: (value) => setState(() => _selecting = value),
+    ),
+  );
+}
 
-  void _select(String folder) {
-    if (_folder == folder && !MediaQuery.disableAnimationsOf(context)) {
-      _scroll.animateTo(
-        0,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
-    } else {
-      _scroll.jumpTo(0);
-      setState(() {
-        _folder = folder;
-        _unread = false;
-      });
-    }
+class _Mail extends StatelessWidget {
+  const new({
+    required this.folder,
+    this.search = false,
+    this.selecting = false,
+    this.onSelecting,
+    super.key,
+  });
+
+  final String folder;
+  final bool search;
+  final bool selecting;
+  final ValueChanged<bool>? onSelecting;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSelecting = this.onSelecting;
+    final messages = switch (folder) {
+      'Saved' => _messages.skip(3).take(4).toList(),
+      'Trash' => const <(String, String, String, CColor)>[],
+      _ => _messages,
+    };
+    final actions = [
+      if (onSelecting != null && messages.isNotEmpty)
+        CButton(
+          selecting ? 'Done' : 'Select',
+          size: .sm,
+          onPressed: () => onSelecting(!selecting),
+          variant: .ghost,
+        ),
+    ];
+    return CScaffold.list(
+      appBar: CAppBar(
+        folder,
+        size: search ? .compact : .auto,
+        actions: actions,
+        bottom: search ? const CTextField(placeholder: 'Search') : null,
+      ),
+      onRefresh: onSelecting == null
+          ? null
+          : () => Future.delayed(const Duration(seconds: 1)),
+      floating: onSelecting == null || selecting
+          ? null
+          : CButton.icon(
+              DemoIcon.edit.widget,
+              label: 'New message',
+              onPressed: () {},
+              variant: .filled,
+            ),
+      footer: selecting
+          ? CButton(
+              'Move to trash',
+              onPressed: () => onSelecting!(false),
+              color: .danger,
+            )
+          : null,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      spacing: 0,
+      itemCount: messages.length,
+      itemBuilder: (context, i) => _Row(messages[i]),
+      empty: Text(
+        'Nothing in here',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: CTheme.of(context).colors.muted),
+      ),
+    );
   }
+}
+
+class _Row extends StatelessWidget {
+  const new(this.message);
+
+  final (String, String, String, CColor) message;
 
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
     final colors = theme.colors;
-    final actions = [
-      if (_folder == 'Inbox')
-        CButton.icon(
-          variant: _unread ? .secondary : .ghost,
-          semanticLabel: _unread ? 'Show all' : 'Show unread',
-          icon: DemoIcon.mail.widget,
-          onPressed: () => setState(() => _unread = !_unread),
+    final (name, subject, time, color) = message;
+    final small = theme.text.sm.copyWith(color: colors.muted);
+    return CPressable(
+      onPressed: () => Navigator.push(
+        context,
+        CPageRoute<void>(
+          transition: .slide,
+          builder: (_) => CScaffold(
+            title: 'Message',
+            children: [
+              Row(
+                spacing: 12,
+                children: [
+                  CAvatar(name, color: color),
+                  Expanded(child: Text(name, style: theme.text.lg.semibold)),
+                ],
+              ),
+              Text(subject),
+            ],
+          ),
         ),
-    ];
-    final messages = switch (_folder) {
-      'Saved' => _messages.skip(3).take(4),
-      'Trash' => _messages.skip(7),
-      _ => _unread ? _messages.take(3) : _messages,
-    };
-    final rows = [
-      for (final (name, subject, time, color) in messages)
-        CPressable(
-          onPressed: () => Navigator.push(
-            context,
-            CPageRoute<void>(
-              transition: .slide,
-              builder: (_) => CScaffold(
-                appBar: const CAppBar(title: Text('Message')),
-                body: ListView(
+      ),
+      builder: (context, state) => ColoredBox(
+        color: colors.fill.withValues(
+          alpha: (state.press * .12 + (state.hover + state.focus) * .06).clamp(
+            0,
+            1,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          child: Row(
+            spacing: 12,
+            children: [
+              ExcludeSemantics(
+                child: CAvatar(name, color: color, size: .sm),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
-                        children: [
-                          CAvatar(name: name, color: color),
-                          Text(name, style: theme.typography.lg.semibold),
-                          Text(subject),
-                        ],
-                      ),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: theme.text.base.semibold,
+                    ),
+                    Text(
+                      subject,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: small,
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          builder: (context, state) => ColoredBox(
-            color: colors.fill.withValues(
-              alpha: (state.press * .12 + (state.hover + state.focus) * .06)
-                  .clamp(0, 1),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-              child: Row(
-                spacing: 12,
-                children: [
-                  ExcludeSemantics(
-                    child: CAvatar(name: name, color: color, size: .sm),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          spacing: 4,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                name,
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                                style: theme.typography.base.semibold,
-                              ),
-                            ),
-                            Text(
-                              time,
-                              style: theme.typography.xs.copyWith(
-                                color: colors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          subject,
-                          maxLines: 1,
-                          overflow: .ellipsis,
-                          style: theme.typography.sm.copyWith(
-                            color: colors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+              Text(time, style: small),
+            ],
           ),
         ),
-    ];
-    final title = Text(_unread ? 'Unread' : _folder);
+      ),
+    );
+  }
+}
+
+class _Trip extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = CTheme.of(context);
     return CScaffold(
-      appBar: widget.large ? null : CAppBar(title: title, actions: actions),
-      body: widget.large
-          ? CustomScrollView(
-              controller: _scroll,
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              slivers: [
-                CAppBar.sliver(title: title, actions: actions),
-                SliverSafeArea(
-                  top: false,
-                  sliver: SliverList.list(children: rows),
+      appBar: CAppBar(
+        'Lisbon',
+        cover: const _Sunset(),
+        coverHeight: 240,
+        actions: [
+          CButton.icon(DemoIcon.heart.widget, label: 'Save', onPressed: () {}),
+        ],
+      ),
+      footer: CButton('Book for €420', onPressed: () {}),
+      children: [
+        Text('Four days by the river', style: theme.text.lg.semibold),
+        const Text(
+          'Walk up to the castle in the morning, take the old tram through '
+          'Alfama, and end the day with grilled fish by the water.',
+        ),
+        const CList(
+          header: 'Included',
+          children: [
+            CListItem('Flights'),
+            CListItem('Hotel with breakfast'),
+            CListItem('Tram pass'),
+            CListItem('Guided walk'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Stands in for a photo.
+class _Sunset extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) =>
+      const CustomPaint(painter: _SunsetPainter(), size: Size.infinite);
+}
+
+class _SunsetPainter extends CustomPainter {
+  const new();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas
+      ..drawRect(
+        rect,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF3B4C9B), Color(0xFFE58A7B), Color(0xFFF9C784)],
+          ).createShader(rect),
+      )
+      ..drawCircle(
+        Offset(size.width * .68, size.height * .56),
+        size.height * .13,
+        Paint()..color = const Color(0xFFFFE9C4),
+      );
+    for (final (height, color) in [
+      (.62, const Color(0xFF8A5A83)),
+      (.78, const Color(0xFF4C3A66)),
+    ]) {
+      final y = size.height * height;
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, y)
+          ..quadraticBezierTo(size.width * .25, y - 44, size.width * .5, y)
+          ..quadraticBezierTo(size.width * .75, y + 36, size.width, y - 14)
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close(),
+        Paint()..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SunsetPainter oldDelegate) => false;
+}
+
+class _EventForm extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => CScaffold(
+    title: 'New event',
+    footer: CButton('Create', onPressed: () {}),
+    children: [
+      const CTextField(label: 'Name', placeholder: 'Summer party'),
+      const CTextField(label: 'Place', placeholder: 'The garden'),
+      const Spacer(),
+      Text(
+        'Guests get an invitation by email.',
+        textAlign: TextAlign.center,
+        style: CTheme.of(context).text.sm
+            .copyWith(color: CTheme.of(context).colors.muted),
+      ),
+    ],
+  );
+}
+
+class _Photos extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = CTheme.of(context);
+    return CScaffold.slivers(
+      title: 'Photos',
+      slivers: [
+        for (final (index, month) in ['June', 'May', 'April'].indexed)
+          SliverMainAxisGroup(
+            slivers: [
+              PinnedHeaderSliver(
+                child: ColoredBox(
+                  color: theme.colors.background,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(month, style: theme.text.base.semibold),
+                  ),
                 ),
-              ],
-            )
-          : ListView(controller: _scroll, children: rows),
-      bottomBar: widget.navigation
-          ? CNavigationBar(
-              value: _folder,
-              onChanged: _select,
-              destinations: _folders,
-            )
-          : null,
+              ),
+              SliverGrid.count(
+                crossAxisCount: 3,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                children: [
+                  for (var i = 0; i < 9 + index * 3; i++)
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: const CShape(12),
+                        color: HSLColor.fromAHSL(
+                          1,
+                          (index * 90 + i * 17) % 360,
+                          .45,
+                          .68,
+                        ).toColor(),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

@@ -22,15 +22,13 @@ Widget _refresh(BuildContext context) => demos([
     title: 'Check for mail',
     note: 'Pull until the arc stops growing, then release. Or press Refresh.',
     code: '''
-final inbox = CRefreshController();
-
 CRefresh(
   controller: inbox,
   onRefresh: loadMail,
   child: ListView(children: messages),
 )
 
-CButton(onPressed: inbox.refresh, child: const Text('Refresh'))''',
+CButton('Refresh', onPressed: inbox.refresh)''',
     child: _Inbox(refresh: true),
   ),
 ]);
@@ -44,13 +42,16 @@ Widget _swipe(BuildContext context) => demos([
     code: '''
 CSwipeActions(
   key: ValueKey(mail.id),
-  start: [CSwipeAction(icon: envelope, label: 'Read', onPressed: read)],
+  start: [CSwipeAction('Read', icon: envelope, onPressed: read)],
   end: [
     CSwipeAction(
-      icon: trash, label: 'Delete', color: .danger,
-      dismisses: true, onPressed: remove,
+      'Delete',
+      icon: trash,
+      color: .danger,
+      dismisses: true,
+      onPressed: remove,
     ),
-    CSwipeAction(icon: star, label: 'Star', color: .warning, onPressed: save),
+    CSwipeAction('Star', icon: star, color: .warning, onPressed: save),
   ],
   child: message,
 )''',
@@ -124,7 +125,7 @@ class _InboxState extends State<_Inbox> {
         child: CCard(
           style: const CCardStyle(padding: EdgeInsets.zero),
           child: ClipRSuperellipse(
-            borderRadius: BorderRadius.circular(theme.radii.xl),
+            borderRadius: BorderRadius.circular(theme.radius),
             child: Column(
               children: [
                 Padding(
@@ -132,13 +133,10 @@ class _InboxState extends State<_Inbox> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'Inbox',
-                          style: theme.typography.lg.semibold,
-                        ),
+                        child: Text('Inbox', style: theme.text.lg.semibold),
                       ),
                       CButton(
-                        variant: .ghost,
+                        widget.refresh ? 'Refresh' : 'Reset',
                         size: .sm,
                         onPressed: widget.refresh
                             ? _controller.refresh
@@ -153,7 +151,7 @@ class _InboxState extends State<_Inbox> {
                                   ..clear()
                                   ..addAll([2, 3, 5, 6]);
                               }),
-                        child: Text(widget.refresh ? 'Refresh' : 'Reset'),
+                        variant: .ghost,
                       ),
                     ],
                   ),
@@ -192,7 +190,7 @@ class _InboxState extends State<_Inbox> {
             spacing: 12,
             children: [
               ExcludeSemantics(
-                child: CAvatar(name: name, color: color, size: .sm),
+                child: CAvatar(name, color: color, size: .sm),
               ),
               Expanded(
                 child: Column(
@@ -206,8 +204,8 @@ class _InboxState extends State<_Inbox> {
                             name,
                             overflow: TextOverflow.ellipsis,
                             style: read
-                                ? theme.typography.base
-                                : theme.typography.base.semibold,
+                                ? theme.text.base
+                                : theme.text.base.semibold,
                           ),
                         ),
                         if (starred)
@@ -220,7 +218,7 @@ class _InboxState extends State<_Inbox> {
                           ),
                         Text(
                           time,
-                          style: theme.typography.xs.copyWith(
+                          style: theme.text.xs.copyWith(
                             color: theme.colors.muted,
                           ),
                         ),
@@ -237,9 +235,7 @@ class _InboxState extends State<_Inbox> {
                     Text(
                       subject,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.typography.sm.copyWith(
-                        color: theme.colors.muted,
-                      ),
+                      style: theme.text.sm.copyWith(color: theme.colors.muted),
                     ),
                   ],
                 ),
@@ -258,22 +254,22 @@ class _InboxState extends State<_Inbox> {
       key: ValueKey(id),
       start: [
         CSwipeAction(
+          read ? 'Unread' : 'Read',
           icon: DemoIcon.mail.widget,
-          label: read ? 'Unread' : 'Read',
           onPressed: () => _toggle(_read, id),
         ),
       ],
       end: [
         CSwipeAction(
+          'Delete',
           icon: DemoIcon.trash.widget,
-          label: 'Delete',
           color: .danger,
           dismisses: true,
           onPressed: () => setState(() => _ids.remove(id)),
         ),
         CSwipeAction(
+          starred ? 'Unstar' : 'Star',
           icon: DemoIcon.star.widget,
-          label: starred ? 'Unstar' : 'Star',
           color: .warning,
           onPressed: () => _toggle(_starred, id),
         ),

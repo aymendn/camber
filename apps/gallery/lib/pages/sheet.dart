@@ -20,18 +20,15 @@ Widget _sheet(BuildContext context) => const Column(
       title: 'Message',
       note: 'As high as its content. Drag or flick it away.',
       code: '''
-final updated = await showCSheet<bool>(
-  context: context,
+final updated = await CSheet.show<bool>(
+  context,
   builder: (context) => CSheet(
     centered: true,
-    icon: const UpdateIcon(),
-    title: const Text('Keep yourself safe'),
-    description: const Text('Update to the latest version...'),
+    leading: const UpdateIcon(),
+    title: 'Keep yourself safe',
+    description: 'Update to the latest version...',
     actions: [
-      CButton(
-        onPressed: () => Navigator.pop(context, true),
-        child: const Text('Update now'),
-      ),
+      CButton('Update now', onPressed: () => Navigator.pop(context, true)),
     ],
   ),
 );''',
@@ -43,14 +40,13 @@ final updated = await showCSheet<bool>(
           'Rests at half and at full height. One drag grows the sheet, then '
           'scrolls the list. The button stays in place.',
       code: '''
-showCSheet<void>(
-  context: context,
+CSheet.show<void>(
+  context,
   detents: const [.fraction(.5), .fraction(1)],
   builder: (context) => CSheet(
-    title: const Text('Choose a ride'),
-    actions: [...],
+    title: 'Choose a ride',
     childScrolls: true,
-    child: ListView(...),
+    child: ListView(children: rides),
   ),
 );''',
       open: _rides,
@@ -59,8 +55,8 @@ showCSheet<void>(
       title: 'Actions',
       note: 'Floating above the page, for a short list of choices.',
       code: '''
-showCSheet<void>(
-  context: context,
+CSheet.show<void>(
+  context,
   variant: .floating,
   builder: (context) => const CSheet(child: FileActions()),
 );''',
@@ -87,8 +83,8 @@ showCSheet<void>(
           'No barrier, so the page stays usable. Peeks with its title and '
           'button, and opens to show the rest.',
       code: '''
-showCSheet<void>(
-  context: context,
+CSheet.show<void>(
+  context,
   barrier: .none,
   detents: const [.peek, .fit],
   builder: (context) => const Player(),
@@ -145,10 +141,10 @@ class _SheetDemo extends StatelessWidget {
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CButton(
-        variant: CButtonVariant.secondary,
+        'Open sheet',
         semanticLabel: 'Open $title',
         onPressed: () => open(context),
-        child: const Text('Open sheet'),
+        variant: .soft,
       ),
     ),
   );
@@ -220,7 +216,7 @@ class _Row extends StatelessWidget {
                           .max(state.hover, math.max(state.press, state.focus))
                           .clamp(0, 1)),
           ),
-          shape: CShape(theme.radii.xl),
+          shape: CShape(theme.radius),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -236,16 +232,14 @@ class _Row extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: theme.typography.base.medium.copyWith(
+                        style: theme.text.base.medium.copyWith(
                           color: foreground,
                         ),
                       ),
                       if (subtitle != null)
                         Text(
                           subtitle,
-                          style: theme.typography.sm.copyWith(
-                            color: colors.muted,
-                          ),
+                          style: theme.text.sm.copyWith(color: colors.muted),
                         ),
                     ],
                   ),
@@ -262,32 +256,33 @@ class _Row extends StatelessWidget {
 
 /// A button that closes the sheet.
 class _Close extends StatelessWidget {
-  const new(this.label, {this.variant = CButtonVariant.primary});
+  const new(this.label, {this.variant = CVariant.filled, this.color});
 
   final String label;
-  final CButtonVariant variant;
+  final CVariant variant;
+  final CColor? color;
 
   @override
   Widget build(BuildContext context) => CButton(
+    label,
     variant: variant,
+    color: color,
     onPressed: () => Navigator.pop(context),
-    child: Text(label),
   );
 }
 
 void _message(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     builder: (context) => const CSheet(
       centered: true,
-      icon: _Badge(DemoIcon.shield, color: CColor.success),
-      title: Text('Keep yourself safe'),
-      description: Text(
-        'Update to the latest version for better security and performance.',
-      ),
+      leading: _Badge(DemoIcon.shield, color: CColor.success),
+      title: 'Keep yourself safe',
+      description:
+          'Update to the latest version for better security and performance.',
       actions: [
         _Close('Update now'),
-        _Close('Later', variant: CButtonVariant.tertiary),
+        _Close('Later', variant: .soft),
       ],
     ),
   ),
@@ -306,13 +301,13 @@ const List<(String, DemoIcon, String, String)> _options = [
 ];
 
 void _rides(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     detents: const [.fraction(.5), .fraction(1)],
     builder: (context) => Stateful<int>(
       initial: 0,
       builder: (value, onChanged) => CSheet(
-        title: const Text('Choose a ride'),
+        title: 'Choose a ride',
         closeButton: true,
         actions: [_Close('Order ${_options[value].$1}')],
         childScrolls: true,
@@ -343,8 +338,8 @@ void _rides(BuildContext context) => unawaited(
 );
 
 void _actions(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     variant: CSheetVariant.floating,
     builder: (context) {
       Widget action(String title, DemoIcon icon, {bool danger = false}) => _Row(
@@ -374,16 +369,16 @@ void _actions(BuildContext context) => unawaited(
 );
 
 void _form(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     builder: (context) => const CSheet(
-      title: Text('Your email'),
-      description: Text("We'll send a code to this address."),
+      title: 'Your email',
+      description: "We'll send a code to this address.",
       closeButton: true,
       actions: [_Close('Send code')],
       child: CTextField(
         autofocus: true,
-        variant: CTextFieldVariant.secondary,
+        variant: .inset,
         placeholder: 'name@example.com',
         keyboardType: TextInputType.emailAddress,
         autofillHints: [AutofillHints.email],
@@ -393,29 +388,24 @@ void _form(BuildContext context) => unawaited(
 );
 
 void _steps(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     builder: (context) => Stateful<int>(
       initial: 0,
       builder: (step, onChanged) => CSheet(
-        title: Text(
-          const ['Pick a plan', 'How do you want to pay?', 'All set'][step],
-        ),
-        description: Text('Step ${step + 1} of 3'),
+        title: const [
+          'Pick a plan',
+          'How do you want to pay?',
+          'All set',
+        ][step],
+        description: 'Step ${step + 1} of 3',
         actions: [
           if (step < 2)
-            CButton(
-              onPressed: () => onChanged(step + 1),
-              child: const Text('Continue'),
-            )
+            CButton('Continue', onPressed: () => onChanged(step + 1))
           else
             const _Close('Done'),
           if (step == 1)
-            CButton(
-              variant: CButtonVariant.tertiary,
-              onPressed: () => onChanged(0),
-              child: const Text('Back'),
-            ),
+            CButton('Back', onPressed: () => onChanged(0), variant: .soft),
         ],
         child: switch (step) {
           0 => Stateful<int>(
@@ -466,27 +456,25 @@ void _steps(BuildContext context) => unawaited(
 void _stacked(BuildContext context) => _openStacked(context, 1);
 
 void _openStacked(BuildContext context, int level) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     builder: (context) => CSheet(
-      title: Text('Sheet $level'),
-      description: Text(
-        level == 1
-            ? 'It stays open while another one covers it.'
-            : 'Close it to bring back the one below.',
-      ),
+      title: 'Sheet $level',
+      description: level == 1
+          ? 'It stays open while another one covers it.'
+          : 'Close it to bring back the one below.',
       actions: [
         if (level < 4)
           CButton(
+            'Open another',
             onPressed: () => _openStacked(context, level + 1),
-            child: const Text('Open another'),
           ),
         if (level > 1)
           CButton(
-            variant: CButtonVariant.tertiary,
+            'Close all',
             onPressed: () =>
                 Navigator.popUntil(context, (route) => route is! CSheetRoute),
-            child: const Text('Close all'),
+            variant: .soft,
           ),
       ],
     ),
@@ -494,22 +482,22 @@ void _openStacked(BuildContext context, int level) => unawaited(
 );
 
 void _player(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     barrier: CSheetBarrier.none,
     detents: const [.peek, .fit],
     builder: (context) => Stateful<bool>(
       initial: true,
       builder: (playing, onChanged) => CSheet(
-        title: const Text('Slow mornings'),
-        description: const Text('6 songs · 24 min'),
+        title: 'Slow mornings',
+        description: '6 songs · 24 min',
         closeButton: true,
         childPadding: const EdgeInsets.symmetric(horizontal: 8),
         actions: [
           CButton(
+            playing ? 'Pause' : 'Play',
             leading: (playing ? DemoIcon.pause : DemoIcon.play).widget,
             onPressed: () => onChanged(!playing),
-            child: Text(playing ? 'Pause' : 'Play'),
           ),
         ],
         child: Stateful<int>(
@@ -542,18 +530,17 @@ void _player(BuildContext context) => unawaited(
 );
 
 void _blurred(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     barrier: CSheetBarrier.blur,
     builder: (context) => const CSheet(
-      title: Text('Delete your account?'),
-      description: Text(
-        'Your projects and files are removed for good. We keep nothing, so '
-        'nobody can bring them back.',
-      ),
+      title: 'Delete your account?',
+      description:
+          'Your projects and files are removed for good. We keep nothing, so '
+          'nobody can bring them back.',
       actions: [
-        _Close('Delete forever', variant: CButtonVariant.danger),
-        _Close('Keep my account', variant: CButtonVariant.tertiary),
+        _Close('Delete forever', color: .danger),
+        _Close('Keep my account', variant: .soft),
       ],
     ),
   ),
@@ -593,16 +580,16 @@ const List<(String, String)> _sections = [
 ];
 
 void _terms(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     dismissible: false,
     detents: const [.fraction(.7), .fraction(1)],
     builder: (context) => CSheet(
-      title: const Text('Terms of service'),
-      description: const Text('Please read them before you go on.'),
+      title: 'Terms of service',
+      description: 'Please read them before you go on.',
       actions: const [
         _Close('Accept'),
-        _Close('Decline', variant: CButtonVariant.tertiary),
+        _Close('Decline', variant: .soft),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,14 +610,14 @@ void _terms(BuildContext context) => unawaited(
 );
 
 void _live(BuildContext context) => unawaited(
-  showCSheet<void>(
-    context: context,
+  CSheet.show<void>(
+    context,
     detents: const [.fraction(.5), .fraction(.75), .fraction(1)],
     builder: (context) {
       final sheet = CSheetController.of(context);
       return CSheet(
-        title: const Text('Drag the sheet'),
-        description: const Text('It rests at three heights.'),
+        title: 'Drag the sheet',
+        description: 'It rests at three heights.',
         child: ListenableBuilder(
           listenable: sheet,
           builder: (context, _) => Column(
@@ -654,9 +641,9 @@ void _live(BuildContext context) => unawaited(
                 value: sheet.detent,
                 onChanged: sheet.animateTo,
                 tabs: const [
-                  CTab(value: 0, child: Text('Low')),
-                  CTab(value: 1, child: Text('Middle')),
-                  CTab(value: 2, child: Text('High')),
+                  CTab('Low', value: 0),
+                  CTab('Middle', value: 1),
+                  CTab('High', value: 2),
                 ],
               ),
             ],

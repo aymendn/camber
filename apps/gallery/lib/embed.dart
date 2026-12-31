@@ -70,8 +70,13 @@ class _GalleryEmbedState extends State<GalleryEmbed> {
     // An overlay lives inside the iframe. Leave room for it even if
     // the only content in the example is its trigger.
     final minimum = switch (widget.page.id) {
-      'sheet' || 'date-field' || 'select' => 460.0,
-      'menu' || 'popover' || 'dialog' => 320.0,
+      'sheet' ||
+      'date-field' ||
+      'time-field' ||
+      'select' ||
+      'form' ||
+      'drawer' => 460.0,
+      'menu' || 'popover' || 'dialog' || 'autocomplete' => 320.0,
       'toast' || 'tooltip' || 'code-field' => 220.0,
       _ => 0.0,
     };

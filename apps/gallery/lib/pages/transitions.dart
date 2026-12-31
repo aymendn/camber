@@ -10,6 +10,22 @@ const transitionsPage = GalleryPage(
   builder: _transitions,
 );
 
+const List<(String, CTransition)> _all = [
+  ('Slide', CTransition.slide),
+  ('Rise', CTransition.rise),
+  ('Fade', CTransition.fade),
+  (
+    'Yours',
+    CTransition(
+      opacity: 0,
+      scale: .7,
+      turns: -.03,
+      blur: 20,
+      spring: .new(ms: 500, bounce: .25),
+    ),
+  ),
+];
+
 Widget _transitions(BuildContext context) => demos([
   Demo(
     title: 'Try them',
@@ -17,30 +33,30 @@ Widget _transitions(BuildContext context) => demos([
         'Open a message. With Slide, drag from the left edge to go back, like '
         'on an iPhone.',
     code: '''
-// Everywhere, including named routes:
-WidgetsApp(pageRouteBuilder: CPageRoute.from);
-
-// One page:
 Navigator.push(
   context,
   CPageRoute(builder: (context) => const Details()),
+);
+
+// Your own. Use CMotion.page in the theme to change all pages.
+CPageRoute(
+  transition: const .new(
+    opacity: 0,
+    scale: .7,
+    blur: 20,
+    spring: .new(ms: 500, bounce: .25),
+  ),
+  builder: (context) => const Details(),
 );''',
-    child: Stateful<CPageTransition>(
-      initial: CPageTransition.slide,
+    child: Stateful<CTransition>(
+      initial: CTransition.slide,
       builder: (transition, onChanged) => Column(
         spacing: 16,
         children: [
           CTabs(
             value: transition,
             onChanged: onChanged,
-            tabs: [
-              for (final value in [
-                CPageTransition.slide,
-                CPageTransition.rise,
-                CPageTransition.fade,
-              ])
-                CTab(value: value, child: Text(titleOf(value))),
-            ],
+            tabs: [for (final (name, value) in _all) CTab(name, value: value)],
           ),
           _Phone(transition: transition),
         ],
@@ -53,7 +69,7 @@ Navigator.push(
 class _Phone extends StatefulWidget {
   const new({required this.transition});
 
-  final CPageTransition transition;
+  final CTransition transition;
 
   @override
   State<_Phone> createState() => _PhoneState();
@@ -87,7 +103,7 @@ class _PhoneState extends State<_Phone> {
                 key: _navigator,
                 onGenerateRoute: (settings) => CPageRoute<void>(
                   settings: settings,
-                  transition: CPageTransition.slide,
+                  transition: CTransition.slide,
                   builder: (_) => const _Inbox(),
                 ),
               ),
@@ -102,7 +118,7 @@ class _PhoneState extends State<_Phone> {
 class _Transition extends InheritedWidget {
   const new({required this.transition, required super.child});
 
-  final CPageTransition transition;
+  final CTransition transition;
 
   @override
   bool updateShouldNotify(_Transition oldWidget) =>
@@ -127,7 +143,7 @@ class _Inbox extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Inbox', style: theme.typography.xl.semibold),
+          Text('Inbox', style: theme.text.xl.semibold),
           const SizedBox(height: 12),
           for (final (name, text) in _messages)
             CPressable(
@@ -145,17 +161,17 @@ class _Inbox extends StatelessWidget {
                 child: Row(
                   spacing: 12,
                   children: [
-                    CAvatar(name: name),
+                    CAvatar(name),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name, style: theme.typography.base.medium),
+                          Text(name, style: theme.text.base.medium),
                           Text(
                             text,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.sm.copyWith(
+                            style: theme.text.sm.copyWith(
                               color: theme.colors.muted,
                             ),
                           ),
@@ -189,10 +205,9 @@ class _Message extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: CButton.icon(
-              variant: CButtonVariant.ghost,
+              DemoIcon.back.widget,
               size: CSize.sm,
-              semanticLabel: 'Back',
-              icon: DemoIcon.back.widget,
+              label: 'Back',
               onPressed: () => Navigator.pop(context),
             ),
           ),
@@ -202,8 +217,8 @@ class _Message extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
               children: [
-                CAvatar(name: name, size: CSize.lg),
-                Text(name, style: theme.typography.lg.medium),
+                CAvatar(name, size: CSize.lg),
+                Text(name, style: theme.text.lg.medium),
                 Text(text, style: TextStyle(color: theme.colors.muted)),
               ],
             ),

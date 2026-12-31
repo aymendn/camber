@@ -44,8 +44,10 @@ class _GalleryAppState extends State<GalleryApp> {
                 ? TextDirection.rtl
                 : TextDirection.ltr,
             child: CThemeRoot(
-              controller: _settings.themes,
-              transition: _settings.transition,
+              theme: _settings.theme,
+              mode: _settings.mode,
+              onModeChanged: (mode) => _settings.mode = mode,
+              transition: _settings.currentTransition,
               child: child!,
             ),
           ),

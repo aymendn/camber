@@ -4,19 +4,17 @@ import 'package:flutter/widgets.dart';
 /// The app's own tokens, carried by the theme next to Camber's.
 @immutable
 class GalleryTokens {
-  const new({required this.heroStart, required this.heroEnd});
+  const new({required this.heroEnd});
 
-  final Color heroStart;
-  final Color heroEnd;
+  /// Where the gradient of the hero ends. It starts with the accent.
+  final CColor heroEnd;
 
   @override
   bool operator ==(Object other) =>
-      other is GalleryTokens &&
-      other.heroStart == heroStart &&
-      other.heroEnd == heroEnd;
+      other is GalleryTokens && other.heroEnd == heroEnd;
 
   @override
-  int get hashCode => Object.hash(heroStart, heroEnd);
+  int get hashCode => heroEnd.hashCode;
 }
 
 /// The designs to choose from. Each one is only the tokens it changes.
@@ -28,11 +26,11 @@ enum GalleryTheme {
 
   final String label;
 
-  CThemeFamily get family => switch (this) {
-    standard => CThemeFamily.accent(),
-    mono => CThemeFamily(
-      light: CThemeData.light(accent: const Color(0xFF18181B)),
-      dark: CThemeData.dark(accent: const Color(0xFFFCFCFC)),
+  /// What it changes about Camber's own.
+  CThemeData get data => switch (this) {
+    standard => const CThemeData(),
+    mono => const CThemeData(
+      accent: .adaptive(light: .new(0xFF18181B), dark: .new(0xFFFCFCFC)),
     ),
   };
 }
@@ -40,24 +38,33 @@ enum GalleryTheme {
 /// Accents to try on any design.
 enum GalleryAccent {
   blue('Blue'),
-  violet('Violet', Color(0xFF7C3AED)),
-  pink('Pink', Color(0xFFEC4899)),
-  orange('Orange', Color(0xFFF97316)),
-  green('Green', Color(0xFF16A34A));
+  violet('Violet', .violet),
+  pink('Pink', .new(0xFFEC4899)),
+  orange('Orange', .new(0xFFF97316)),
+  green('Green', .new(0xFF16A34A));
 
-  new(this.label, [this._color]);
+  new(this.label, [this.color]);
 
   final String label;
 
   /// Null for Camber's own blue, which has a brighter shade for dark mode.
-  final Color? _color;
+  final CColor? color;
 
-  Color on(Brightness brightness) =>
-      _color ??
-      switch (brightness) {
-        Brightness.light => CColors.light().accent,
-        Brightness.dark => CColors.dark().accent,
-      };
+  Color on(Brightness brightness) {
+    final colors = CThemeValues(brightness).colors;
+    return color?.resolve(colors) ?? colors.accent;
+  }
+}
+
+/// The ready-made ways to move.
+enum GalleryMotion {
+  calm(.calm),
+  standard(.standard),
+  lively(.lively);
+
+  new(this.motion);
+
+  final CMotion motion;
 }
 
 /// Everything the theme panel controls.
@@ -71,11 +78,10 @@ class GallerySettings extends ChangeNotifier {
       _transition = CThemeTransition.fade;
       _custom = _color(query['accent']);
       final radius = double.tryParse(query['radius'] ?? '');
-      if (radius != null && radius >= 0 && radius <= 12) _radius = radius;
+      if (radius != null && radius >= 0 && radius <= 36) _radius = radius;
     }
     _design = GalleryTheme.values.asNameMap()[query['design']] ?? _design;
-    themes.mode = CThemeMode.values.asNameMap()[query['mode']] ?? themes.mode;
-    _apply(animate: false);
+    _mode = CThemeMode.values.asNameMap()[query['mode']] ?? _mode;
   }
 
   Color? _custom;
@@ -90,25 +96,86 @@ class GallerySettings extends ChangeNotifier {
     final color = _color(accent);
     if (accent != null && color == null) return;
     if (mode != null && mode != 'light' && mode != 'dark') return;
-    if (radius != null && !(radius is num && radius >= 0 && radius <= 12)) {
+    if (radius != null && !(radius is num && radius >= 0 && radius <= 36)) {
       return;
     }
     _custom = color ?? _custom;
+    _still = radius is num && radius != _radius;
     if (radius is num) _radius = radius.toDouble();
-    _apply(
-      mode: CThemeMode.values.asNameMap()[mode],
-      animate: radius == null || radius == themes.theme.light.radii.base,
+    _mode = CThemeMode.values.asNameMap()[mode] ?? _mode;
+    notifyListeners();
+  }
+
+  /// The design with everything that was changed about it.
+  CThemeData get theme {
+    final accent = _custom == null ? _accent?.color : CColor.from(_custom!);
+    final data = _design.data;
+    return CThemeData(
+      accent: accent ?? data.accent,
+      radius: _radius,
+      density: _density,
+      motion: _motion.motion,
+      extensions: const [GalleryTokens(heroEnd: .new(0xFFFF4D8D))],
     );
   }
 
-  final CThemeController themes = CThemeController();
+  /// The [theme], as code to paste into an app. It has only what differs from
+  /// Camber's own.
+  String get code {
+    final accent = switch ((_custom, _accent?.color)) {
+      (final custom?, _) => _hex(custom),
+      (_, final color?) =>
+        _accent == GalleryAccent.violet
+            ? '.violet'
+            : _hex(color.resolve(CThemeValues(Brightness.light).colors)),
+      _ when _design == GalleryTheme.mono =>
+        '.adaptive(light: .new(0xFF18181B), dark: .new(0xFFFCFCFC))',
+      _ => null,
+    };
+    final values = [
+      if (accent != null) 'accent: $accent',
+      if (_radius != 24) 'radius: ${_radius.round()}',
+      if (_density != CDensity.regular) 'density: .${_density.name}',
+      if (_motion != GalleryMotion.standard) 'motion: .${_motion.name}',
+    ];
+    if (values.isEmpty) return 'const theme = CThemeData();';
+    return 'const theme = CThemeData(\n'
+        '${values.map((value) => '  $value,\n').join()});';
+  }
+
+  static String _hex(Color color) =>
+      '.new(0x${color.toARGB32().toRadixString(16).toUpperCase()})';
+
+  CDensity get density => _density;
+  CDensity _density = CDensity.regular;
+  set density(CDensity value) {
+    _density = value;
+    _still = false;
+    notifyListeners();
+  }
+
+  GalleryMotion get motion => _motion;
+  GalleryMotion _motion = GalleryMotion.standard;
+  set motion(GalleryMotion value) {
+    _motion = value;
+    notifyListeners();
+  }
+
+  CThemeMode get mode => _mode;
+  CThemeMode _mode = CThemeMode.system;
+  set mode(CThemeMode value) {
+    _mode = value;
+    _still = false;
+    notifyListeners();
+  }
 
   GalleryTheme get design => _design;
   GalleryTheme _design = GalleryTheme.standard;
   set design(GalleryTheme value) {
     _design = value;
     _accent = null;
-    _apply();
+    _still = false;
+    notifyListeners();
   }
 
   /// Null if the [design] has an accent that isn't in the list.
@@ -117,16 +184,24 @@ class GallerySettings extends ChangeNotifier {
   GalleryAccent? _accent;
   set accent(GalleryAccent? value) {
     _accent = value;
-    _apply();
+    _still = false;
+    notifyListeners();
   }
 
   double get radius => _radius;
-  double _radius = 8;
+  double _radius = 24;
   set radius(double value) {
     _radius = value;
     // Follows the finger, so there is nothing to animate.
-    _apply(animate: false);
+    _still = true;
+    notifyListeners();
   }
+
+  bool _still = false;
+
+  /// How the last change is shown.
+  CThemeTransition get currentTransition =>
+      _still ? CThemeTransition.none : _transition;
 
   CThemeTransition get transition => _transition;
   CThemeTransition _transition = CThemeTransition.reveal;
@@ -149,35 +224,8 @@ class GallerySettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _apply({bool animate = true, CThemeMode? mode}) {
-    themes.update(
-      animate: animate,
-      mode: mode,
-      theme: _design.family.map((theme) {
-        final accent = _custom ?? _accent?.on(theme.brightness);
-        final colored = accent == null ? theme : theme.withAccent(accent);
-        final base = colored.colors.accent;
-        return colored
-            .copyWith(radii: CRadii(_radius))
-            .withExtension(
-              GalleryTokens(
-                heroStart: base,
-                heroEnd: mixOklab(base, const Color(0xFFFF4D8D), .55),
-              ),
-            );
-      }),
-    );
-    notifyListeners();
-  }
-
   static GallerySettings of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SettingsScope>()!.notifier!;
-
-  @override
-  void dispose() {
-    themes.dispose();
-    super.dispose();
-  }
 }
 
 class SettingsScope extends InheritedNotifier<GallerySettings> {

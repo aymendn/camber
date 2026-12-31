@@ -82,25 +82,13 @@ const _countries = [
   ('🇻🇳', 'Vietnam'),
 ];
 
-const List<CSelectOption<String>> _roles = [
-  CSelectOption(
-    value: 'viewer',
-    label: 'Viewer',
-    description: 'Can look around',
-  ),
-  CSelectOption(
-    value: 'editor',
-    label: 'Editor',
-    description: 'Can change content',
-  ),
-  CSelectOption(
-    value: 'admin',
-    label: 'Admin',
-    description: 'Can also invite people',
-  ),
-  CSelectOption(
+const List<COption<String>> _roles = [
+  COption('Viewer', value: 'viewer', description: 'Can look around'),
+  COption('Editor', value: 'editor', description: 'Can change content'),
+  COption('Admin', value: 'admin', description: 'Can also invite people'),
+  COption(
+    'Owner',
     value: 'owner',
-    label: 'Owner',
     description: 'Only one per project',
     enabled: false,
   ),
@@ -119,20 +107,20 @@ Widget _select(BuildContext context) => demos([
     title: 'Basic',
     note: 'A sheet on phones, a menu on larger screens.',
     code: '''
-CSelect<String>(
+CSelect(
   label: 'Role',
   placeholder: 'Choose one',
   value: role,
   onChanged: (value) => setState(() => role = value),
   options: const [
-    CSelectOption(value: 'viewer', label: 'Viewer'),
-    CSelectOption(value: 'editor', label: 'Editor'),
+    COption('Viewer', value: 'viewer'),
+    COption('Editor', value: 'editor'),
   ],
 )''',
     child: _narrow(
       Stateful<String?>(
         initial: null,
-        builder: (value, onChanged) => CSelect<String>(
+        builder: (value, onChanged) => CSelect(
           label: 'Role',
           placeholder: 'Choose one',
           value: value,
@@ -148,7 +136,7 @@ CSelect<String>(
     child: _narrow(
       Stateful<String?>(
         initial: 'Japan',
-        builder: (value, onChanged) => CSelect<String>(
+        builder: (value, onChanged) => CSelect(
           label: 'Country',
           placeholder: 'Choose one',
           searchable: true,
@@ -156,7 +144,7 @@ CSelect<String>(
           onChanged: onChanged,
           options: [
             for (final (flag, name) in _countries)
-              CSelectOption(value: name, label: name, leading: Text(flag)),
+              COption(name, value: name, leading: Text(flag)),
           ],
         ),
       ),
@@ -170,14 +158,14 @@ CSelect<String>(
         initial: 15,
         builder: (value, onChanged) => CSelect<int>(
           label: 'Remind me',
-          presentation: CSelectPresentation.menu,
+          presentation: CPresentation.menu,
           leading: DemoIcon.bell.widget,
           value: value,
           onChanged: onChanged,
           options: const [
-            CSelectOption(value: 5, label: '5 minutes before'),
-            CSelectOption(value: 15, label: '15 minutes before'),
-            CSelectOption(value: 60, label: '1 hour before'),
+            COption('5 minutes before', value: 5),
+            COption('15 minutes before', value: 15),
+            COption('1 hour before', value: 60),
           ],
         ),
       ),
@@ -191,7 +179,7 @@ CSelect<String>(
         children: [
           Stateful<String?>(
             initial: null,
-            builder: (value, onChanged) => CSelect<String>(
+            builder: (value, onChanged) => CSelect(
               label: 'Role',
               placeholder: 'Choose one',
               error: value == null ? 'Choose a role to continue.' : null,
@@ -200,7 +188,7 @@ CSelect<String>(
               options: _roles,
             ),
           ),
-          const CSelect<String>(
+          const CSelect(
             label: 'Role',
             value: 'owner',
             onChanged: null,
@@ -220,74 +208,55 @@ Widget _menu(BuildContext context) => demos([
     code: '''
 CMenu(
   items: [
-    CMenuItem(onPressed: rename, child: const Text('Rename')),
+    CMenuItem('Rename', onPressed: rename),
     const CMenuSeparator(),
-    CMenuItem(danger: true, onPressed: delete, child: const Text('Delete')),
+    CMenuItem('Delete', color: .danger, onPressed: delete),
   ],
   builder: (context, menu) =>
-      CButton(onPressed: menu.toggle, child: const Text('Options')),
+      CButton('Options', onPressed: menu.toggle),
 )''',
     child: DemoRow(
       children: [
         CMenu(
           items: [
             CMenuItem(
+              'Rename',
               onPressed: _noop,
               leading: DemoIcon.edit.widget,
-              child: const Text('Rename'),
             ),
             CMenuItem(
+              'Duplicate',
               onPressed: _noop,
               leading: DemoIcon.copy.widget,
-              child: const Text('Duplicate'),
             ),
-            CSubmenu(
-              leading: DemoIcon.share.widget,
-              items: const [
-                CMenuItem(onPressed: _noop, child: Text('Copy link')),
-                CMenuItem(onPressed: _noop, child: Text('Send by mail')),
-                CMenuItem(onPressed: _noop, child: Text('Export as PDF')),
-              ],
-              child: const Text('Share'),
-            ),
+            CSubmenu('Share', const [
+              CMenuItem('Copy link', onPressed: _noop),
+              CMenuItem('Send by mail', onPressed: _noop),
+              CMenuItem('Export as PDF', onPressed: _noop),
+            ], leading: DemoIcon.share.widget),
             const CMenuSeparator(),
             CMenuItem(
-              danger: true,
+              'Delete',
+              color: .danger,
               onPressed: _noop,
               leading: DemoIcon.trash.widget,
-              child: const Text('Delete'),
             ),
           ],
-          builder: (context, menu) => CButton(
-            variant: CButtonVariant.tertiary,
-            onPressed: menu.toggle,
-            child: const Text('Options'),
-          ),
+          builder: (context, menu) =>
+              CButton('Options', onPressed: menu.toggle, variant: .soft),
         ),
         CMenu(
-          align: CPopupAlign.end,
+          align: CAlign.end,
           items: const [
-            CMenuItem(
-              onPressed: _noop,
-              trailing: Text('⌘N'),
-              child: Text('New file'),
-            ),
-            CMenuItem(
-              onPressed: _noop,
-              trailing: Text('⇧⌘N'),
-              child: Text('New window'),
-            ),
-            CMenuItem(
-              onPressed: null,
-              trailing: Text('⌘S'),
-              child: Text('Save'),
-            ),
+            CMenuItem('New file', onPressed: _noop, trailing: Text('⌘N')),
+            CMenuItem('New window', onPressed: _noop, trailing: Text('⇧⌘N')),
+            CMenuItem('Save', onPressed: null, trailing: Text('⌘S')),
           ],
           builder: (context, menu) => CButton.icon(
-            variant: CButtonVariant.outline,
-            semanticLabel: 'More',
-            icon: DemoIcon.more.widget,
+            DemoIcon.more.widget,
+            label: 'More',
             onPressed: menu.toggle,
+            variant: .outline,
           ),
         ),
       ],
@@ -302,30 +271,27 @@ CMenu(
         initial: ('Date', true),
         builder: (value, onChanged) => CMenu(
           items: [
-            CMenuSection(
-              title: const Text('Sort by'),
-              children: [
-                for (final sort in ['Date', 'Name', 'Size'])
-                  CMenuItem(
-                    selected: sort == value.$1,
-                    closeOnPress: false,
-                    onPressed: () => onChanged((sort, value.$2)),
-                    child: Text(sort),
-                  ),
-              ],
-            ),
+            CMenuSection('Sort by', [
+              for (final sort in ['Date', 'Name', 'Size'])
+                CMenuItem(
+                  sort,
+                  selected: sort == value.$1,
+                  closeOnPress: false,
+                  onPressed: () => onChanged((sort, value.$2)),
+                ),
+            ]),
             const CMenuSeparator(),
             CMenuItem(
+              'Newest first',
               selected: value.$2,
               closeOnPress: false,
               onPressed: () => onChanged((value.$1, !value.$2)),
-              child: const Text('Newest first'),
             ),
           ],
           builder: (context, menu) => CButton(
-            variant: CButtonVariant.tertiary,
+            'Sort by ${value.$1.toLowerCase()}',
             onPressed: menu.toggle,
-            child: Text('Sort by ${value.$1.toLowerCase()}'),
+            variant: .soft,
           ),
         ),
       ),
@@ -336,15 +302,11 @@ CMenu(
     note: 'Long press the card. With a mouse, double click it.',
     child: CMenu(
       items: [
+        CMenuItem('Copy', onPressed: _noop, leading: DemoIcon.copy.widget),
         CMenuItem(
-          onPressed: _noop,
-          leading: DemoIcon.copy.widget,
-          child: const Text('Copy'),
-        ),
-        CMenuItem(
+          'Add to favorites',
           onPressed: _noop,
           leading: DemoIcon.heart.widget,
-          child: const Text('Add to favorites'),
         ),
       ],
       builder: (context, menu) {
@@ -365,6 +327,32 @@ CMenu(
       },
     ),
   ),
+  Demo(
+    title: 'Context menu',
+    note: 'Right-click the card, or hold it on a phone.',
+    code: '''
+CContextMenu(
+  items: [
+    CMenuItem('Open', onPressed: open),
+    CMenuItem('Delete', color: .danger, onPressed: delete),
+  ],
+  child: FileCard(file),
+)''',
+    child: CContextMenu(
+      items: [
+        CMenuItem('Open', onPressed: _noop, leading: DemoIcon.arrow.widget),
+        CMenuItem('Copy', onPressed: _noop, leading: DemoIcon.copy.widget),
+        const CMenuSeparator(),
+        CMenuItem(
+          'Delete',
+          color: .danger,
+          onPressed: _noop,
+          leading: DemoIcon.trash.widget,
+        ),
+      ],
+      child: const CCard(title: 'Report.pdf', description: 'Changed yesterday'),
+    ),
+  ),
 ]);
 
 Widget _popover(BuildContext context) => demos([
@@ -374,30 +362,30 @@ Widget _popover(BuildContext context) => demos([
 CPopover(
   content: (context) => const Text('Only you can see this.'),
   builder: (context, popover) =>
-      CButton(onPressed: popover.toggle, child: const Text('Who sees this?')),
+      CButton('Who sees this?', onPressed: popover.toggle),
 )''',
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CPopover(
-        align: CPopupAlign.start,
+        align: CAlign.start,
         content: (context) {
           final theme = CTheme.of(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 2,
             children: [
-              Text('Only you', style: theme.typography.base.medium),
+              Text('Only you', style: theme.text.base.medium),
               Text(
                 'Your team sees it once you publish.',
-                style: theme.typography.sm.copyWith(color: theme.colors.muted),
+                style: theme.text.sm.copyWith(color: theme.colors.muted),
               ),
             ],
           );
         },
         builder: (context, popover) => CButton(
-          variant: CButtonVariant.tertiary,
+          'Who sees this?',
           onPressed: popover.toggle,
-          child: const Text('Who sees this?'),
+          variant: .soft,
         ),
       ),
     ),
@@ -408,28 +396,25 @@ CPopover(
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CPopover(
-        align: CPopupAlign.start,
-        style: const CPopoverStyle(padding: EdgeInsets.all(16)),
+        align: CAlign.start,
+        style: const CPopoverStyle(panel: .new(padding: EdgeInsets.all(16))),
         content: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
             const CTextField(
-              variant: CTextFieldVariant.secondary,
+              variant: .inset,
               label: 'Project name',
               placeholder: 'Untitled',
               autofocus: true,
             ),
-            CButton(
-              onPressed: CPopupController.of(context).close,
-              child: const Text('Save'),
-            ),
+            CButton('Save', onPressed: CPopupController.of(context).close),
           ],
         ),
         builder: (context, popover) => CButton(
+          'Rename',
           leading: DemoIcon.edit.widget,
           onPressed: popover.toggle,
-          child: const Text('Rename'),
         ),
       ),
     ),
@@ -439,14 +424,14 @@ CPopover(
     note: 'It flips when there is no room, and follows the page as it scrolls.',
     child: DemoRow(
       children: [
-        for (final side in CPopupSide.values)
+        for (final side in CSide.values)
           CPopover(
             side: side,
             content: (context) => const Text('Hello'),
             builder: (context, popover) => CButton(
-              variant: CButtonVariant.outline,
+              titleOf(side),
               onPressed: popover.toggle,
-              child: Text(titleOf(side)),
+              variant: .outline,
             ),
           ),
       ],
@@ -462,13 +447,9 @@ Widget _tooltip(BuildContext context) => demos([
         'hold.',
     code: '''
 CTooltip(
-  message: 'Share',
+  'Share',
   excludeFromSemantics: true, // The button says the same.
-  child: CButton.icon(
-    semanticLabel: 'Share',
-    icon: const Icon(...),
-    onPressed: share,
-  ),
+  child: CButton.icon(shareIcon, label: 'Share', onPressed: share),
 )''',
     child: DemoRow(
       children: [
@@ -479,14 +460,9 @@ CTooltip(
           (DemoIcon.trash, 'Move to trash'),
         ])
           CTooltip(
-            message: message,
+            message,
             excludeFromSemantics: true,
-            child: CButton.icon(
-              variant: CButtonVariant.ghost,
-              semanticLabel: message,
-              icon: icon.widget,
-              onPressed: _noop,
-            ),
+            child: CButton.icon(icon.widget, label: message, onPressed: _noop),
           ),
       ],
     ),
@@ -496,15 +472,10 @@ CTooltip(
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: CTooltip(
-        side: CPopupSide.bottom,
-        message:
-            'Files are kept for 30 days after you delete them, and then '
-            'removed for good.',
-        child: CButton(
-          variant: CButtonVariant.outline,
-          onPressed: _noop,
-          child: Text('Retention'),
-        ),
+        'Files are kept for 30 days after you delete them, and then '
+        'removed for good.',
+        side: CSide.bottom,
+        child: CButton('Retention', onPressed: _noop, variant: .outline),
       ),
     ),
   ),

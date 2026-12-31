@@ -44,22 +44,19 @@ class Demo extends StatelessWidget {
         children: [
           Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
           if (note != null)
-            Text(
-              note,
-              style: theme.typography.sm.copyWith(color: colors.muted),
-            ),
+            Text(note, style: theme.text.sm.copyWith(color: colors.muted)),
           const SizedBox(height: 12),
           child,
           if (code != null) ...[
             const SizedBox(height: 12),
             CCard(
-              variant: CCardVariant.secondary,
+              variant: .filled,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Text(
                   code,
                   textDirection: TextDirection.ltr,
-                  style: theme.typography.xs.copyWith(
+                  style: theme.text.xs.copyWith(
                     fontFamily: 'Roboto Mono',
                     height: 1.6,
                     color: colors.foreground,
@@ -83,6 +80,15 @@ String titleOf(Enum value) => value.name.replaceFirstMapped(
   RegExp('^.'),
   (match) => match[0]!.toUpperCase(),
 );
+
+/// The colors that mean something, by name.
+const Map<String, CColor> meanings = {
+  'Neutral': CColor.neutral,
+  'Accent': CColor.accent,
+  'Success': CColor.success,
+  'Warning': CColor.warning,
+  'Danger': CColor.danger,
+};
 
 /// Examples next to each other, wrapping when there is no room.
 class DemoRow extends StatelessWidget {
@@ -116,4 +122,51 @@ class _StatefulState<T> extends State<Stateful<T>> {
   @override
   Widget build(BuildContext context) =>
       widget.builder(_value, (value) => setState(() => _value = value));
+}
+
+/// A small app in a frame, with its own pages.
+class Phone extends StatefulWidget {
+  const new({required this.child, this.height = 420, super.key});
+
+  final Widget child;
+  final double height;
+
+  @override
+  State<Phone> createState() => _PhoneState();
+}
+
+class _PhoneState extends State<Phone> {
+  final _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 350,
+      height: widget.height,
+      decoration: ShapeDecoration(
+        shape: const CShape(32),
+        shadows: CTheme.of(context).shadows.overlay,
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(32),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            size: Size(350, widget.height),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            viewInsets: EdgeInsets.zero,
+          ),
+          child: NavigatorPopHandler<void>(
+            onPopWithResult: (_) => _navigator.currentState!.maybePop(),
+            child: Navigator(
+              key: _navigator,
+              onGenerateRoute: (settings) => CPageRoute<void>(
+                settings: settings,
+                builder: (_) => widget.child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
