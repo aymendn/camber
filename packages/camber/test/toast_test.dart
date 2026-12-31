@@ -195,4 +195,83 @@ void main() {
     );
     expect((surface.decoration as ShapeDecoration).color, red);
   });
+
+  testWidgets('soft variant tints the toast surface and keeps it on update', (
+    tester,
+  ) async {
+    await pumpPage(tester, const SizedBox());
+    final colors = CTheme.of(page).colors;
+    final toast = CToast.show(
+      page,
+      'Saved',
+      color: .success,
+      variant: .soft,
+      duration: null,
+    );
+    await tester.pumpAndSettle();
+
+    ShapeDecoration decoration() =>
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .descendant(
+                        of: toasts,
+                        matching: find.byType(DecoratedBox),
+                      )
+                      .first,
+                )
+                .decoration
+            as ShapeDecoration;
+
+    final successBg = Color.alphaBlend(
+      colors.tone(CColor.success).soft,
+      colors.overlay,
+    );
+    expect(decoration().color, successBg);
+    expect((decoration().shape as CShape).side.style, BorderStyle.solid);
+
+    toast.update('Failed', color: .danger, duration: null);
+    await tester.pumpAndSettle();
+    final dangerBg = Color.alphaBlend(
+      colors.tone(CColor.danger).soft,
+      colors.overlay,
+    );
+    expect(decoration().color, dangerBg);
+    toast.close();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('maxToasts closes the oldest open toasts first', (tester) async {
+    await pumpPage(
+      tester,
+      CTheme(
+        data: const .new(styles: [CToastStyle(maxToasts: 2)]),
+        child: Builder(
+          builder: (context) {
+            page = context;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final one = show('One', duration: null);
+    final two = show('Two', duration: null);
+    final three = show('Three', duration: null);
+    await tester.pumpAndSettle();
+
+    expect(one.isOpen, isFalse);
+    await one.closed;
+    expect(two.isOpen, isTrue);
+    expect(three.isOpen, isTrue);
+    expect(find.text('One'), findsNothing);
+    expect(find.text('Two'), findsOneWidget);
+    expect(find.text('Three'), findsOneWidget);
+
+    final four = show('Four', duration: null);
+    await tester.pumpAndSettle();
+    expect(two.isOpen, isFalse);
+    await two.closed;
+    expect(three.isOpen, isTrue);
+    expect(four.isOpen, isTrue);
+  });
 }

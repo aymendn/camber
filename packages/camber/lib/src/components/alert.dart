@@ -7,6 +7,18 @@ import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
+/// How strongly a [CAlert] stands out on the page.
+enum CAlertVariant {
+  /// Raised on its own surface, with a colored icon and title.
+  surface,
+
+  /// Tinted with its color, for banners on top of cards.
+  soft,
+
+  /// Only a border around the message.
+  outline,
+}
+
 /// The look of a [CAlert].
 @immutable
 class CAlertStyle extends CStyle<CAlertStyle> {
@@ -21,6 +33,7 @@ class CAlertStyle extends CStyle<CAlertStyle> {
     this.padding,
     this.title,
     this.description,
+    this.variants,
   });
 
   /// The meaning of the message, which colors the icon and title.
@@ -50,18 +63,35 @@ class CAlertStyle extends CStyle<CAlertStyle> {
   /// The font of the description.
   final TextStyle? description;
 
+  /// More changes for one variant.
+  final Map<CAlertVariant, CAlertStyle>? variants;
+
   @override
-  CAlertStyle merge(CAlertStyle closer) => CAlertStyle(
-    color: closer.color ?? color,
-    background: closer.background ?? background,
-    foreground: closer.foreground ?? (closer.color == null ? foreground : null),
-    border: closer.border ?? border,
-    shadow: closer.shadow ?? shadow,
-    radius: closer.radius ?? radius,
-    padding: closer.padding ?? padding,
-    title: title?.merge(closer.title) ?? closer.title,
-    description: description?.merge(closer.description) ?? closer.description,
-  );
+  CAlertStyle merge(CAlertStyle closer) {
+    final repaints = closer.color != null;
+    return _merge(closer, repaints: repaints);
+  }
+
+  CAlertStyle _merge(CAlertStyle closer, {bool repaints = false}) =>
+      CAlertStyle(
+        color: closer.color ?? color,
+        background: closer.background ?? (repaints ? null : background),
+        foreground: closer.foreground ?? (repaints ? null : foreground),
+        border: closer.border ?? (repaints ? null : border),
+        shadow: closer.shadow ?? shadow,
+        radius: closer.radius ?? radius,
+        padding: closer.padding ?? padding,
+        title: title?.merge(closer.title) ?? closer.title,
+        description:
+            description?.merge(closer.description) ?? closer.description,
+        variants: mergeStyles(variants, closer.variants),
+      );
+
+  @override
+  CAlertStyle select(List<Enum> when) {
+    final part = variants?[when.first];
+    return part == null ? this : _merge(part.select(when));
+  }
 
   @override
   List<Object?> get props => [
@@ -74,6 +104,7 @@ class CAlertStyle extends CStyle<CAlertStyle> {
     padding,
     title,
     description,
+    variants,
   ];
 }
 
@@ -81,13 +112,14 @@ class CAlertStyle extends CStyle<CAlertStyle> {
 ///
 /// ```dart
 /// CAlert('Update available', description: 'Restart to install it.')
-/// CAlert('Payment failed', color: .danger, trailing: retryButton)
+/// CAlert('Payment failed', color: .danger, variant: .soft, trailing: retry)
 /// ```
 class CAlert extends StatelessWidget {
   /// Creates an alert.
   const new(
     this.title, {
     this.description,
+    this.variant = CAlertVariant.surface,
     this.color,
     this.leading,
     this.trailing,
@@ -100,6 +132,9 @@ class CAlert extends StatelessWidget {
 
   /// More detail.
   final String? description;
+
+  /// How strongly the alert stands out.
+  final CAlertVariant variant;
 
   /// The meaning of the message. It also picks an icon, unless there is a
   /// [leading] one.
@@ -121,28 +156,44 @@ class CAlert extends StatelessWidget {
     final style = theme.style(
       CAlertStyle(
         color: CColor.neutral,
-        background: CColor.surface,
-        shadow: CShadow.surface,
         radius: CRadius.lg,
         padding: const EdgeInsets.all(14),
         title: theme.text.base.medium,
         description: theme.text.sm,
       ),
       this.style,
-      const [],
+      [variant],
       CAlertStyle(color: color),
     );
     final description = this.description;
     final meaning = style.color!;
+    final plain = meaning == CColor.neutral;
+    final tone = colors.tone(meaning);
+    final background = switch (variant) {
+      CAlertVariant.surface => CColor.surface,
+      CAlertVariant.soft => plain ? CColor.neutral : CColor.from(tone.soft),
+      CAlertVariant.outline => CColor.transparent,
+    };
+    final border = switch (variant) {
+      CAlertVariant.outline => CBorder(
+        plain ? CColor.border : CColor.from(tone.solid.withValues(alpha: .4)),
+      ),
+      _ => CBorder.none,
+    };
+    final shadow = variant == CAlertVariant.surface
+        ? CShadow.surface
+        : CShadow.none;
+    final foreground = CColor.from(
+      plain ? colors.foreground : tone.softForeground,
+    );
     return Semantics(
       container: true,
       child: CSurface(
         style: .new(
-          background: style.background,
-          foreground:
-              style.foreground ?? .from(colors.tone(meaning).softForeground),
-          border: style.border,
-          shadow: style.shadow,
+          background: style.background ?? background,
+          foreground: style.foreground ?? foreground,
+          border: style.border ?? border,
+          shadow: style.shadow ?? shadow,
           radius: style.radius,
           padding: style.padding,
         ),

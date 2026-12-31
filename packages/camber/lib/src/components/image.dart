@@ -217,6 +217,8 @@ class CImage extends StatelessWidget {
       result = CPressable(
         onPressed: onPressed,
         haptic: CHaptic.light,
+        feedback: CPressFeedback.highlight,
+        radius: box.radius,
         semanticLabel: semanticLabel,
         builder: (context, state) => content(state),
       );

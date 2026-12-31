@@ -26,6 +26,18 @@ void main() {
       items: [CAccordionItem('Title', child: Text('Content'))],
     ),
     'CAlert': () => const CAlert('Title', description: 'Description'),
+    'CAlert.soft': () => const CAlert(
+      'Title',
+      description: 'Description',
+      variant: .soft,
+      color: .warning,
+    ),
+    'CAlert.outline': () => const CAlert(
+      'Title',
+      description: 'Description',
+      variant: .outline,
+      color: .danger,
+    ),
     'CAppBar': () => const CAppBar('Title'),
     'CAsyncView': () => const CAsyncView(child: Text('Content')),
     'CAutocomplete': () => CAutocomplete<int>(
@@ -81,6 +93,18 @@ void main() {
     ),
     'CNavigationBar': () =>
         CNavigationBar(value: 1, onChanged: ignore, destinations: places),
+    'CNavigationBar.floating': () => CNavigationBar(
+      value: 1,
+      onChanged: ignore,
+      destinations: places,
+      variant: .floating,
+    ),
+    'CPressable.ripple': () => CPressable.child(
+      onPressed: press,
+      feedback: .ripple,
+      radius: .lg,
+      child: const Text('Tap'),
+    ),
     'CNumberField': () => CNumberField(value: 1, onChanged: ignore),
     'CPagination': () => CPagination(page: 6, pageCount: 20, onChanged: ignore),
     'CProgress': () => const CProgress(value: .5),

@@ -17,11 +17,27 @@ import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/widgets.dart';
 
+/// How a [CNavigationBar] sits on the screen.
+enum CNavigationBarVariant {
+  /// Rests against the bottom edge.
+  attached,
+
+  /// A pill with space on all sides.
+  floating,
+}
+
 /// The look of a [CNavigationBar].
 @immutable
 class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
   /// Creates a partial style.
-  const new({this.bar, this.item, this.indicator, this.badge});
+  const new({
+    this.bar,
+    this.item,
+    this.indicator,
+    this.badge,
+    this.margin,
+    this.maxWidth,
+  });
 
   /// The bar itself. Its background is the one of the page by default.
   final CPartStyle? bar;
@@ -35,6 +51,12 @@ class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
   /// Dots and counts.
   final CBadgeStyle? badge;
 
+  /// The space around a [CNavigationBarVariant.floating] bar.
+  final EdgeInsetsGeometry? margin;
+
+  /// The width of a [CNavigationBarVariant.floating] bar on wide screens.
+  final double? maxWidth;
+
   @override
   CNavigationBarStyle merge(CNavigationBarStyle closer) => CNavigationBarStyle(
     bar: CPartStyle.merge(bar, closer.bar),
@@ -43,10 +65,12 @@ class CNavigationBarStyle extends CStyle<CNavigationBarStyle> {
     badge: closer.badge == null
         ? badge
         : badge?.merge(closer.badge!) ?? closer.badge,
+    margin: closer.margin ?? margin,
+    maxWidth: closer.maxWidth ?? maxWidth,
   );
 
   @override
-  List<Object?> get props => [bar, item, indicator, badge];
+  List<Object?> get props => [bar, item, indicator, badge, margin, maxWidth];
 }
 
 /// One section of an app, in a [CNavigationBar] or `CSidebar`.
@@ -99,6 +123,7 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.destinations,
+    this.variant = CNavigationBarVariant.attached,
     this.style,
     super.key,
   });
@@ -112,6 +137,9 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
 
   /// The sections in reading order, each with a distinct value.
   final List<CDestination<T>> destinations;
+
+  /// Whether the bar rests against the bottom edge or floats as a pill.
+  final CNavigationBarVariant variant;
 
   /// Changes the look of this bar only.
   final CNavigationBarStyle? style;
@@ -128,13 +156,23 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
     assert(selected >= 0, 'The selected destination must be in destinations.');
     final scope = BarScope.of(context);
     final rail = scope?.rail ?? false;
+    final floating = !rail && variant == CNavigationBarVariant.floating;
     final theme = CTheme.of(context);
     final colors = theme.colors;
     final accent = colors.tone(CColor.accent);
     final page = scope?.color;
     final style = theme.style(
       CNavigationBarStyle(
-        bar: .new(background: page == null ? .background : .from(page)),
+        bar: floating
+            ? const CPartStyle(
+                background: CColor.overlay,
+                border: CBorder(CColor.border),
+                shadow: CShadow.overlay,
+                radius: CRadius.full,
+              )
+            : CPartStyle(
+                background: page == null ? CColor.background : .from(page),
+              ),
         item: .new(
           foreground: .muted,
           text: theme.text.xs.semibold,
@@ -142,6 +180,8 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
         ),
         indicator: .new(background: .from(accent.soft), radius: .lg),
         badge: const CBadgeStyle(background: CColor.danger),
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        maxWidth: 420,
       ),
       this.style,
     );
@@ -156,7 +196,7 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth / (rail ? 1 : count);
-            final pill = math.min<double>(58, width - 6);
+            final pill = math.max<double>(0, math.min<double>(58, width - 6));
             return CSpringBuilder(
               target: selected.toDouble(),
               spring: CSpring.pop,
@@ -210,6 +250,28 @@ class CNavigationBar<T extends Object> extends StatelessWidget {
             primary: false,
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: tabs,
+          ),
+        ),
+      );
+    }
+    if (floating) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: style.margin!,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: style.maxWidth!),
+              child: CSurface(
+                style: style.bar!,
+                clip: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: tabs,
+                ),
+              ),
+            ),
           ),
         ),
       );

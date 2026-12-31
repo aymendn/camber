@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/spinner.dart';
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
@@ -16,17 +17,31 @@ import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
+/// How a [CToast] is filled.
+enum CToastVariant {
+  /// Raised on the overlay surface, with a colored icon and title.
+  surface,
+
+  /// Tinted with its color, for stronger status recognition.
+  soft,
+}
+
 /// The look of a [CToast].
 @immutable
 class CToastStyle extends CStyle<CToastStyle> {
   /// Creates a partial style.
   const new({
+    this.variant,
     this.panel,
     this.title,
     this.description,
     this.action,
     this.maxWidth,
-  });
+    this.maxToasts,
+  }) : assert(maxToasts == null || maxToasts >= 1, 'Allow at least one toast.');
+
+  /// The default fill style of toasts in this theme.
+  final CToastVariant? variant;
 
   /// The toast itself. Its foreground is the color of the icon and title.
   final CPartStyle? panel;
@@ -43,8 +58,13 @@ class CToastStyle extends CStyle<CToastStyle> {
   /// The width on large screens.
   final double? maxWidth;
 
+  /// Maximum number of open toasts at one edge. Older toasts close when a new
+  /// one arrives past this limit.
+  final int? maxToasts;
+
   @override
   CToastStyle merge(CToastStyle closer) => CToastStyle(
+    variant: closer.variant ?? variant,
     panel: CPartStyle.merge(panel, closer.panel),
     title: title?.merge(closer.title) ?? closer.title,
     description: description?.merge(closer.description) ?? closer.description,
@@ -52,10 +72,19 @@ class CToastStyle extends CStyle<CToastStyle> {
         ? action
         : action?.merge(closer.action!) ?? closer.action,
     maxWidth: closer.maxWidth ?? maxWidth,
+    maxToasts: closer.maxToasts ?? maxToasts,
   );
 
   @override
-  List<Object?> get props => [panel, title, description, action, maxWidth];
+  List<Object?> get props => [
+    variant,
+    panel,
+    title,
+    description,
+    action,
+    maxWidth,
+    maxToasts,
+  ];
 }
 
 /// The button of a [CToast]. Pressing it also closes the toast.
@@ -106,6 +135,7 @@ abstract final class CToast {
     BuildContext context,
     String title, {
     String? description,
+    CToastVariant? variant,
     CColor? color,
     Widget? leading,
     bool loading = false,
@@ -120,6 +150,7 @@ abstract final class CToast {
     _Toast(
       title: title,
       description: description,
+      variant: variant,
       color: color,
       leading: leading,
       loading: loading,
@@ -130,6 +161,7 @@ abstract final class CToast {
     duration: loading ? null : duration,
     side: side,
     dismissible: dismissible,
+    style: style,
   );
 
   /// Shows any widget as a toast. Close it with `CToastEntry.of(context)`.
@@ -153,11 +185,15 @@ abstract final class CToast {
     required Duration? duration,
     required CSide side,
     required bool dismissible,
+    CToastStyle? style,
   }) {
     assert(
       side == CSide.top || side == CSide.bottom,
       'Toasts come from the top or the bottom.',
     );
+    final maxToasts = CTheme.of(context)
+        .style(const CToastStyle(), style)
+        .maxToasts;
     final navigator = Navigator.of(context, rootNavigator: true);
     final entry = CToastEntry._(
       toast,
@@ -165,7 +201,7 @@ abstract final class CToast {
       dismissible: dismissible,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     );
-    _Toaster.of(navigator.overlay!, side).add(entry);
+    _Toaster.of(navigator.overlay!, side).add(entry, maxToasts: maxToasts);
     return entry;
   }
 }
@@ -206,6 +242,7 @@ class CToastEntry {
   void update(
     String title, {
     String? description,
+    CToastVariant? variant,
     CColor? color,
     Widget? leading,
     bool loading = false,
@@ -216,6 +253,7 @@ class CToastEntry {
     _toast = _Toast(
       title: title,
       description: description,
+      variant: variant ?? (old is _Toast ? old.variant : null),
       color: color,
       leading: leading,
       loading: loading,
@@ -265,7 +303,7 @@ class _Toaster {
   OverlayEntry? _layer;
   _ToasterViewState? _view;
 
-  void add(CToastEntry entry) {
+  void add(CToastEntry entry, {int? maxToasts}) {
     entry._toaster = this;
     entries.add(entry);
     _view?.add(entry);
@@ -276,6 +314,11 @@ class _Toaster {
           builder: (context) => _ToasterView(toaster: this),
         ),
       );
+    }
+    if (maxToasts != null) {
+      while (entries.length > maxToasts) {
+        entries.first.close();
+      }
     }
   }
 
@@ -489,6 +532,7 @@ class _Toast extends StatelessWidget {
   const new({
     required this.title,
     required this.description,
+    required this.variant,
     required this.color,
     required this.leading,
     required this.loading,
@@ -499,6 +543,7 @@ class _Toast extends StatelessWidget {
 
   final String title;
   final String? description;
+  final CToastVariant? variant;
   final CColor? color;
   final Widget? leading;
   final bool loading;
@@ -511,13 +556,36 @@ class _Toast extends StatelessWidget {
     final theme = CTheme.of(context);
     final colors = theme.colors;
     final color = this.color;
+    final resolvedVariant =
+        variant ??
+        theme.style(const CToastStyle(), this.style).variant ??
+        CToastVariant.surface;
+    final plain = color == null || color == CColor.neutral;
+    final tone = color == null ? null : colors.tone(color);
+    final soft = resolvedVariant == CToastVariant.soft;
+    final background = soft
+        ? CColor.from(
+            plain
+                ? colors.surfaceSecondary
+                : Color.alphaBlend(tone!.soft, colors.overlay),
+          )
+        : CColor.overlay;
+    final border = soft
+        ? CBorder(
+            plain
+                ? CColor.border
+                : CColor.from(tone!.solid.withValues(alpha: .28)),
+          )
+        : null;
     final style = theme.style(
       CToastStyle(
+        variant: resolvedVariant,
         panel: .new(
-          background: .overlay,
+          background: background,
           foreground: color == null
               ? CColor.foreground
-              : .from(colors.tone(color).softForeground),
+              : .from(tone!.softForeground),
+          border: border,
           shadow: .overlay,
           radius: .lg,
           padding: const .all(16),
