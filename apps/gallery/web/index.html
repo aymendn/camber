@@ -23,13 +23,13 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Camber">
+  <meta name="apple-mobile-web-app-title" content="Camber Gallery">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Camber playground</title>
+  <title>Camber Gallery</title>
   <link rel="manifest" href="manifest.json">
 
   <!-- The page background while Flutter loads. -->
@@ -37,6 +37,7 @@
     :root { color-scheme: light dark; }
     .pass-scroll, .pass-scroll * { touch-action: pan-y pinch-zoom !important; }
     body { background: light-dark(#f5f5f5, #060607); }
+    #splash { position: fixed; inset: 0; margin: auto; width: 144px; height: 62px; }
   </style>
 </head>
 <body>
@@ -48,6 +49,22 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- Shown while Flutter loads, except in the examples embedded in the docs. -->
+  <svg id="splash" viewBox="12 38.42 96 41" aria-hidden="true">
+    <clipPath id="mark"><path d="M15.42 51.13C42.92 34.96 77.08 34.96 104.58 51.13Q109.21 54.04 106.13 58.60L94.39 76.01Q91.31 80.57 86.65 77.75C70.04 68.75 49.96 68.75 33.35 77.75Q28.69 80.57 25.61 76.01L13.87 58.60Q10.79 54.04 15.42 51.13Z"/></clipPath>
+    <g clip-path="url(#mark)">
+      <path style="fill: light-dark(#0a0a0b, #fff)" d="M10.79 54.04C40.53 33.99 79.47 33.99 109.21 54.04L90.42 81.90C72.04 69.50 47.96 69.50 29.58 81.90Z"/>
+      <path style="fill: light-dark(#56565c, #a6a6ac)" d="M16.88 63.06C42.94 45.49 77.06 45.49 103.12 63.06L90.42 81.90C72.04 69.50 47.96 69.50 29.58 81.90Z"/>
+      <path style="fill: light-dark(#a6a6ac, #58585e)" d="M22.78 71.82C45.27 56.65 74.73 56.65 97.22 71.82L90.42 81.90C72.04 69.50 47.96 69.50 29.58 81.90Z"/>
+    </g>
+  </svg>
+  <script>
+    {
+      const splash = document.getElementById('splash');
+      if (new URLSearchParams(location.search).get('embed') === '1') splash.remove();
+      else addEventListener('flutter-first-frame', () => splash.remove(), {once: true});
+    }
+  </script>
   <script src="embed.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

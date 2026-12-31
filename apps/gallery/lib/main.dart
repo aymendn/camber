@@ -25,7 +25,7 @@ class _GalleryAppState extends State<GalleryApp> {
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
-    title: 'Camber',
+    title: 'Camber Gallery',
     color: const Color(0xFF0A0A0B),
     debugShowCheckedModeBanner: false,
     pageRouteBuilder: CPageRoute.from,

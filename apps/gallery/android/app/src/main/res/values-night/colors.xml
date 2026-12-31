@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#060607</color>
+    <color name="splash_mark_top">#FFFFFF</color>
+    <color name="splash_mark_middle">#A6A6AC</color>
+    <color name="splash_mark_bottom">#58585E</color>
+</resources>
