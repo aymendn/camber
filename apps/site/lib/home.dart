@@ -6,6 +6,7 @@ import 'package:camber_site/home/examples.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+const _package = 'https://pub.dev/packages/camber';
 const _repo = 'https://github.com/aymendn/camber';
 
 // The docs declare the live examples, including shared gallery pages.
@@ -66,7 +67,7 @@ class Home extends StatelessComponent {
               primary: true,
             ),
             Button(label: 'Docs', href: 'docs/'),
-            Button(label: 'GitHub', href: _repo, icon: 'github.svg'),
+            Button(label: 'pub.dev', href: _package),
           ]),
           div(
             classes: 'curve',
@@ -88,7 +89,9 @@ class Home extends StatelessComponent {
               h2([.text('Make it yours')]),
               p([
                 .text(
-                  'One value for the accent or the corners changes every card.',
+                  'Change the accent and corner radius across every card. '
+                  'In your app, scope the same theme to one screen or '
+                  'a single button.',
                 ),
               ]),
             ]),
@@ -97,8 +100,41 @@ class Home extends StatelessComponent {
             ]),
           ]),
         ]),
+        const section(classes: 'details wrap', [
+          a(href: 'docs/select/', [
+            h3([.text('One select, two layouts')]),
+            p([.text('A sheet on phones becomes a menu on wider screens.')]),
+            span([.text('Explore Select →')]),
+          ]),
+          a(href: 'docs/navigation-bar/', [
+            h3([.text('Room to navigate')]),
+            p([
+              .text(
+                'A bottom bar moves to the side as a rail '
+                'when the window gets wider.',
+              ),
+            ]),
+            span([.text('Explore Navigation bar →')]),
+          ]),
+          a(href: 'docs/accessibility/', [
+            h3([.text('More ways to interact')]),
+            p([
+              .text(
+                'Use a keyboard or screen reader, '
+                'enlarge text or reduce motion.',
+              ),
+            ]),
+            span([.text('Accessibility guide →')]),
+          ]),
+        ]),
         const section(classes: 'motion wrap', [
           h2([.text('Try the gestures')]),
+          p(classes: 'lead', [
+            .text(
+              'Drag slowly, pause, then let go. Springs carry the motion '
+              'from where your finger left off.',
+            ),
+          ]),
           div(classes: 'pair', [
             article([
               h3([.text('Bottom sheet')]),
@@ -136,6 +172,7 @@ class Home extends StatelessComponent {
                 pre([
                   code([.text('flutter pub add camber')]),
                 ]),
+                a(href: _package, [.text('View on pub.dev →')]),
               ]),
               div([
                 h3([.text('Start with a page')]),
@@ -151,8 +188,15 @@ class Home extends StatelessComponent {
           div(classes: 'index wrap', [
             const h2([.text('All components')]),
             div([
-              for (final doc in _components)
-                a(href: doc.path, [.text(doc.title)]),
+              for (final group in groups)
+                if (_components.any((doc) => doc.group == group))
+                  section([
+                    h3([.text(group)]),
+                    for (final doc in _components.where(
+                      (doc) => doc.group == group,
+                    ))
+                      a(href: doc.path, [.text(doc.title)]),
+                  ]),
             ]),
           ]),
         ]),

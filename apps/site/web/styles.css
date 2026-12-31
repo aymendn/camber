@@ -111,7 +111,7 @@ nav a:hover, footer a:hover, .setup a:hover { text-decoration: underline; text-u
   border: 1px solid #777;
 }
 .launch:focus-visible { outline-offset: -4px }
-.live .launch, .loading .launch { display: none }
+.live .launch { display: none }
 .showcase { height: 747px }
 .controls { justify-content: center; gap: clamp(16px, 4vw, 48px); margin: 1.4rem auto 0; font-size: 1rem }
 .swatches button { width: 40px; height: 44px; border-radius: 50%; display: grid; place-items: center }
@@ -248,4 +248,48 @@ pre {
 }
 @media (min-width: 871px) and (max-width: 900px) {
   .showcase { height: 747px }
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 2rem;
+  padding-block: var(--space);
+  border-bottom: 1px solid #353537;
+}
+.details a { display: flex; flex-direction: column; align-items: start }
+.details p { color: #bebec2; margin: .85rem 0 1.25rem }
+.details span { margin-top: auto; font-weight: 650; font-size: 1rem }
+.details a:hover span { text-decoration: underline; text-underline-offset: .3em }
+.motion .lead { max-width: 48ch; min-height: 0 }
+.index section { break-inside: avoid; padding-bottom: 2rem }
+.index h3 { font-size: 1.15em; margin-bottom: .5rem }
+.index a { overflow-wrap: anywhere }
+.loading .launch { cursor: progress }
+.actions { flex-wrap: wrap }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes settle {
+    from { transform: translateY(16px); opacity: 0 }
+    to { transform: translateY(0); opacity: 1 }
+  }
+  @keyframes lift {
+    from { transform: translateY(22px) }
+    to { transform: translateY(0) }
+  }
+  .intro p, .actions { animation: settle .48s ease-out backwards }
+  .actions { animation-delay: 70ms }
+  .curve div { animation: lift .7s cubic-bezier(.2,.9,.3,1.35) backwards }
+  .curve div:nth-child(2) { animation-delay: 65ms }
+  .curve div:last-child { animation-delay: 130ms }
+  .launch span, .index a { transition: transform .22s ease-out }
+  .launch:hover span { transform: scale(1.06) }
+  .index a:hover { transform: translateX(4px) }
+  @supports (animation-timeline: view()) {
+    .details a, .motion article, .theme, .setup .pair {
+      animation: settle linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 25%;
+    }
+  }
 }

@@ -36,7 +36,9 @@ class Example extends StatelessComponent {
           img(
             src: '$page-light.webp',
             alt: description,
-            attributes: {if (demo != null) 'loading': 'lazy'},
+            attributes: {
+              if (demo != null) 'loading': 'lazy' else 'fetchpriority': 'high',
+            },
           ),
         ],
       ),

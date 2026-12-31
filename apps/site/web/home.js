@@ -8,10 +8,9 @@
   const controls = landing.querySelector('.controls');
   const code = document.querySelector('#theme-code');
   const template = code.textContent;
-  const narrow = matchMedia('(max-width: 739px)');
   const theme = {type: 'camber:theme', mode: 'light', accent: '2954F5', radius: 24};
+  landing.dataset.mode = theme.mode;
   const frames = new Map();
-  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 100));
   const origin = location.origin;
 
   function load(box) {
@@ -32,6 +31,7 @@
     frame.inert = true;
     const launch = box.querySelector('.launch');
     const focused = launch === document.activeElement;
+    launch.querySelector('span').textContent = 'Loading…';
     box.classList.add('loading');
     box.append(frame);
     const timeout = setTimeout(() => {
@@ -67,21 +67,7 @@
     }
   });
 
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      idle(() => {
-        const box = entry.target;
-        const bounds = box.getBoundingClientRect();
-        if (bounds.top > innerHeight + 160 || bounds.bottom < -160) return;
-        observer.unobserve(box);
-        if (!narrow.matches && !navigator.connection?.saveData) load(box);
-      }, {timeout: 1500});
-    }
-  }, {rootMargin: '160px'});
-
   for (const box of landing.querySelectorAll('.example')) {
-    observer.observe(box);
     box.querySelector('.launch').addEventListener('click', event => {
       if (box.dataset.failed) return;
       event.preventDefault();
@@ -92,10 +78,13 @@
   function update() {
     const dark = theme.mode === 'dark';
     landing.classList.toggle('dark', dark);
-    for (const box of landing.querySelectorAll('.example:not(.live)')) {
-      box.querySelector('img').src = box.dataset.page + '-' + theme.mode + '.webp';
-      for (const source of box.querySelectorAll('source')) {
-        source.srcset = source.srcset.replace(/(light|dark)\.webp$/, theme.mode + '.webp');
+    if (landing.dataset.mode !== theme.mode) {
+      landing.dataset.mode = theme.mode;
+      for (const box of landing.querySelectorAll('.example:not(.live)')) {
+        box.querySelector('img').src = box.dataset.page + '-' + theme.mode + '.webp';
+        for (const source of box.querySelectorAll('source')) {
+          source.srcset = source.srcset.replace(/(light|dark)\.webp$/, theme.mode + '.webp');
+        }
       }
     }
     code.textContent = template.replace('.light', '.' + theme.mode)
