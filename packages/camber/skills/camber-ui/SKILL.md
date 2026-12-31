@@ -18,7 +18,7 @@ Camber is a complete Flutter UI kit. Every component looks finished without any 
 7. The state is yours: pass `value` and `onChanged`, then `setState`. `null` means nothing is selected. A `null` callback disables the component.
 8. Choices are `COption('Label', value: value)`, tabs `CTab('Label', value: value)`, sections `CDestination('Label', value: value, icon: icon)`.
 9. Overlays open with a static `show` that takes the context first: `CDialog.show`, `CSheet.show`, `CDrawer.show`, `CToast.show(context, 'Saved')`. Ask yes or no with `await CDialog.confirm(...)`.
-10. `onPressed` may return a `Future`. The button then shows progress and ignores more taps, so do not keep a loading flag.
+10. `onPressed` may return a `Future`. The button then shows progress and ignores more taps, so do not keep a loading flag. Pass `loading: false` when the button opens a dialog or sheet.
 11. Use `start` and `end`, never `left` and `right`.
 12. Names are the same everywhere: `leading`, `trailing`, `label`, `description`, `error`, `placeholder`, `enabled`, `size`, `actions`. There is no `prefix`, `hint`, `subtitle` or `onTap`.
 

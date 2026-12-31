@@ -12,6 +12,15 @@ const CAlert(
 )
 ```
 
+## Variants
+
+Use `variant: .soft` or `variant: .outline` when an alert sits inside a [card](card.md):
+
+```dart
+const CAlert('Payment failed', variant: .soft, color: .danger)
+const CAlert('Sync paused', variant: .outline, color: .warning)
+```
+
 ## Explain the condition
 
 Name the problem in the title and put the next step in `description`. `color` picks a fitting icon. Include the meaning in words so it survives without color.
@@ -32,12 +41,24 @@ Creates an alert.
 | --- | --- | --- |
 | `title`<br>`String` | **Required** | The main message. |
 | `description`<br>`String?` | `null` | More detail. |
+| `variant`<br>`CAlertVariant` | `CAlertVariant.surface` | How strongly the alert stands out. |
 | `color`<br>`CColor?` | `null` | The meaning of the message. It also picks an icon, unless there is a `leading` one. |
 | `leading`<br>`Widget?` | `null` | Replaces the icon. |
 | `trailing`<br>`Widget?` | `null` | Shown at the end, usually a small button. |
 | `style`<br>`CAlertStyle?` | `null` | Changes the look of this alert only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
+
+
+### CAlertVariant
+
+How strongly a `CAlert` stands out on the page.
+
+| Value | Meaning |
+| --- | --- |
+| `surface` | Raised on its own surface, with a colored icon and title. |
+| `soft` | Tinted with its color, for banners on top of cards. |
+| `outline` | Only a border around the message. |
 
 
 ### CAlertStyle
@@ -57,5 +78,6 @@ Creates a partial style.
 | `padding`<br>`EdgeInsetsGeometry?` | `null` | The space around the content. |
 | `title`<br>`TextStyle?` | `null` | The font of the title. |
 | `description`<br>`TextStyle?` | `null` | The font of the description. |
+| `variants`<br>`Map<CAlertVariant, CAlertStyle>?` | `null` | More changes for one variant. |
 
 

@@ -17,6 +17,19 @@ CNavigationBar(
 
 Put it into the `bottomBar` of a [scaffold](scaffold.md). On wide screens it becomes a rail at the side.
 
+## Floating pill
+
+Set `variant: .floating` to float the bar above the bottom edge with a hairline border and shadow:
+
+```dart
+CNavigationBar(
+  value: section,
+  variant: .floating,
+  onChanged: (value) => setState(() => section = value),
+  destinations: destinations,
+)
+```
+
 ## Keep selection in sync
 
 Use distinct values and make sure the current one exists. `onChanged` also fires on reselection, so you can scroll the active view back to the top.
@@ -38,9 +51,20 @@ Creates a bottom bar. A wide `CScaffold` shows it as a rail.
 | `value`<br>`T` | **Required** | The selected destination. |
 | `onChanged`<br>`ValueChanged<T>` | **Required** | Also called on reselect. A `CScaffold` then scrolls its page to the top by itself. |
 | `destinations`<br>`List<CDestination<T>>` | **Required** | The sections in reading order, each with a distinct value. |
+| `variant`<br>`CNavigationBarVariant` | `CNavigationBarVariant.attached` | Whether the bar rests against the bottom edge or floats as a pill. |
 | `style`<br>`CNavigationBarStyle?` | `null` | Changes the look of this bar only. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
+
+
+### CNavigationBarVariant
+
+How a `CNavigationBar` sits on the screen.
+
+| Value | Meaning |
+| --- | --- |
+| `attached` | Rests against the bottom edge. |
+| `floating` | A pill with space on all sides. |
 
 
 ### CDestination
@@ -72,5 +96,7 @@ Creates a partial style.
 | `item`<br>`CPartStyle?` | `null` | The icon and label of each destination. |
 | `indicator`<br>`CPartStyle?` | `null` | The sliding shape behind the selected icon. |
 | `badge`<br>`CBadgeStyle?` | `null` | Dots and counts. |
+| `margin`<br>`EdgeInsetsGeometry?` | `null` | The space around a `CNavigationBarVariant.floating` bar. |
+| `maxWidth`<br>`double?` | `null` | The width of a `CNavigationBarVariant.floating` bar on wide screens. |
 
 

@@ -6,6 +6,15 @@ Confirm an action with a short message that leaves the current screen usable.
 
 ```dart
 CToast.show(context, 'Changes saved', color: .success);
+CToast.show(context, 'Payment failed', variant: .soft, color: .danger);
+```
+
+## Limit stacked toasts
+
+Set `maxToasts` on `CToastStyle` in your theme to close older toasts automatically when new ones arrive:
+
+```dart
+const CThemeData(styles: [CToastStyle(variant: .soft, maxToasts: 3)])
 ```
 
 ## Offer a way back
@@ -42,6 +51,16 @@ A short message on top of everything, for a few seconds.
 
 
 
+### CToastVariant
+
+How a `CToast` is filled.
+
+| Value | Meaning |
+| --- | --- |
+| `surface` | Raised on the overlay surface, with a colored icon and title. |
+| `soft` | Tinted with its color, for stronger status recognition. |
+
+
 ### CToastAction
 
 The button of a `CToast`. Pressing it also closes the toast.
@@ -63,10 +82,12 @@ Creates a partial style.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
+| `variant`<br>`CToastVariant?` | `null` | The default fill style of toasts in this theme. |
 | `panel`<br>`CPartStyle?` | `null` | The toast itself. Its foreground is the color of the icon and title. |
 | `title`<br>`TextStyle?` | `null` | The font of the title. |
 | `description`<br>`TextStyle?` | `null` | The font of the description. |
 | `action`<br>`CButtonStyle?` | `null` | The button. |
 | `maxWidth`<br>`double?` | `null` | The width on large screens. |
+| `maxToasts`<br>`int?` | `null` | Maximum number of open toasts at one edge. Older toasts close when a new one arrives past this limit. |
 
 

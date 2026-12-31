@@ -11,6 +11,15 @@ demo: 0
 
 ```dart
 CToast.show(context, 'Changes saved', color: .success);
+CToast.show(context, 'Payment failed', variant: .soft, color: .danger);
+```
+
+## Limit stacked toasts
+
+Set `maxToasts` on `CToastStyle` in your theme to close older toasts automatically when new ones arrive:
+
+```dart
+const CThemeData(styles: [CToastStyle(variant: .soft, maxToasts: 3)])
 ```
 
 ## Offer a way back
@@ -42,6 +51,8 @@ The default duration is four seconds, and `null` keeps the toast. One with an ac
 ## API
 
 <Api name="CToast"/>
+
+<Api name="CToastVariant"/>
 
 <Api name="CToastAction"/>
 

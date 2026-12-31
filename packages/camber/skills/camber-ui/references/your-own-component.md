@@ -76,7 +76,16 @@ CPressable(
 
 ## Make a child tappable
 
-Use `CPressable.child(onPressed: save, child: const Text('Save'))` for scale, keyboard activation and a light impact. Use the builder when the appearance depends on hover, focus or selection. The builder defaults to silent. Both accept `haptic`.
+Use `CPressable.child(onPressed: save, child: const Text('Save'))` for scale, highlight feedback, keyboard activation and a light impact. Pass `feedback: .ripple` for a radial wave from the touch point, and `radius` to clip the feedback to rounded corners. Use the builder when the appearance depends on hover, focus or selection. The builder defaults to silent with `feedback: .none`. Both accept `haptic`, `feedback` and `radius`.
+
+```dart
+CPressable.child(
+  onPressed: open,
+  feedback: .ripple,
+  radius: .lg,
+  child: preview,
+)
+```
 
 ## API
 
@@ -109,6 +118,8 @@ Creates a pressable. It is disabled while `onPressed` is null.
 | `builder`<br>`Widget Function(BuildContext context, CPressState state)` | **Required** | Builds the content for the current state. |
 | `haptic`<br>`CHaptic` | `CHaptic.none` | Feedback on activation, subject to the theme. |
 | `pressedScale`<br>`double` | `.985` | The size while pressed, for something 300 wide. Smaller widgets shrink by more, so that the movement looks the same on all of them. |
+| `feedback`<br>`CPressFeedback` | `CPressFeedback.none` | Visual feedback painted over the content while pressed. |
+| `radius`<br>`CRadius?` | `null` | Clips `feedback` to rounded corners. |
 | `selected`<br>`bool?` | `null` | Adds `WidgetState.selected` when true. |
 | `button`<br>`bool` | `true` | Whether screen readers announce a button. Turn it off for controls that describe themselves, such as a switch. |
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
@@ -126,6 +137,8 @@ Press feedback for content that looks the same in every state.
 | `child`<br>`Widget` | **Required** |  |
 | `haptic`<br>`CHaptic` | `CHaptic.light` | Feedback on activation, subject to the theme. |
 | `pressedScale`<br>`double` | `.985` | The size while pressed, for something 300 wide. Smaller widgets shrink by more, so that the movement looks the same on all of them. |
+| `feedback`<br>`CPressFeedback` | `CPressFeedback.highlight` | Visual feedback painted over the content while pressed. |
+| `radius`<br>`CRadius?` | `null` | Clips `feedback` to rounded corners. |
 | `selected`<br>`bool?` | `null` | Adds `WidgetState.selected` when true. |
 | `button`<br>`bool` | `true` | Whether screen readers announce a button. Turn it off for controls that describe themselves, such as a switch. |
 | `semanticLabel`<br>`String?` | `null` | Read by screen readers. |
@@ -133,6 +146,17 @@ Press feedback for content that looks the same in every state.
 | `autofocus`<br>`bool` | `false` | Whether to take focus when first shown. |
 | `key`<br>`Key?` | `null` | Controls how one widget replaces another widget in the tree. |
 
+
+
+### CPressFeedback
+
+Visual feedback painted over a `CPressable` while it is pressed.
+
+| Value | Meaning |
+| --- | --- |
+| `none` | Only the scale from `CPressable.pressedScale`, and whatever the builder draws. |
+| `highlight` | A subtle wash over the surface while pressed. |
+| `ripple` | A radial wave expanding from the touch point. |
 
 
 ### CPartStyle

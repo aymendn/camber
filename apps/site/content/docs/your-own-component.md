@@ -79,12 +79,23 @@ CPressable(
 
 ## Make a child tappable
 
-Use `CPressable.child(onPressed: save, child: const Text('Save'))` for scale, keyboard activation and a light impact. Use the builder when the appearance depends on hover, focus or selection. The builder defaults to silent. Both accept `haptic`.
+Use `CPressable.child(onPressed: save, child: const Text('Save'))` for scale, highlight feedback, keyboard activation and a light impact. Pass `feedback: .ripple` for a radial wave from the touch point, and `radius` to clip the feedback to rounded corners. Use the builder when the appearance depends on hover, focus or selection. The builder defaults to silent with `feedback: .none`. Both accept `haptic`, `feedback` and `radius`.
+
+```dart
+CPressable.child(
+  onPressed: open,
+  feedback: .ripple,
+  radius: .lg,
+  child: preview,
+)
+```
 
 ## API
 
 <Api name="CSurface"/>
 
 <Api name="CPressable"/>
+
+<Api name="CPressFeedback"/>
 
 <Api name="CPartStyle"/>

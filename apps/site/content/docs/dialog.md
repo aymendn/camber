@@ -19,7 +19,7 @@ final delete = await CDialog.confirm(
 );
 ```
 
-The result is `true` only when the user agrees. Pass `onConfirm` to run async work before closing: while it runs, the confirm button shows a spinner, cancel is disabled and the dialog can't be dismissed. Add `leading` (such as a [CIconBadge](docs/icon-badge/)) and `centered: true` for a centered confirmation.
+The result is `true` only when the user agrees. Pass `onConfirm` to run async work before closing: while it runs, the confirm button shows a spinner, cancel is disabled and the dialog can't be dismissed. Add `leading` (such as a [CIconBadge](docs/icon-badge/)) and `centered: true` for a centered confirmation. When a `CButton` awaits a dialog in `onPressed`, pass `loading: false` so the trigger does not spin behind it.
 
 ## Show a status
 
