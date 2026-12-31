@@ -396,6 +396,7 @@ class _CTextFieldState extends State<CTextField>
           key: editableTextKey,
           controller: _controller,
           focusNode: _focusNode,
+          onTapOutside: (_) => _focusNode.unfocus(),
           readOnly: widget.readOnly || !widget.enabled,
           obscureText: _hidden,
           autofocus: widget.autofocus,

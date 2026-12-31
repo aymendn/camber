@@ -1,4 +1,6 @@
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
+import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -60,6 +62,7 @@ class CPressable extends StatefulWidget {
   const new({
     required this.onPressed,
     required this.builder,
+    this.haptic = CHaptic.none,
     this.pressedScale = .985,
     this.selected,
     this.button = true,
@@ -68,6 +71,23 @@ class CPressable extends StatefulWidget {
     this.autofocus = false,
     super.key,
   });
+
+  /// Press feedback for content that looks the same in every state.
+  new child({
+    required this.onPressed,
+    required Widget child,
+    this.haptic = CHaptic.light,
+    this.pressedScale = .985,
+    this.selected,
+    this.button = true,
+    this.semanticLabel,
+    this.focusNode,
+    this.autofocus = false,
+    super.key,
+  }) : builder = ((_, _) => child);
+
+  /// Feedback on activation, subject to the theme.
+  final CHaptic haptic;
 
   /// Called when pressed, or activated from the keyboard.
   final VoidCallback? onPressed;
@@ -161,6 +181,11 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
     if (!_enabled) return;
     setState(() => _pressed = true);
     _up();
+    _invoke();
+  }
+
+  void _invoke() {
+    CTheme.of(context).haptics.play(widget.haptic);
     widget.onPressed!();
   }
 
@@ -208,7 +233,7 @@ class _CPressableState extends State<CPressable> with TickerProviderStateMixin {
           onTapDown: _enabled ? (_) => _down() : null,
           onTapUp: _enabled ? (_) => _up() : null,
           onTapCancel: _enabled ? _up : null,
-          onTap: widget.onPressed,
+          onTap: _enabled ? _invoke : null,
           child: AnimatedBuilder(
             animation: _all,
             builder: (context, _) => _PressScale(

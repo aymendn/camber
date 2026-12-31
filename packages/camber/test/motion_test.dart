@@ -163,4 +163,127 @@ void main() {
     expect(find.text('child'), findsNothing);
     expect(tester.getTopLeft(find.text('after')).dy, 0);
   });
+
+  testWidgets('CReveal clips during collapse and unclips when settled', (
+    tester,
+  ) async {
+    Widget build({required bool visible}) => Column(
+      children: [
+        CReveal(
+          visible: visible,
+          transition: CTransition.reveal,
+          child: const SizedBox(height: 80, child: Text('banner')),
+        ),
+        const Text('below'),
+      ],
+    );
+    await pumpPage(tester, build(visible: true));
+    final box = tester.renderObject(find.byType(CReveal));
+    expect(box.describeApproximatePaintClip(box), isNull);
+
+    await pumpPage(tester, build(visible: false));
+    await tester.pump(const Duration(milliseconds: 60));
+    final midHeight = tester.getTopLeft(find.text('below')).dy;
+    expect(midHeight, inExclusiveRange(0, 80));
+    // Clip is active while the room is smaller than the child so it never
+    // paints over the sibling below.
+    final room = tester
+        .renderObjectList(
+          find.descendant(
+            of: find.byType(CReveal),
+            matching: find.byWidgetPredicate(
+              (widget) => widget.runtimeType.toString() == '_Room',
+            ),
+          ),
+        )
+        .single;
+    final clip = room.describeApproximatePaintClip(room);
+    expect(clip, isNotNull);
+    expect(clip!.bottom, lessThanOrEqualTo(midHeight + .01));
+
+    await pumpPage(tester, build(visible: true));
+    await tester.pumpAndSettle();
+    expect(room.describeApproximatePaintClip(room), isNull);
+    expect(tester.getTopLeft(find.text('below')).dy, 80);
+  });
+
+  testWidgets('CReveal exits crisply without bouncing back on lively motion', (
+    tester,
+  ) async {
+    Widget build({required bool visible}) => Column(
+      children: [
+        CReveal(
+          visible: visible,
+          transition: const CTransition(
+            opacity: 0,
+            scale: .9,
+            alignment: Alignment.topCenter,
+            spring: CSpring.pop,
+          ),
+          child: const SizedBox(height: 100, child: Text('bouncy')),
+        ),
+        const Text('after'),
+      ],
+    );
+    await pumpPage(tester, build(visible: true), theme: _theme(CMotion.lively));
+    expect(
+      tester.widget<ScaleTransition>(find.byType(ScaleTransition)).alignment,
+      Alignment.topCenter,
+    );
+
+    await pumpPage(
+      tester,
+      build(visible: false),
+      theme: _theme(CMotion.lively),
+    );
+    var previousY = 100.0;
+    var previousOpacity = 1.0;
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final y = tester.getTopLeft(find.text('after')).dy;
+      expect(y, lessThanOrEqualTo(previousY + .01));
+      previousY = y;
+      final fade = find.descendant(
+        of: find.byType(CReveal),
+        matching: find.byType(FadeTransition),
+      );
+      if (fade.evaluate().isNotEmpty) {
+        final opacity = tester.widget<FadeTransition>(fade).opacity.value;
+        expect(opacity, lessThanOrEqualTo(previousOpacity + .01));
+        previousOpacity = opacity;
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('bouncy'), findsNothing);
+    expect(tester.getTopLeft(find.text('after')).dy, 0);
+  });
+
+  testWidgets('CReveal supports custom exit and horizontal axis', (
+    tester,
+  ) async {
+    Widget build({required bool visible}) => Row(
+      children: [
+        CReveal(
+          visible: visible,
+          axis: Axis.horizontal,
+          transition: const CTransition(opacity: 0, scale: .9),
+          exit: const CTransition.custom(_flip),
+          child: const SizedBox(width: 120, height: 40, child: Text('chip')),
+        ),
+        const Text('next'),
+      ],
+    );
+    await pumpPage(tester, build(visible: true));
+    expect(tester.getTopLeft(find.text('next')).dx, 120);
+    expect(find.byKey(const ValueKey('flip')), findsNothing);
+
+    await pumpPage(tester, build(visible: false));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byKey(const ValueKey('flip')), findsOneWidget);
+    expect(tester.getTopLeft(find.text('next')).dx, inExclusiveRange(0, 120));
+
+    await tester.pumpAndSettle();
+    expect(find.text('chip'), findsNothing);
+    expect(tester.getTopLeft(find.text('next')).dx, 0);
+  });
 }

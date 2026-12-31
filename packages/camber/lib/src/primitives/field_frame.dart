@@ -1,7 +1,9 @@
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
+import 'package:camber/src/primitives/field_message.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
@@ -98,62 +100,65 @@ class CFieldFrame extends StatelessWidget {
     final error = this.error;
     final below = error ?? description;
     final counter = this.counter;
-    if (label == null && below == null && counter == null) {
-      return _faded(theme.disabledOpacity, child);
-    }
 
     return _faded(
       theme.disabledOpacity,
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        spacing: 6,
         children: [
           if (label != null)
             ExcludeSemantics(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  label,
-                  style: (labelStyle ?? type.base.medium).copyWith(
-                    color: error == null ? colors.foreground : danger,
+                padding: const EdgeInsets.only(left: 6, right: 6, bottom: 6),
+                child: CSpringBuilder(
+                  target: error == null ? 0 : 1,
+                  spring: CSpring.move,
+                  builder: (context, wrong, _) => Text(
+                    label,
+                    style: (labelStyle ?? type.base.medium).copyWith(
+                      color: Color.lerp(
+                        colors.foreground,
+                        danger,
+                        wrong.clamp(0, 1),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           // Keeps its state when the error comes and goes.
           KeyedSubtree(key: const ValueKey('input'), child: child),
-          if (below != null || counter != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: below == null
-                        ? const SizedBox()
-                        : Semantics(
-                            liveRegion: error != null,
-                            child: Text(
-                              below,
-                              style: type.sm.copyWith(
-                                color: error == null ? colors.muted : danger,
-                              ),
-                            ),
+          SpringHeight(
+            child: counter == null
+                ? FieldMessage(
+                    text: below,
+                    isError: error != null,
+                    padding: const EdgeInsets.only(left: 6, right: 6, top: 6),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.only(left: 6, right: 6, top: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: [
+                        Expanded(
+                          child: FieldMessage(
+                            text: below,
+                            isError: error != null,
                           ),
-                  ),
-                  if (counter != null)
-                    DefaultTextStyle(
-                      style: type.sm.copyWith(
-                        color: colors.muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                      child: counter,
+                        ),
+                        DefaultTextStyle(
+                          style: type.sm.copyWith(
+                            color: colors.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                          child: counter,
+                        ),
+                      ],
                     ),
-                ],
-              ),
-            ),
+                  ),
+          ),
         ],
       ),
     );
@@ -201,15 +206,10 @@ class FieldBox extends StatefulWidget {
 class _FieldBoxState extends State<FieldBox> {
   bool _hovered = false;
 
-  @override
-  Widget build(BuildContext context) {
-    final style = widget.style;
-    final theme = CTheme.of(context);
-    final wrong = widget.error ? style.error : null;
-    final focused = CStateStyle.merge(style.focused, wrong);
-    final ownRing = style.focused?.border != null && wrong == null;
+  static CPartStyle _box(CFieldStyle style, {bool error = false}) {
+    final wrong = error ? style.error : null;
     final background = wrong?.background ?? style.background;
-    final box = CPartStyle(
+    return CPartStyle(
       background: background,
       foreground: wrong?.foreground ?? style.foreground,
       border: wrong?.border ?? style.border,
@@ -221,13 +221,26 @@ class _FieldBoxState extends State<FieldBox> {
         CStateStyle(background: background),
         style.hovered,
       ),
-      focused: focused,
+      focused: CStateStyle.merge(style.focused, wrong),
       // The frame around the field fades already.
       disabled: CStateStyle.merge(
         const CStateStyle(opacity: 1),
         style.disabled,
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    final theme = CTheme.of(context);
+    final normalBox = _box(style);
+    final errorBox = _box(style, error: true);
+    final corners = style.radius!.resolve(
+      theme.radius,
+      Directionality.maybeOf(context),
+    );
+    final ownRing = style.focused?.border != null;
     final content = ConstrainedBox(
       constraints: BoxConstraints(minHeight: style.height!),
       child: Padding(
@@ -245,24 +258,53 @@ class _FieldBoxState extends State<FieldBox> {
         target: _hovered ? 1 : 0,
         builder: (context, hover, content) => CSpringBuilder(
           target: widget.focused ? 1 : 0,
-          builder: (context, focus, content) => FocusRing(
-            visible: ownRing ? 0 : focus,
-            corners: style.radius!.resolve(
-              theme.radius,
-              Directionality.maybeOf(context),
-            ),
-            gap: -1,
-            color: widget.error ? theme.colors.danger : null,
-            child: CSurface(
-              style: box,
-              ring: false,
-              state: CPressState(
+          builder: (context, focus, content) => CSpringBuilder(
+            target: widget.error ? 1 : 0,
+            spring: CSpring.move,
+            builder: (context, wrong, content) {
+              final t = wrong.clamp(0.0, 1.0);
+              final state = CPressState(
                 states: {if (!widget.enabled) WidgetState.disabled},
                 hover: hover,
                 focus: focus,
-              ),
-              child: content,
-            ),
+              );
+              final look = t <= 0
+                  ? CLook.resolve(normalBox, theme, state)
+                  : t >= 1
+                  ? CLook.resolve(errorBox, theme, state)
+                  : CLook.lerp(
+                      CLook.resolve(normalBox, theme, state),
+                      CLook.resolve(errorBox, theme, state),
+                      t,
+                    );
+              return FocusRing(
+                visible: ownRing ? focus * t : focus,
+                corners: corners,
+                gap: -1,
+                color: t <= 0
+                    ? null
+                    : Color.lerp(theme.colors.focus, theme.colors.danger, t),
+                child: Opacity(
+                  opacity: look.opacity,
+                  child: Transform.scale(
+                    scale: look.scale,
+                    child: DecoratedBox(
+                      decoration: look.decoration(corners),
+                      child: IconTheme.merge(
+                        data: IconThemeData(color: look.foreground),
+                        child: DefaultTextStyle.merge(
+                          style: (style.text ?? const TextStyle()).copyWith(
+                            color: look.foreground,
+                          ),
+                          child: content!,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: content,
           ),
           child: content,
         ),

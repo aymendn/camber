@@ -1,4 +1,5 @@
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
 import 'package:camber/src/primitives/pressable.dart';
@@ -156,6 +157,7 @@ class CSwitch extends StatelessWidget {
     return Opacity(
       opacity: onChanged == null ? theme.disabledOpacity : 1,
       child: CPressable(
+        haptic: CHaptic.selection,
         onPressed: onChanged == null ? null : () => onChanged(!value),
         button: false,
         selected: value,

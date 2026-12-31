@@ -59,6 +59,7 @@ class CLabels {
     this.hidePassword = 'Hide password',
     this.increase = 'Increase',
     this.loading = 'Loading',
+    this.loadFailed = "Couldn't load",
     this.more = 'More',
     this.newItems = 'new',
     this.next = 'Next',
@@ -68,6 +69,7 @@ class CLabels {
     this.refresh = 'Refresh',
     this.remove = 'Remove',
     this.resize = 'Resize',
+    this.retry = 'Retry',
     this.search = 'Search',
     this.select = 'Select',
     this.selectAll = 'Select all',
@@ -151,6 +153,9 @@ class CLabels {
   /// Something is on its way.
   final String loading;
 
+  /// Loading failed without a more specific message.
+  final String loadFailed;
+
   /// Shows hidden items.
   final String more;
 
@@ -177,6 +182,9 @@ class CLabels {
 
   /// Changes the height of a sheet.
   final String resize;
+
+  /// Tries a failed operation again.
+  final String retry;
 
   /// Looks for something.
   final String search;

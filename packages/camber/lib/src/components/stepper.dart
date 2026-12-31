@@ -1,3 +1,4 @@
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/expand.dart';
@@ -69,7 +70,8 @@ class CStep {
 /// ```
 ///
 /// With `axis: .vertical`, every step can have a `child` that unfolds when it
-/// is its turn.
+/// is its turn. Use [CStepper.dots] for a compact progress bar in onboarding
+/// and multi-step flows.
 class CStepper extends StatelessWidget {
   /// Creates the steps.
   const new({
@@ -77,15 +79,37 @@ class CStepper extends StatelessWidget {
     required this.steps,
     this.onChanged,
     this.axis = Axis.horizontal,
+    this.semanticLabel,
     this.style,
     super.key,
-  }) : assert(step >= 0, 'The first step is 0.');
+  }) : assert(step >= 0, 'The first step is 0.'),
+       _count = null;
+
+  /// Creates a compact row of dots where the active step stretches into a pill.
+  ///
+  /// ```dart
+  /// CStepper.dots(step: step, count: 4)
+  /// ```
+  const new dots({
+    required this.step,
+    required int count,
+    this.onChanged,
+    this.semanticLabel,
+    this.style,
+    super.key,
+  }) : assert(count > 0, 'Use at least one step.'),
+       assert(step >= 0, 'The first step is 0.'),
+       steps = const [],
+       axis = Axis.horizontal,
+       _count = count;
+
+  final int? _count;
 
   /// The current step, starting with 0. Use the number of steps once all are
   /// done.
   final int step;
 
-  /// All steps, in order.
+  /// All steps, in order. Empty for [CStepper.dots].
   final List<CStep> steps;
 
   /// Lets the user go back to a step that is done. Without it, the steps only
@@ -94,6 +118,9 @@ class CStepper extends StatelessWidget {
 
   /// Next to each other, or below each other.
   final Axis axis;
+
+  /// Names the stepper for screen readers.
+  final String? semanticLabel;
 
   /// Changes the look of these steps only.
   final CStepperStyle? style;
@@ -121,6 +148,15 @@ class CStepper extends StatelessWidget {
       ),
       this.style,
     );
+    if (_count case final count?) {
+      return _Dots(
+        step: step,
+        count: count,
+        onChanged: onChanged,
+        semanticLabel: semanticLabel,
+        style: style,
+      );
+    }
     final vertical = axis == Axis.vertical;
     final children = [
       for (final (index, item) in steps.indexed)
@@ -139,6 +175,7 @@ class CStepper extends StatelessWidget {
     ];
     return Semantics(
       container: true,
+      label: semanticLabel,
       explicitChildNodes: true,
       child: vertical
           ? Column(
@@ -150,6 +187,101 @@ class CStepper extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [for (final child in children) Expanded(child: child)],
             ),
+    );
+  }
+}
+
+class _Dots extends StatelessWidget {
+  const new({
+    required this.step,
+    required this.count,
+    required this.onChanged,
+    required this.semanticLabel,
+    required this.style,
+  });
+
+  final int step;
+  final int count;
+  final ValueChanged<int>? onChanged;
+  final String? semanticLabel;
+  final CStepperStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = CLabels.of(context);
+    final shown = (step + 1).clamp(1, count);
+    final dotStyle = CPartStyle(
+      background: style.line?.background ?? .border,
+      radius: .full,
+      selected: style.line?.selected ?? const .new(background: .accent),
+    );
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      value: '${labels.formatNumber(shown)} / ${labels.formatNumber(count)}',
+      explicitChildNodes: onChanged != null,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (var i = 0; i < count; i++)
+            _Dot(
+              index: i,
+              active: i == step,
+              done: i < step,
+              style: dotStyle,
+              onPressed: onChanged != null && i < step
+                  ? () => onChanged!(i)
+                  : null,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const new({
+    required this.index,
+    required this.active,
+    required this.done,
+    required this.style,
+    required this.onPressed,
+  });
+
+  final int index;
+  final bool active;
+  final bool done;
+  final CPartStyle style;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = CSpringBuilder(
+      target: active ? 1 : 0,
+      builder: (context, stretch, _) {
+        final t = stretch.clamp(0.0, 1.0);
+        return CSpringBuilder(
+          target: active || done ? 1 : 0,
+          builder: (context, selected, _) => CSurface(
+            style: style,
+            state: CPressState(selected: selected.clamp(0, 1)),
+            child: SizedBox(width: 8 + 16 * t, height: 8),
+          ),
+        );
+      },
+    );
+    if (onPressed == null) return ExcludeSemantics(child: pill);
+    return CPressable(
+      haptic: CHaptic.selection,
+      semanticLabel: CLabels.of(context).formatNumber(index + 1),
+      onPressed: onPressed,
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: pill,
+      ),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/labels.dart';
@@ -5,6 +7,7 @@ import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/transition.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/barrier_route.dart';
+import 'package:camber/src/primitives/modal_presets.dart';
 import 'package:camber/src/primitives/spring_route.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
@@ -149,10 +152,12 @@ class _DialogTransition extends StatelessWidget {
 class CDialog extends StatelessWidget {
   /// Creates the content. Open it with [show].
   const new({
+    this.leading,
     this.title,
     this.description,
     this.child,
     this.actions = const [],
+    this.centered = false,
     this.style,
     super.key,
   });
@@ -188,6 +193,10 @@ class CDialog extends StatelessWidget {
 
   /// Asks something, and returns whether the user agreed.
   ///
+  /// Pass [onConfirm] to run work before closing. While it runs, the confirm
+  /// button shows a spinner, cancel is disabled and the dialog can't be
+  /// dismissed.
+  ///
   /// ```dart
   /// final delete = await CDialog.confirm(
   ///   context,
@@ -201,31 +210,103 @@ class CDialog extends StatelessWidget {
     BuildContext context, {
     required String title,
     String? description,
+    Widget? leading,
     String? confirm,
     String? cancel,
     CColor? color,
+    bool centered = false,
+    FutureOr<void> Function()? onConfirm,
+    bool dismissible = true,
+    CTransition? transition,
+    RouteSettings? routeSettings,
   }) async {
     final agreed = await show<bool>(
       context,
-      builder: (context) => CDialog(
-        title: title,
-        description: description,
-        actions: [
-          CButton(
-            cancel ?? CLabels.of(context).cancel,
-            variant: CVariant.soft,
-            onPressed: () => Navigator.pop(context, false),
-          ),
-          CButton(
-            confirm ?? CLabels.of(context).ok,
-            color: color,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-        ],
+      dismissible: dismissible,
+      transition: transition,
+      routeSettings: routeSettings,
+      builder: (context) => AsyncModal<bool>(
+        onConfirm: onConfirm,
+        result: true,
+        builder:
+            (context, {required busy, required onAgree, required onDismiss}) =>
+                CDialog(
+                  leading: leading,
+                  title: title,
+                  description: description,
+                  centered: centered,
+                  actions: [
+                    CButton(
+                      cancel ?? CLabels.of(context).cancel,
+                      variant: CVariant.soft,
+                      onPressed: onDismiss == null
+                          ? null
+                          : () => Navigator.pop(context, false),
+                    ),
+                    CButton(
+                      confirm ?? CLabels.of(context).ok,
+                      color: color,
+                      loading: busy,
+                      onPressed: onAgree,
+                    ),
+                  ],
+                ),
       ),
     );
     return agreed ?? false;
   }
+
+  /// Shows the result of an action, with a tinted badge and one button.
+  ///
+  /// ```dart
+  /// await CDialog.status(
+  ///   context,
+  ///   title: 'Payment sent',
+  ///   description: 'A receipt is on its way.',
+  ///   color: .success,
+  /// );
+  /// ```
+  static Future<void> status(
+    BuildContext context, {
+    required String title,
+    String? description,
+    CColor color = CColor.neutral,
+    Widget? leading,
+    String? confirm,
+    FutureOr<void> Function()? onConfirm,
+    bool centered = true,
+    bool dismissible = true,
+    CTransition? transition,
+    RouteSettings? routeSettings,
+  }) => show<void>(
+    context,
+    dismissible: dismissible,
+    transition: transition,
+    routeSettings: routeSettings,
+    builder: (context) => AsyncModal<void>(
+      onConfirm: onConfirm,
+      result: null,
+      builder:
+          (context, {required busy, required onAgree, required onDismiss}) =>
+              CDialog(
+                leading: leading ?? statusBadge(color),
+                title: title,
+                description: description,
+                centered: centered,
+                actions: [
+                  CButton(
+                    confirm ?? CLabels.of(context).ok,
+                    color: color == CColor.danger ? CColor.danger : null,
+                    loading: busy,
+                    onPressed: onAgree,
+                  ),
+                ],
+              ),
+    ),
+  );
+
+  /// Shown above the title, usually a `CIconBadge`.
+  final Widget? leading;
 
   /// What the dialog is about.
   final String? title;
@@ -238,6 +319,9 @@ class CDialog extends StatelessWidget {
 
   /// Buttons, in reading order.
   final List<Widget> actions;
+
+  /// Whether to center the icon, title, description and actions.
+  final bool centered;
 
   /// Changes the look of this dialog only.
   final CDialogStyle? style;
@@ -262,9 +346,11 @@ class CDialog extends StatelessWidget {
       ),
       this.style,
     );
+    final leading = this.leading;
     final title = this.title;
     final description = this.description;
     final child = this.child;
+    final align = centered ? TextAlign.center : TextAlign.start;
 
     return Semantics(
       scopesRoute: true,
@@ -280,12 +366,24 @@ class CDialog extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (title != null) Text(title, style: style.title),
+                if (leading != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Align(
+                      alignment: centered
+                          ? Alignment.center
+                          : AlignmentDirectional.centerStart,
+                      child: leading,
+                    ),
+                  ),
+                if (title != null)
+                  Text(title, style: style.title, textAlign: align),
                 if (description != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       description,
+                      textAlign: align,
                       style: style.description!.copyWith(color: colors.muted),
                     ),
                   ),
@@ -300,7 +398,9 @@ class CDialog extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 20),
                     child: Wrap(
-                      alignment: WrapAlignment.end,
+                      alignment: centered
+                          ? WrapAlignment.center
+                          : WrapAlignment.end,
                       spacing: 8,
                       runSpacing: 8,
                       children: actions,

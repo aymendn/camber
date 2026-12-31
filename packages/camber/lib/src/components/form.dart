@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/primitives/form_scope.dart';
+import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 /// Checks a group of fields together, and submits them once they are valid.
@@ -103,10 +105,13 @@ class _CFormState extends State<CForm> {
 
     wrong.sort((a, b) => top(a).compareTo(top(b)));
     final first = wrong.first.context;
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final ms = reduced ? 0 : CSpring.move.resolve(motionOf(context)).ms;
     Scrollable.ensureVisible(
       first,
       alignment: .3,
-      duration: const Duration(milliseconds: 250),
+      duration: Duration(milliseconds: ms),
+      curve: Curves.easeOutCubic,
     );
     _firstFocus(first)?.requestFocus();
     return false;
@@ -129,7 +134,12 @@ class _CFormState extends State<CForm> {
   }
 
   Future<void> _submit() async {
-    if (_validate()) await widget.onSubmit();
+    if (!_validate()) return;
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus?.context?.findAncestorStateOfType<_CFormState>() == this) {
+      focus?.unfocus();
+    }
+    await widget.onSubmit();
   }
 
   @override

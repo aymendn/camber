@@ -22,6 +22,7 @@ class CIcons {
     this.calendar,
     this.clock,
     this.more,
+    this.image,
   });
 
   /// Checkboxes, chosen options and success.
@@ -63,6 +64,9 @@ class CIcons {
   /// More actions.
   final IconData? more;
 
+  /// Missing or broken images.
+  final IconData? image;
+
   /// These icons with [closer] on top.
   CIcons merge(CIcons? closer) => closer == null
       ? this
@@ -80,6 +84,7 @@ class CIcons {
           calendar: closer.calendar ?? calendar,
           clock: closer.clock ?? clock,
           more: closer.more ?? more,
+          image: closer.image ?? image,
         );
 
   List<IconData?> get _all => [
@@ -96,6 +101,7 @@ class CIcons {
     calendar,
     clock,
     more,
+    image,
   ];
 
   @override

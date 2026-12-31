@@ -1,12 +1,17 @@
 import 'package:camber/src/components/form.dart';
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/pressable.dart';
+import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:camber/src/theme/theme_data.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CCheckbox].
@@ -120,10 +125,9 @@ class CCheckbox extends StatelessWidget {
     builder: _build,
   );
 
-  Widget _build(BuildContext context, String? error) {
-    final theme = CTheme.of(context);
-    final color = error == null ? this.color : CColor.danger;
-    final style = theme.style(
+  CCheckboxStyle _resolveStyle(CThemeValues theme, {required bool wrong}) {
+    final color = wrong ? CColor.danger : this.color;
+    return theme.style(
       CCheckboxStyle(
         box: .new(
           background: .field,
@@ -141,18 +145,29 @@ class CCheckbox extends StatelessWidget {
         ),
         label: theme.text.base.medium,
       ),
-      this.style,
+      style,
       const [],
       color == null
           ? null
           : CCheckboxStyle(
               box: .new(
-                border: error == null ? null : .new(color),
+                border: wrong ? .new(color) : null,
                 selected: .new(color: color, border: .none),
               ),
             ),
     );
-    final box = style.box!;
+  }
+
+  Widget _build(BuildContext context, String? error) {
+    final theme = CTheme.of(context);
+    final normalStyle = _resolveStyle(theme, wrong: false);
+    final errorStyle = _resolveStyle(theme, wrong: true);
+    final normalBox = normalStyle.box!;
+    final errorBox = errorStyle.box!;
+    final normalBorder =
+        normalBox.border?.resolve(theme.colors) ?? BorderSide.none;
+    final errorBorder =
+        errorBox.border?.resolve(theme.colors) ?? BorderSide.none;
     final onChanged = this.onChanged;
 
     return ErrorBelow(
@@ -160,6 +175,7 @@ class CCheckbox extends StatelessWidget {
       child: Opacity(
         opacity: onChanged == null ? theme.disabledOpacity : 1,
         child: CPressable(
+          haptic: CHaptic.selection,
           onPressed: onChanged == null
               ? null
               : () => onChanged(!(value ?? false)),
@@ -174,19 +190,45 @@ class CCheckbox extends StatelessWidget {
             mixed: value == null,
             child: ControlRow(
               label: label,
-              labelStyle: style.label,
+              labelStyle: normalStyle.label,
               description: description,
               control: Transform.scale(
                 scale: 1 - .08 * state.press,
-                child: CSurface(
-                  style: box,
-                  state: state,
+                child: CSpringBuilder(
+                  target: error == null ? 0 : 1,
+                  spring: CSpring.move,
+                  builder: (context, wrong, child) {
+                    final t = wrong.clamp(0.0, 1.0);
+                    final box = t <= 0
+                        ? normalBox
+                        : t >= 1
+                        ? errorBox
+                        : CPartStyle.merge(
+                            normalBox,
+                            CPartStyle(
+                              border: CBorder(
+                                CColor.from(
+                                  CLook.fade(
+                                    normalBorder.color,
+                                    errorBorder.color,
+                                    t,
+                                  ),
+                                ),
+                                width:
+                                    normalBorder.width +
+                                    (errorBorder.width - normalBorder.width) *
+                                        t,
+                              ),
+                            ),
+                          )!;
+                    return CSurface(style: box, state: state, child: child);
+                  },
                   child: Transform.scale(
                     scale: .7 + .3 * state.selected,
                     child: GlyphIcon(
                       value == null ? Glyph.minus : Glyph.check,
-                      size: (box.size?.shortestSide ?? 24) * .67,
-                      color: style.check?.of(context),
+                      size: (normalBox.size?.shortestSide ?? 24) * .67,
+                      color: normalStyle.check?.of(context),
                       progress: state.selected,
                     ),
                   ),

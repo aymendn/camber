@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/primitives/drag_spring.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CRefresh].
@@ -170,7 +170,7 @@ class _CRefreshState extends State<CRefresh> with TickerProviderStateMixin {
 
   void _pull(double gap) {
     if (_gap.value < _extent && gap >= _extent) {
-      unawaited(HapticFeedback.selectionClick());
+      CTheme.of(context).haptics.play(CHaptic.selection);
     }
     _pulling = gap > 0;
     _gap.value = gap;

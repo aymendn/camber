@@ -35,6 +35,7 @@ class CTransition {
     this.offset = Offset.zero,
     this.turns = 0,
     this.blur = 0,
+    this.alignment = Alignment.center,
     this.spring = CSpring.move,
   }) : builder = null,
        _adaptive = false;
@@ -50,6 +51,7 @@ class CTransition {
        offset = Offset.zero,
        turns = 0,
        blur = 0,
+       alignment = Alignment.center,
        _adaptive = false;
 
   const new _adaptive()
@@ -59,6 +61,7 @@ class CTransition {
       offset = Offset.zero,
       turns = 0,
       blur = 0,
+      alignment = Alignment.center,
       spring = CSpring.move,
       _adaptive = true;
 
@@ -91,6 +94,16 @@ class CTransition {
     spring: CSpring.press,
   );
 
+  /// Fades in while settling gently into focus.
+  static const reveal = CTransition(
+    opacity: 0,
+    scale: .96,
+    offset: Offset(0, -.08),
+    blur: 6,
+    alignment: Alignment.topCenter,
+    spring: CSpring.press,
+  );
+
   /// Is just there.
   static const none = CTransition(spring: CSpring.none);
 
@@ -111,6 +124,9 @@ class CTransition {
 
   /// The blur before arriving, in logical pixels.
   final double blur;
+
+  /// Where [scale] and [turns] pivot around.
+  final AlignmentGeometry alignment;
 
   /// The movement.
   final CSpring spring;
@@ -133,7 +149,9 @@ class CTransition {
     }
     final builder = this.builder;
     if (builder != null) return builder(context, animation, child);
-    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final direction = Directionality.maybeOf(context);
+    final rtl = direction == TextDirection.rtl;
+    final resolvedAlignment = alignment.resolve(direction);
     var result = child;
     if (blur > 0) {
       result = AnimatedBuilder(
@@ -155,12 +173,14 @@ class CTransition {
     }
     if (scale != 1) {
       result = ScaleTransition(
+        alignment: resolvedAlignment,
         scale: animation.drive(Tween(begin: scale, end: 1)),
         child: result,
       );
     }
     if (turns != 0) {
       result = RotationTransition(
+        alignment: resolvedAlignment,
         turns: animation.drive(Tween(begin: rtl ? -turns : turns, end: 0)),
         child: result,
       );
@@ -189,6 +209,7 @@ class CTransition {
       other.offset == offset &&
       other.turns == turns &&
       other.blur == blur &&
+      other.alignment == alignment &&
       other.spring == spring &&
       other.builder == builder &&
       other._adaptive == _adaptive;
@@ -200,6 +221,7 @@ class CTransition {
     offset,
     turns,
     blur,
+    alignment,
     spring,
     builder,
     _adaptive,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/time.dart';
@@ -565,7 +566,7 @@ class _WheelState extends State<_Wheel> {
               : const NeverScrollableScrollPhysics(),
           onSelectedItemChanged: (index) {
             if (_following > 0) return;
-            unawaited(HapticFeedback.selectionClick());
+            CTheme.of(context).haptics.play(CHaptic.selection);
             widget.onTurned?.call(index % _count);
           },
           childDelegate: widget.loops

@@ -477,10 +477,11 @@ void main() {
     expect(
       tester
           .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
-            find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            find.byType(AnnotatedRegion<SystemUiOverlayStyle>).last,
           )
-          .value,
-      SystemUiOverlayStyle.light,
+          .value
+          .statusBarIconBrightness,
+      Brightness.light,
     );
   });
 }

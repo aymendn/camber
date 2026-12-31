@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/primitives/expand.dart';
 import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/menu_panel.dart';
@@ -234,7 +235,7 @@ class _CContextMenuState extends State<CContextMenu> {
             onSecondaryTapUp: (details) =>
                 menu.open(position: details.localPosition),
             onLongPressStart: (details) {
-              unawaited(HapticFeedback.mediumImpact());
+              CTheme.of(context).haptics.play(CHaptic.medium);
               menu.open(position: details.localPosition);
             },
             child: widget.child,

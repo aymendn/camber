@@ -1,5 +1,8 @@
 import 'package:camber/src/components/form.dart';
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
+import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/option.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/control_row.dart';
@@ -9,6 +12,7 @@ import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
+import 'package:camber/src/theme/theme_data.dart';
 import 'package:flutter/widgets.dart';
 
 /// The look of a [CRadioGroup] and the options in it.
@@ -122,10 +126,9 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
     builder: _build,
   );
 
-  Widget _build(BuildContext context, String? error) {
-    final theme = CTheme.of(context);
-    final color = error == null ? this.color : CColor.danger;
-    final style = theme.style(
+  CRadioGroupStyle _resolveStyle(CThemeValues theme, {required bool wrong}) {
+    final color = wrong ? CColor.danger : this.color;
+    return theme.style(
       CRadioGroupStyle(
         circle: .new(
           background: .field,
@@ -144,51 +147,96 @@ class CRadioGroup<T extends Object> extends StatelessWidget {
         label: theme.text.base.medium,
         gap: 0,
       ),
-      this.style,
+      style,
       const [],
       color == null
           ? null
           : CRadioGroupStyle(
               circle: .new(
-                border: error == null ? null : .new(color),
+                border: wrong ? .new(color) : null,
                 selected: .new(color: color, border: .none),
               ),
             ),
     );
+  }
+
+  Widget _build(BuildContext context, String? error) {
+    final theme = CTheme.of(context);
+    final normalStyle = _resolveStyle(theme, wrong: false);
+    final errorStyle = _resolveStyle(theme, wrong: true);
+    final normalBorder =
+        normalStyle.circle!.border?.resolve(theme.colors) ?? BorderSide.none;
+    final errorBorder =
+        errorStyle.circle!.border?.resolve(theme.colors) ?? BorderSide.none;
+    final frame = Semantics(
+      label: label,
+      explicitChildNodes: true,
+      child: CFieldFrame(
+        label: label,
+        description: description,
+        error: error,
+        child:
+            _child ??
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: normalStyle.gap!,
+              children: [
+                for (final option in options)
+                  CRadio<T>(
+                    key: ValueKey(option.value),
+                    value: option.value,
+                    label: option.label,
+                    description: option.description,
+                    enabled: option.enabled,
+                  ),
+              ],
+            ),
+      ),
+    );
     return RadioGroup<T>(
       groupValue: value,
       onChanged: (value) {
-        if (value != null) onChanged?.call(value);
+        if (value == null || onChanged == null) return;
+        if (value != this.value) {
+          CTheme.of(context).haptics.play(CHaptic.selection);
+        }
+        onChanged!(value);
       },
-      child: _Group(
-        enabled: onChanged != null,
-        style: style,
-        child: Semantics(
-          label: label,
-          explicitChildNodes: true,
-          child: CFieldFrame(
-            label: label,
-            description: description,
-            error: error,
-            child:
-                _child ??
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: style.gap!,
-                  children: [
-                    for (final option in options)
-                      CRadio<T>(
-                        key: ValueKey(option.value),
-                        value: option.value,
-                        label: option.label,
-                        description: option.description,
-                        enabled: option.enabled,
+      child: CSpringBuilder(
+        target: error == null ? 0 : 1,
+        spring: CSpring.move,
+        builder: (context, wrong, child) {
+          final t = wrong.clamp(0.0, 1.0);
+          final style = t <= 0
+              ? normalStyle
+              : t >= 1
+              ? errorStyle
+              : CRadioGroupStyle(
+                  circle: CPartStyle.merge(
+                    normalStyle.circle,
+                    CPartStyle(
+                      border: CBorder(
+                        CColor.from(
+                          CLook.fade(normalBorder.color, errorBorder.color, t),
+                        ),
+                        width:
+                            normalBorder.width +
+                            (errorBorder.width - normalBorder.width) * t,
                       ),
-                  ],
-                ),
-          ),
-        ),
+                    ),
+                  ),
+                  dot: normalStyle.dot,
+                  label: normalStyle.label,
+                  gap: normalStyle.gap,
+                );
+          return _Group(
+            enabled: onChanged != null,
+            style: style,
+            child: child!,
+          );
+        },
+        child: frame,
       ),
     );
   }

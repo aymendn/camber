@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:camber/src/components/button.dart';
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/barrier_route.dart';
 import 'package:camber/src/primitives/glyph.dart';
+import 'package:camber/src/primitives/modal_presets.dart';
 import 'package:camber/src/primitives/pressable.dart';
 import 'package:camber/src/primitives/sheet_layout.dart';
 import 'package:camber/src/primitives/sheet_motion.dart';
@@ -233,6 +236,7 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
   /// The themes to use inside, from [InheritedTheme.capture].
   final CapturedThemes? capturedThemes;
 
+  CHaptics _haptics = CHaptics.auto;
   late final SheetMotion _motion;
   late final CSheetController _controller =
       sheetController ?? CSheetController();
@@ -272,7 +276,10 @@ class CSheetRoute<T> extends PopupRoute<T> with BarrierRoute<T> {
       draggable: draggable,
       still: MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false,
       spring: CSpring.move.resolve(motionOf(navigator!.context)),
-      onDetentChanged: onDetentChanged,
+      onDetentChanged: (index) {
+        _haptics.play(CHaptic.selection);
+        onDetentChanged?.call(index);
+      },
       onDismiss: _dismiss,
     );
     _controller._attach(_motion);
@@ -498,6 +505,7 @@ class _SurfaceState extends State<_Surface> {
   @override
   Widget build(BuildContext context) {
     final theme = CTheme.of(context);
+    _route._haptics = theme.haptics;
     final style = _resolveStyle(context, _route);
     final media = MediaQuery.of(context);
     final floating = _route.variant == CSheetVariant.floating;
@@ -699,6 +707,138 @@ class CSheet extends StatelessWidget {
       ),
     );
   }
+
+  /// Asks something in a sheet, and returns whether the user agreed.
+  ///
+  /// Pass [onConfirm] to run work before closing. While it runs, the confirm
+  /// button shows a spinner, cancel is disabled and the sheet can't be
+  /// dismissed.
+  ///
+  /// ```dart
+  /// final deleted = await CSheet.confirm(
+  ///   context,
+  ///   title: 'Delete this item?',
+  ///   description: 'You can not undo this.',
+  ///   confirm: 'Delete',
+  ///   color: .danger,
+  ///   onConfirm: deleteItem,
+  /// );
+  /// ```
+  static Future<bool> confirm(
+    BuildContext context, {
+    required String title,
+    String? description,
+    Widget? leading,
+    String? confirm,
+    String? cancel,
+    CColor? color,
+    bool centered = false,
+    FutureOr<void> Function()? onConfirm,
+    CSheetVariant variant = CSheetVariant.attached,
+    CSheetBarrier barrier = CSheetBarrier.dim,
+    bool dismissible = true,
+    bool draggable = true,
+    bool? grabber,
+    CSheetStyle? style,
+    RouteSettings? routeSettings,
+  }) async {
+    final agreed = await show<bool>(
+      context,
+      variant: variant,
+      barrier: barrier,
+      dismissible: dismissible,
+      draggable: draggable,
+      grabber: grabber,
+      style: style,
+      routeSettings: routeSettings,
+      builder: (context) => AsyncModal<bool>(
+        onConfirm: onConfirm,
+        result: true,
+        builder:
+            (context, {required busy, required onAgree, required onDismiss}) =>
+                CSheet(
+                  leading: leading,
+                  title: title,
+                  description: description,
+                  centered: centered,
+                  actions: [
+                    CButton(
+                      confirm ?? CLabels.of(context).ok,
+                      color: color,
+                      loading: busy,
+                      onPressed: onAgree,
+                    ),
+                    CButton(
+                      cancel ?? CLabels.of(context).cancel,
+                      variant: CVariant.soft,
+                      onPressed: onDismiss == null
+                          ? null
+                          : () => Navigator.pop(context, false),
+                    ),
+                  ],
+                ),
+      ),
+    );
+    return agreed ?? false;
+  }
+
+  /// Shows the result of an action in a sheet, with a tinted badge and one
+  /// button.
+  ///
+  /// ```dart
+  /// await CSheet.status(
+  ///   context,
+  ///   title: 'Booking confirmed',
+  ///   description: 'We sent a confirmation to your email.',
+  ///   color: .success,
+  /// );
+  /// ```
+  static Future<void> status(
+    BuildContext context, {
+    required String title,
+    String? description,
+    CColor color = CColor.neutral,
+    Widget? leading,
+    String? confirm,
+    FutureOr<void> Function()? onConfirm,
+    bool centered = true,
+    CSheetVariant variant = CSheetVariant.attached,
+    CSheetBarrier barrier = CSheetBarrier.dim,
+    bool dismissible = true,
+    bool draggable = true,
+    bool? grabber,
+    CSheetStyle? style,
+    RouteSettings? routeSettings,
+  }) => show<void>(
+    context,
+    variant: variant,
+    barrier: barrier,
+    dismissible: dismissible,
+    draggable: draggable,
+    grabber: grabber,
+    style: style,
+    routeSettings: routeSettings,
+    builder: (context) => AsyncModal<void>(
+      onConfirm: onConfirm,
+      result: null,
+      builder:
+          (context, {required busy, required onAgree, required onDismiss}) =>
+              CSheet(
+                leading: leading ?? statusBadge(color),
+                title: title,
+                description: description,
+                centered: centered,
+                actions: [
+                  CButton(
+                    confirm ?? CLabels.of(context).ok,
+                    color: color == CColor.danger ? CColor.danger : null,
+                    loading: busy,
+                    onPressed: onAgree,
+                  ),
+                ],
+              ),
+    ),
+  );
 
   /// Shown above the title, usually a large icon.
   final Widget? leading;

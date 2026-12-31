@@ -27,6 +27,7 @@ void main() {
     ),
     'CAlert': () => const CAlert('Title', description: 'Description'),
     'CAppBar': () => const CAppBar('Title'),
+    'CAsyncView': () => const CAsyncView(child: Text('Content')),
     'CAutocomplete': () => CAutocomplete<int>(
       label: 'City',
       onSearch: (_) async => options,
@@ -52,6 +53,8 @@ void main() {
     'CCheckbox': () =>
         CCheckbox(value: true, onChanged: ignore, label: 'Label'),
     'CChip': () => const CChip('New'),
+    'CChipGroup': () =>
+        CChipGroup(value: 1, onChanged: ignore, options: options),
     'COtpField': () => COtpField(onCompleted: ignore),
     'CContextMenu': () => CContextMenu(
       items: [CMenuItem('Copy', onPressed: press)],
@@ -64,9 +67,14 @@ void main() {
       icon: icon,
       actions: [CButton('Add', onPressed: press)],
     ),
+    'CIconBadge': () => const CIconBadge(icon, color: .accent),
+    'CImage': () => const CImage(null, width: 80, height: 60),
+    'CImageViewer': () => const CImageViewer(images: []),
     'CList': () => CList(
       children: [CListItem('Row', description: 'More', onPressed: press)],
     ),
+    'CLoadingOverlay': () =>
+        const CLoadingOverlay(loading: true, label: 'Saving', child: icon),
     'CMenu': () => CMenu(
       items: [CMenuItem('Copy', onPressed: press)],
       builder: (context, menu) => CButton('Menu', onPressed: menu.toggle),
@@ -86,9 +94,18 @@ void main() {
       groups: const [CSidebarGroup(places, title: 'Shop')],
     ),
     'CSkeleton': () => const CSkeleton(),
+    'CSkeletonGroup': () => const CSkeletonGroup(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [CSkeleton(width: 80, height: 14)],
+      ),
+    ),
     'CSlider': () => CSlider(value: 1, onChanged: ignore, label: 'Volume'),
     'CSpinner': () => const CSpinner(),
+    'CStepFlow': () =>
+        const CStepFlow(step: 0, children: [Text('Step 1'), Text('Step 2')]),
     'CStepper': () => const CStepper(step: 1, steps: [CStep('A'), CStep('B')]),
+    'CStepper.dots': () => const CStepper.dots(step: 1, count: 3),
     'CSwipeActions': () => CSwipeActions(
       end: [CSwipeAction('Delete', icon: icon, onPressed: press)],
       child: const Text('Row'),
@@ -114,7 +131,7 @@ void main() {
   };
 
   // The ones that fill the height they are given.
-  const fills = {'CTabView', 'CSidebar'};
+  const fills = {'CTabView', 'CSidebar', 'CImageViewer'};
 
   for (final MapEntry(key: name, value: build) in components.entries) {
     testWidgets('$name survives any size', (tester) async {

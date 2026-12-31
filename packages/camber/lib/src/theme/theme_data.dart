@@ -2,6 +2,7 @@ import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/color_math.dart';
 import 'package:camber/src/foundation/colors.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/icons.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/motion.dart';
@@ -53,6 +54,7 @@ class CThemeData {
     this.density,
     this.shadows,
     this.motion,
+    this.haptics,
     this.disabledOpacity,
     this.font,
     this.headingFont,
@@ -125,6 +127,9 @@ class CThemeData {
   /// How things move.
   final CMotion? motion;
 
+  /// Where to send system feedback. Defaults to mobile apps.
+  final CHaptics? haptics;
+
   /// How see-through disabled controls are. .5 by default.
   final double? disabledOpacity;
 
@@ -178,6 +183,7 @@ class CThemeData {
     density,
     shadows,
     motion,
+    haptics,
     disabledOpacity,
     font,
     headingFont,
@@ -229,6 +235,7 @@ class CThemeValues {
     var radius = _defaultRadius;
     var density = CDensity.regular;
     var motion = CMotion.standard;
+    var haptics = CHaptics.auto;
     var disabledOpacity = _defaultDisabledOpacity;
     var icons = const CIcons();
     // The compiler infers the wrong type without this one.
@@ -283,6 +290,7 @@ class CThemeValues {
       radius = data.radius ?? radius;
       density = data.density ?? density;
       motion = data.motion ?? motion;
+      haptics = data.haptics ?? haptics;
       disabledOpacity = data.disabledOpacity ?? disabledOpacity;
       icons = icons.merge(data.icons);
       styles.addAll(data.styles);
@@ -302,6 +310,7 @@ class CThemeValues {
       radius: radius,
       density: density,
       motion: motion,
+      haptics: haptics,
       disabledOpacity: disabledOpacity,
       icons: icons,
       highContrast: highContrast,
@@ -318,6 +327,7 @@ class CThemeValues {
     this.radius = _defaultRadius,
     this.density = CDensity.regular,
     this.motion = CMotion.standard,
+    this.haptics = CHaptics.auto,
     this.disabledOpacity = _defaultDisabledOpacity,
     this.icons = const CIcons(),
     this.highContrast = false,
@@ -355,6 +365,9 @@ class CThemeValues {
 
   /// How things move.
   final CMotion motion;
+
+  /// Where to send system feedback.
+  final CHaptics haptics;
 
   /// How see-through disabled controls are.
   final double disabledOpacity;

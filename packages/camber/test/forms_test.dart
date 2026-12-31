@@ -172,6 +172,179 @@ void main() {
         expect(find.text(error), findsOneWidget, reason: error);
       }
     });
+
+    testWidgets('animates dynamic layout height and inherits theme motion', (
+      tester,
+    ) async {
+      Widget build({
+        String? error,
+        String? description,
+        int? maxLength,
+        bool checkboxError = false,
+      }) => Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 240,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              CTextField(
+                label: 'Email',
+                description: description,
+                error: error,
+                maxLength: maxLength,
+              ),
+              CCheckbox(
+                label: 'I agree',
+                value: false,
+                onChanged: (_) {},
+                error: checkboxError ? 'Please agree to continue' : null,
+              ),
+              const CButton('Continue', onPressed: null),
+            ],
+          ),
+        ),
+      );
+
+      double buttonTop() => tester.getTopLeft(find.text('Continue')).dy;
+      double checkboxTop() => tester.getTopLeft(find.text('I agree')).dy;
+
+      // 1. No error -> single-line error shifts siblings smoothly over frames.
+      await pumpPage(tester, build());
+      final initialCheckbox = checkboxTop();
+      final initialButton = buttonTop();
+
+      await pumpPage(tester, build(error: 'Enter a valid email'));
+      await tester.pump(const Duration(milliseconds: 60));
+      final midCheckbox = checkboxTop();
+      await tester.pumpAndSettle();
+      final oneLineCheckbox = checkboxTop();
+      expect(midCheckbox, greaterThan(initialCheckbox));
+      expect(midCheckbox, lessThan(oneLineCheckbox));
+
+      // 2. Single-line error -> multi-line error dynamically grows further.
+      const longError =
+          'Enter a valid email address with a domain name that can receive '
+          'mail';
+      await pumpPage(tester, build(error: longError));
+      await tester.pump(const Duration(milliseconds: 60));
+      final growingCheckbox = checkboxTop();
+      await tester.pumpAndSettle();
+      final multiLineCheckbox = checkboxTop();
+      expect(multiLineCheckbox, greaterThan(oneLineCheckbox));
+      expect(growingCheckbox, greaterThan(oneLineCheckbox));
+      expect(growingCheckbox, lessThan(multiLineCheckbox));
+      expect(find.text('Enter a valid email'), findsNothing);
+      expect(find.text(longError), findsOneWidget);
+
+      // 3. Error -> description shrinks dynamically back to description height.
+      await pumpPage(tester, build(description: 'We only use this for login.'));
+      await tester.pump(const Duration(milliseconds: 60));
+      final shrinkingCheckbox = checkboxTop();
+      await tester.pumpAndSettle();
+      final descCheckbox = checkboxTop();
+      expect(shrinkingCheckbox, lessThan(multiLineCheckbox));
+      expect(shrinkingCheckbox, greaterThan(descCheckbox));
+      expect(find.text(longError), findsNothing);
+      expect(find.text('We only use this for login.'), findsOneWidget);
+
+      // 4. Checkbox ErrorBelow animates smoothly too.
+      final beforeCheckErr = buttonTop();
+      await pumpPage(
+        tester,
+        build(description: 'We only use this for login.', checkboxError: true),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+      final midButton = buttonTop();
+      await tester.pumpAndSettle();
+      final withCheckErr = buttonTop();
+      expect(midButton, greaterThan(beforeCheckErr));
+      expect(midButton, lessThan(withCheckErr));
+
+      // 5. Clearing all errors returns smoothly to exact baseline.
+      await pumpPage(tester, build());
+      await tester.pumpAndSettle();
+      expect(checkboxTop(), closeTo(initialCheckbox, 0.1));
+      expect(buttonTop(), closeTo(initialButton, 0.1));
+      expect(find.text('Please agree to continue'), findsNothing);
+
+      // 6. Counter + wrapping error expands and contracts cleanly.
+      await pumpPage(tester, build(maxLength: 20));
+      await tester.pumpAndSettle();
+      final withCounter = checkboxTop();
+      await pumpPage(tester, build(maxLength: 20, error: longError));
+      await tester.pump(const Duration(milliseconds: 60));
+      final midCounter = checkboxTop();
+      await tester.pumpAndSettle();
+      final withCounterAndLong = checkboxTop();
+      expect(midCounter, greaterThan(withCounter));
+      expect(midCounter, lessThan(withCounterAndLong));
+
+      // 7. Mid-flight interruption (error -> clear -> re-appear) is clean.
+      await pumpPage(tester, build());
+      await tester.pumpAndSettle();
+      await pumpPage(tester, build(error: 'Required'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await pumpPage(tester, build());
+      await tester.pump(const Duration(milliseconds: 50));
+      await pumpPage(tester, build(error: 'Required'));
+      await tester.pumpAndSettle();
+      expect(find.text('Required'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('field error animation follows CMotion speed, none and RTL', (
+      tester,
+    ) async {
+      Future<double> progressAfter(
+        int ms, {
+        CMotion motion = CMotion.standard,
+        bool still = false,
+        TextDirection direction = TextDirection.ltr,
+      }) async {
+        Widget field(String? error) => Directionality(
+          textDirection: direction,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 240,
+              child: CTextField(label: 'Email', error: error),
+            ),
+          ),
+        );
+        final theme = CThemeData(motion: motion);
+        await tester.pumpWidget(const SizedBox());
+        await pumpPage(tester, field(null), theme: theme, still: still);
+        final base = tester.getSize(find.byType(CTextField)).height;
+        await pumpPage(
+          tester,
+          field('Enter a valid email'),
+          theme: theme,
+          still: still,
+        );
+        await tester.pump();
+        if (ms > 0) await tester.pump(Duration(milliseconds: ms));
+        final atMs = tester.getSize(find.byType(CTextField)).height;
+        await tester.pumpAndSettle();
+        final settled = tester.getSize(find.byType(CTextField)).height;
+        return (atMs - base) / (settled - base);
+      }
+
+      final standard = await progressAfter(80);
+      final fast = await progressAfter(80, motion: const CMotion(speed: 3));
+      final slow = await progressAfter(80, motion: CMotion.calm);
+      expect(fast, greaterThan(standard));
+      expect(slow, lessThan(standard));
+      expect(await progressAfter(0, motion: CMotion.none), 1);
+      expect(await progressAfter(0, still: true), 1);
+      expect(
+        await progressAfter(80, direction: TextDirection.rtl),
+        inExclusiveRange(0, 1),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('CTextField', () {

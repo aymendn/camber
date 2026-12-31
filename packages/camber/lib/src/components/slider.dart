@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/spring_builder.dart';
@@ -167,11 +168,18 @@ class _CSliderState extends State<CSlider> {
   /// the finger lifts.
   double? _last;
 
+  void _tick(double value, double current) {
+    if (widget.divisions != null && value != (_last ?? current)) {
+      CTheme.of(context).haptics.play(CHaptic.selection);
+    }
+    _last = value;
+  }
+
   /// Moves one knob. In a range, it stops at the other one.
   bool _set(int index, double value) {
     final values = _values;
     if (widget._range == null) {
-      _last = value;
+      _tick(value, values.first);
       if (value == values.first) return false;
       widget.onChanged?.call(value);
       return true;
@@ -179,7 +187,7 @@ class _CSliderState extends State<CSlider> {
     final stopped = index == 0
         ? math.min(value, values[1])
         : math.max(value, values[0]);
-    _last = stopped;
+    _tick(stopped, values[index]);
     if (stopped == values[index]) return false;
     widget._onRangeChanged?.call(
       index == 0 ? (stopped, values[1]) : (values[0], stopped),
@@ -221,6 +229,7 @@ class _CSliderState extends State<CSlider> {
     final step = 1 / (widget.divisions ?? 20);
     final value = _valueAt(_fraction(_values[index]) + step * direction);
     if (_set(index, value)) _ended(index, _last!);
+    _last = null;
   }
 
   void _ended(int index, double value) {

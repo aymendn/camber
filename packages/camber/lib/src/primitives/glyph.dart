@@ -19,7 +19,8 @@ enum Glyph {
   eyeOff,
   calendar,
   clock,
-  more;
+  more,
+  image;
 
   /// What the theme has instead.
   IconData? replacement(CIcons icons) => switch (this) {
@@ -36,6 +37,7 @@ enum Glyph {
     calendar => icons.calendar,
     clock => icons.clock,
     more => icons.more,
+    image => icons.image,
   };
 }
 
@@ -191,6 +193,22 @@ class _GlyphPainter extends CustomPainter {
             stroke,
           )
           ..drawCircle(Offset(12, 12 - 4 * up), 1.3, fill);
+      case Glyph.image:
+        canvas
+          ..drawRRect(
+            RRect.fromLTRBR(3.5, 4.5, 20.5, 19.5, const Radius.circular(3.5)),
+            stroke..strokeWidth = 2,
+          )
+          ..drawCircle(const Offset(8.5, 9.5), 1.5, fill)
+          ..drawPath(
+            Path()
+              ..moveTo(4.5, 17.5)
+              ..lineTo(9.5, 12.5)
+              ..lineTo(13, 15.5)
+              ..lineTo(16, 12.5)
+              ..lineTo(19.5, 16.5),
+            stroke..strokeWidth = 1.8,
+          );
     }
   }
 

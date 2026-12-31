@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/drag_spring.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
@@ -236,7 +236,7 @@ class _CSwipeActionsState extends State<CSwipeActions>
     );
     final threshold = math.max(_width * .65, _extent(next) + _width * .12);
     final armed = next.abs() >= threshold;
-    if (armed && !_armed) unawaited(HapticFeedback.mediumImpact());
+    if (armed && !_armed) CTheme.of(context).haptics.play(CHaptic.medium);
     _armed = armed;
     _offset.value = next;
   }

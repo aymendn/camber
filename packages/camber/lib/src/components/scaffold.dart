@@ -110,6 +110,11 @@ class CScaffold extends StatefulWidget {
   }) : itemCount = null,
        itemBuilder = null,
        empty = null,
+       header = null,
+       listFooter = null,
+       onLoadMore = null,
+       hasMore = false,
+       loadMoreThreshold = 0,
        slivers = null,
        child = null,
        assert(title == null || appBar == null, 'Use title or appBar.');
@@ -121,6 +126,11 @@ class CScaffold extends StatefulWidget {
     required int this.itemCount,
     required NullableIndexedWidgetBuilder this.itemBuilder,
     this.empty,
+    this.header,
+    this.listFooter,
+    this.onLoadMore,
+    this.hasMore = true,
+    this.loadMoreThreshold = 240,
     this.title,
     this.leading,
     this.actions = const [],
@@ -136,6 +146,7 @@ class CScaffold extends StatefulWidget {
     this.style,
     super.key,
   }) : children = null,
+       assert(loadMoreThreshold >= 0, 'Use a nonnegative threshold.'),
        align = MainAxisAlignment.center,
        slivers = null,
        child = null,
@@ -167,6 +178,11 @@ class CScaffold extends StatefulWidget {
        itemCount = null,
        itemBuilder = null,
        empty = null,
+       header = null,
+       listFooter = null,
+       onLoadMore = null,
+       hasMore = false,
+       loadMoreThreshold = 0,
        child = null,
        assert(title == null || appBar == null, 'Use title or appBar.');
 
@@ -191,6 +207,11 @@ class CScaffold extends StatefulWidget {
        itemCount = null,
        itemBuilder = null,
        empty = null,
+       header = null,
+       listFooter = null,
+       onLoadMore = null,
+       hasMore = false,
+       loadMoreThreshold = 0,
        slivers = null,
        onRefresh = null,
        controller = null,
@@ -209,6 +230,25 @@ class CScaffold extends StatefulWidget {
 
   /// Shown when [itemCount] is 0.
   final Widget? empty;
+
+  /// Scrolls above the first row, even on an empty list.
+  final Widget? header;
+
+  /// Scrolls after the last row. Use [footer] for an action that stays put.
+  final Widget? listFooter;
+
+  /// Fetch the next page and update [itemCount] before completing.
+  ///
+  /// Only one request runs at a time. A short page can trigger another load
+  /// after new rows arrive. If the count stays the same, leave and re-enter
+  /// the threshold or toggle [hasMore] off and on to retry.
+  final Future<void> Function()? onLoadMore;
+
+  /// Whether [onLoadMore] can request another page.
+  final bool hasMore;
+
+  /// Request more rows within this many logical pixels of the end.
+  final double loadMoreThreshold;
 
   /// The content as slivers.
   final List<Widget>? slivers;
@@ -287,12 +327,20 @@ class _CScaffoldState extends State<CScaffold>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _checkPage();
   }
 
   @override
   void didUpdateWidget(CScaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.hideBarsOnScroll) _hide(false);
+    if (oldWidget.itemCount != widget.itemCount ||
+        oldWidget.hasMore != widget.hasMore ||
+        (oldWidget.onLoadMore == null) != (widget.onLoadMore == null) ||
+        oldWidget.loadMoreThreshold != widget.loadMoreThreshold) {
+      _requestedCount = null;
+      _checkPage();
+    }
   }
 
   @override
@@ -327,6 +375,68 @@ class _CScaffoldState extends State<CScaffold>
 
     _body.currentContext?.visitChildElements(visit);
     return found;
+  }
+
+  bool _checking = false;
+  bool _loading = false;
+  bool _refreshing = false;
+  int? _requestedCount;
+
+  // Scroll metrics can change during layout. Check the final position once
+  // per frame, including when the first batch does not fill the viewport.
+  void _checkPage() {
+    if (_checking ||
+        _loading ||
+        _refreshing ||
+        !widget.hasMore ||
+        widget.onLoadMore == null) {
+      return;
+    }
+    _checking = true;
+    unawaited(_loadPage());
+  }
+
+  Future<void> _loadPage() async {
+    await WidgetsBinding.instance.endOfFrame;
+    _checking = false;
+    if (!mounted || _refreshing || !widget.hasMore) return;
+    final load = widget.onLoadMore;
+    if (load == null) return;
+    final position = _findScroll();
+    if (position == null || !position.hasContentDimensions) return;
+    if (position.extentAfter > widget.loadMoreThreshold) {
+      _requestedCount = null;
+      return;
+    }
+    if (_requestedCount == widget.itemCount) return;
+    _requestedCount = widget.itemCount;
+    _loading = true;
+    try {
+      await load();
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'camber',
+          context: ErrorDescription('while loading more rows'),
+        ),
+      );
+    } finally {
+      _loading = false;
+      if (mounted && widget.itemCount != _requestedCount) _checkPage();
+    }
+  }
+
+  Future<void> _refresh() async {
+    _refreshing = true;
+    try {
+      await widget.onRefresh!();
+    } finally {
+      _refreshing = false;
+      _requestedCount = null;
+      if (mounted) _checkPage();
+    }
   }
 
   void _scrollToTop() {
@@ -378,6 +488,10 @@ class _CScaffoldState extends State<CScaffold>
 
   bool _update(ScrollMetrics metrics, int depth) {
     if (depth != 0 || metrics.axis != Axis.vertical) return false;
+    if (metrics.extentAfter <= widget.loadMoreThreshold &&
+        _requestedCount != widget.itemCount) {
+      _checkPage();
+    }
     final up = metrics.axisDirection == AxisDirection.up;
     _scroll.value = (
       // A list that starts at the bottom has nothing to open the title for.
@@ -392,6 +506,11 @@ class _CScaffoldState extends State<CScaffold>
     final metrics = event.metrics;
     if (event.depth != 0 || metrics.axis != Axis.vertical) return false;
     if (event is ScrollUpdateNotification) {
+      // A loading footer can change the extent without the user moving.
+      // Only scrolling away should rearm a request that added no rows.
+      if (!_loading && metrics.extentAfter > widget.loadMoreThreshold) {
+        _requestedCount = null;
+      }
       _update(metrics, event.depth);
       if (widget.hideBarsOnScroll) _follow(event.scrollDelta ?? 0);
     }
@@ -450,67 +569,70 @@ class _CScaffoldState extends State<CScaffold>
                 leading: widget.leading,
                 actions: widget.actions,
               ));
-    return ColoredBox(
-      color: color,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final navigation = widget.bottomBar;
-          final rail =
-              navigation is CNavigationBar && constraints.maxWidth >= 720;
-          final rtl = Directionality.of(context) == TextDirection.rtl;
-          final side = rail
-              ? 96 + (rtl ? media.padding.right : media.padding.left)
-              : 0.0;
-          final page = media
-              .removeViewInsets(removeBottom: true)
-              .removePadding(
-                removeLeft: rail && !rtl,
-                removeRight: rail && rtl,
-              );
-          final width = constraints.maxWidth - side;
-          final padding = widget.child == null
-              ? _padding(context, style, page, width)
-              : page.padding.copyWith(top: 0, bottom: 0);
-          return MediaQuery(
-            data: page,
-            child: Stack(
-              children: [
-                PositionedDirectional(
-                  top: 0,
-                  bottom: 0,
-                  start: side,
-                  end: 0,
-                  child: _page(
-                    context,
-                    bar: bar,
-                    navigation: rail ? null : navigation,
-                    keyboard: keyboard,
-                    page: page,
-                    padding: padding,
-                    style: style,
-                  ),
-                ),
-                if (rail)
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _systemBars(color.computeLuminance() < .4),
+      child: ColoredBox(
+        color: color,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final navigation = widget.bottomBar;
+            final rail =
+                navigation is CNavigationBar && constraints.maxWidth >= 720;
+            final rtl = Directionality.of(context) == TextDirection.rtl;
+            final side = rail
+                ? 96 + (rtl ? media.padding.right : media.padding.left)
+                : 0.0;
+            final page = media
+                .removeViewInsets(removeBottom: true)
+                .removePadding(
+                  removeLeft: rail && !rtl,
+                  removeRight: rail && rtl,
+                );
+            final width = constraints.maxWidth - side;
+            final padding = widget.child == null
+                ? _padding(context, style, page, width)
+                : page.padding.copyWith(top: 0, bottom: 0);
+            return MediaQuery(
+              data: page,
+              child: Stack(
+                children: [
                   PositionedDirectional(
-                    start: 0,
                     top: 0,
                     bottom: 0,
-                    width: side,
-                    child: MediaQuery(
-                      data: media,
-                      child: BarScope(
-                        overlap: false,
-                        rail: true,
-                        color: color,
-                        scrollToTop: _scrollToTop,
-                        child: navigation,
-                      ),
+                    start: side,
+                    end: 0,
+                    child: _page(
+                      context,
+                      bar: bar,
+                      navigation: rail ? null : navigation,
+                      keyboard: keyboard,
+                      page: page,
+                      padding: padding,
+                      style: style,
                     ),
                   ),
-              ],
-            ),
-          );
-        },
+                  if (rail)
+                    PositionedDirectional(
+                      start: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: side,
+                      child: MediaQuery(
+                        data: media,
+                        child: BarScope(
+                          overlap: false,
+                          rail: true,
+                          color: color,
+                          scrollToTop: _scrollToTop,
+                          child: navigation,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -752,8 +874,18 @@ class _CScaffoldState extends State<CScaffold>
     final light =
         header.bar.cover != null && space > header.extra * .4 ||
         header.background.computeLuminance() < .4;
-    return light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+    return _systemBars(light);
   }
+
+  SystemUiOverlayStyle _systemBars(bool light) =>
+      (light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: const Color(0x00000000),
+        systemNavigationBarColor: const Color(0x00000000),
+        systemNavigationBarIconBrightness: light
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      );
 
   Widget _content(
     BuildContext context,
@@ -766,10 +898,25 @@ class _CScaffoldState extends State<CScaffold>
     final spacing = style.spacing!;
     final sides = EdgeInsets.only(left: padding.left, right: padding.right);
     final empty = widget.itemCount == 0;
+    final framed = widget.header != null || widget.listFooter != null;
     final children =
-        widget.children ??
-        (empty ? [if (widget.empty != null) widget.empty!] : null);
-    final slivers = widget.slivers;
+        widget.children ?? (empty && !framed ? [?widget.empty] : null);
+    final slivers =
+        widget.slivers ??
+        [
+          if (widget.header case final header?)
+            SliverToBoxAdapter(child: header),
+          if (empty && widget.empty != null)
+            SliverToBoxAdapter(child: widget.empty)
+          else if (!empty && widget.itemBuilder != null)
+            SliverList.separated(
+              itemCount: widget.itemCount,
+              itemBuilder: widget.itemBuilder!,
+              separatorBuilder: (_, _) => SizedBox(height: spacing),
+            ),
+          if (widget.listFooter case final footer?)
+            SliverToBoxAdapter(child: footer),
+        ];
     // The page has made room for the bars and safe areas already, so a
     // `SafeArea` or `ListView` inside of it must not do it again.
     final scroll = Builder(
@@ -798,7 +945,7 @@ class _CScaffoldState extends State<CScaffold>
                   children: children,
                 ),
               )
-            else if (slivers != null) ...[
+            else ...[
               SliverToBoxAdapter(child: SizedBox(height: padding.top)),
               for (final (index, sliver) in slivers.indexed) ...[
                 if (index > 0)
@@ -809,15 +956,7 @@ class _CScaffoldState extends State<CScaffold>
                   SliverPadding(padding: sides, sliver: sliver),
               ],
               SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
-            ] else
-              SliverPadding(
-                padding: padding,
-                sliver: SliverList.separated(
-                  itemCount: widget.itemCount,
-                  itemBuilder: widget.itemBuilder!,
-                  separatorBuilder: (_, _) => SizedBox(height: spacing),
-                ),
-              ),
+            ],
           ],
         ),
       ),
@@ -825,7 +964,7 @@ class _CScaffoldState extends State<CScaffold>
     final onRefresh = widget.onRefresh;
     return onRefresh == null
         ? scroll
-        : CRefresh(onRefresh: onRefresh, child: scroll);
+        : CRefresh(onRefresh: _refresh, child: scroll);
   }
 }
 

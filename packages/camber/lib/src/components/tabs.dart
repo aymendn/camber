@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/focus_ring.dart';
 import 'package:camber/src/primitives/pressable.dart';
@@ -303,6 +304,7 @@ class _TabLabel extends StatelessWidget {
   Widget build(BuildContext context) => Opacity(
     opacity: tab.enabled ? 1 : CTheme.of(context).disabledOpacity,
     child: CPressable(
+      haptic: selected ? CHaptic.none : CHaptic.selection,
       onPressed: tab.enabled ? onPressed : null,
       button: false,
       selected: selected,

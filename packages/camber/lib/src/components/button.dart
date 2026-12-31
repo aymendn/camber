@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:camber/src/components/spinner.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
 import 'package:camber/src/primitives/form_scope.dart';
 import 'package:camber/src/primitives/pressable.dart';
+import 'package:camber/src/primitives/spring_builder.dart';
 import 'package:camber/src/primitives/surface.dart';
 import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
@@ -181,6 +183,7 @@ class CButton extends StatefulWidget {
   const new(
     String this._label, {
     required this.onPressed,
+    this.haptic,
     this.variant = CVariant.filled,
     this.color,
     this.size = CSize.md,
@@ -203,6 +206,7 @@ class CButton extends StatefulWidget {
     Widget icon, {
     required String label,
     required this.onPressed,
+    this.haptic,
     this.variant = CVariant.ghost,
     this.color,
     this.size = CSize.md,
@@ -223,6 +227,7 @@ class CButton extends StatefulWidget {
   /// Creates the button that submits the `CForm` around it.
   const new submit(
     String this._label, {
+    this.haptic,
     this.variant = CVariant.filled,
     this.color,
     this.size = CSize.md,
@@ -244,6 +249,7 @@ class CButton extends StatefulWidget {
   const new custom({
     required Widget this._child,
     required this.onPressed,
+    this.haptic,
     this.variant = CVariant.filled,
     this.color,
     this.size = CSize.md,
@@ -270,6 +276,9 @@ class CButton extends StatefulWidget {
 
   /// How much the button stands out.
   final CVariant variant;
+
+  /// Overrides the feedback chosen from the color and variant.
+  final CHaptic? haptic;
 
   /// What the button means. The accent for [CVariant.filled] and gray for the
   /// others, unless set.
@@ -370,6 +379,14 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
     );
 
     return CPressable(
+      haptic:
+          widget.haptic ??
+          (style.color == CColor.danger
+              ? CHaptic.medium
+              : widget.variant == CVariant.filled ||
+                    widget.variant == CVariant.soft
+              ? CHaptic.light
+              : CHaptic.none),
       onPressed: loading ? null : _onPressed,
       pressedScale: pressScale(style.pressed),
       focusNode: widget.focusNode,
@@ -403,32 +420,47 @@ class _CButtonState extends State<CButton> with AsyncAction<CButton> {
 
   Widget _content(double gap, {required bool loading}) {
     final label = widget._child ?? Text(widget._label!);
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Visibility(
-          visible: !loading,
-          maintainState: true,
-          maintainAnimation: true,
-          maintainSize: true,
-          maintainSemantics: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: gap,
-            children: [
-              ?widget.leading,
-              Flexible(
-                child: widget.semanticLabel == null
-                    ? label
-                    : ExcludeSemantics(child: label),
+    return CSpringBuilder(
+      target: loading ? 1 : 0,
+      builder: (context, value, child) {
+        final progress = value.clamp(0.0, 1.0);
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            IgnorePointer(
+              ignoring: loading,
+              child: Opacity(
+                opacity: 1 - progress,
+                alwaysIncludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: gap,
+                  children: [
+                    ?widget.leading,
+                    Flexible(
+                      child: widget.semanticLabel == null
+                          ? label
+                          : ExcludeSemantics(child: label),
+                    ),
+                    ?widget.trailing,
+                  ],
+                ),
               ),
-              ?widget.trailing,
-            ],
-          ),
-        ),
-        if (loading) const CSpinner(size: CSize.sm),
-      ],
+            ),
+            if (loading || progress > 0)
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: progress,
+                  child: Transform.scale(
+                    scale: .8 + .2 * progress,
+                    child: const CSpinner(size: CSize.sm),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

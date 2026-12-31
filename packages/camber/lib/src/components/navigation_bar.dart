@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:camber/src/components/badge.dart';
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/typography.dart';
@@ -242,6 +243,7 @@ class _Item extends StatelessWidget {
     final badge = destination.badge;
     final label = destination.label;
     return CPressable(
+      haptic: selected ? CHaptic.none : CHaptic.selection,
       onPressed: onPressed,
       selected: selected,
       button: false,

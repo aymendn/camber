@@ -289,6 +289,7 @@ class _COtpFieldState extends State<COtpField> {
                           key: _editable,
                           controller: _controller,
                           focusNode: _focusNode,
+                          onTapOutside: (_) => _focusNode.unfocus(),
                           readOnly: !widget.enabled,
                           autofocus: widget.autofocus,
                           obscureText: widget.obscureText,

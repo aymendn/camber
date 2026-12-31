@@ -1,5 +1,6 @@
 import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/decoration.dart';
+import 'package:camber/src/foundation/haptics.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/typography.dart';
@@ -257,6 +258,7 @@ class CChip extends StatelessWidget {
       selected: selected,
       child: CPressable(
         onPressed: onPressed,
+        haptic: selected == null ? CHaptic.none : CHaptic.selection,
         selected: selected,
         builder: (context, state) =>
             CSurface(style: box, state: state, child: content),

@@ -1,8 +1,8 @@
 // Internal, not exported.
 // ignore_for_file: public_member_api_docs
 
-import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/typography.dart';
+import 'package:camber/src/primitives/field_message.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
@@ -88,16 +88,7 @@ class ErrorBelow extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       child,
-      if (error case final error?)
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            error,
-            style: context.text.sm.copyWith(
-              color: context.colors.tone(CColor.danger).softForeground,
-            ),
-          ),
-        ),
+      SpringHeight(child: FieldMessage(text: error, isError: true)),
     ],
   );
 }

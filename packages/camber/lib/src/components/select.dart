@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:camber/src/components/button.dart';
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
 import 'package:camber/src/components/menu.dart';
 import 'package:camber/src/components/sheet.dart';
 import 'package:camber/src/components/spinner.dart';
 import 'package:camber/src/components/text_field.dart';
+import 'package:camber/src/foundation/color.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/foundation/option.dart';
@@ -101,6 +103,9 @@ class CSelect<T extends Object> extends StatefulWidget {
     this.leading,
     this.searchable = false,
     this.onSearch,
+    this.loading = false,
+    this.optionsError,
+    this.onRetry,
     this.onCleared,
     this.footer,
     this.variant = CFieldVariant.surface,
@@ -126,6 +131,9 @@ class CSelect<T extends Object> extends StatefulWidget {
     this.leading,
     this.searchable = false,
     this.onSearch,
+    this.loading = false,
+    this.optionsError,
+    this.onRetry,
     this.onCleared,
     this.footer,
     this.max,
@@ -181,8 +189,19 @@ class CSelect<T extends Object> extends StatefulWidget {
   ///
   /// It waits until the user stops typing, and drops answers that come too
   /// late. While nothing is typed, [options] are shown, or what this returns
-  /// for an empty text if there are none.
+  /// for an empty text if there are none. If it throws, the menu shows an error
+  /// with a retry button.
   final COptionSearch<T>? onSearch;
+
+  /// Whether [options] are currently loading. Shows a spinner in the field and
+  /// inside the options panel.
+  final bool loading;
+
+  /// Shown inside the options panel when loading [options] failed.
+  final String? optionsError;
+
+  /// Called from the retry button when [optionsError] is shown.
+  final FutureOr<void> Function()? onRetry;
 
   /// Shows a button to choose nothing again, and is called when it is pressed.
   final VoidCallback? onCleared;
@@ -214,13 +233,37 @@ class CSelect<T extends Object> extends StatefulWidget {
   State<CSelect<T>> createState() => _CSelectState<T>();
 }
 
+class _SelectBox<T extends Object> extends ChangeNotifier {
+  new(this.value);
+
+  CSelect<T> value;
+  bool _scheduled = false;
+
+  void update(CSelect<T> next, {required bool notify}) {
+    value = next;
+    if (!notify || !hasListeners || _scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (hasListeners) notifyListeners();
+    });
+  }
+}
+
 class _CSelectState<T extends Object> extends State<CSelect<T>> {
   final _popup = CPopupController();
+  late final _selectBox = _SelectBox<T>(widget);
   bool _sheetOpen = false;
 
   /// Options that a search found. The chosen one may not be in the list
   /// anymore, but still has a label.
   final Map<T, COption<T>> _found = {};
+
+  @override
+  void didUpdateWidget(CSelect<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _selectBox.update(widget, notify: _sheetOpen);
+  }
 
   List<COption<T>> get _selected => [
     for (final value in widget._chosen)
@@ -236,6 +279,7 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
 
   @override
   void dispose() {
+    _selectBox.dispose();
     _popup.dispose();
     super.dispose();
   }
@@ -254,7 +298,7 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
       context,
       detents: long ? const [.fraction(.6), .fraction(1)] : const [.fit],
       builder: (context) => _Options(
-        select: widget,
+        selectBox: _selectBox,
         style: style,
         sheet: true,
         found: _found,
@@ -338,7 +382,7 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
           ),
         ),
         content: (context) => _Options(
-          select: widget,
+          selectBox: _selectBox,
           style: menu,
           sheet: false,
           found: _found,
@@ -419,12 +463,15 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
                   ),
                 ),
                 if (clear) const SizedBox(width: 18),
-                CSpringBuilder(
-                  target: open ? 1 : 0,
-                  builder: (context, value, child) =>
-                      Transform.rotate(angle: value * 3.1416, child: child),
-                  child: const GlyphIcon(Glyph.chevron, size: 18),
-                ),
+                if (widget.loading)
+                  const CSpinner(size: CSize.sm)
+                else
+                  CSpringBuilder(
+                    target: open ? 1 : 0,
+                    builder: (context, value, child) =>
+                        Transform.rotate(angle: value * 3.1416, child: child),
+                    child: const GlyphIcon(Glyph.chevron, size: 18),
+                  ),
               ],
             ),
           ),
@@ -454,7 +501,7 @@ class _CSelectState<T extends Object> extends State<CSelect<T>> {
 /// The options, in a menu or in a sheet.
 class _Options<T extends Object> extends StatefulWidget {
   const new({
-    required this.select,
+    required this.selectBox,
     required this.style,
     required this.sheet,
     required this.found,
@@ -462,7 +509,7 @@ class _Options<T extends Object> extends StatefulWidget {
     required this.close,
   });
 
-  final CSelect<T> select;
+  final _SelectBox<T> selectBox;
   final CMenuStyle style;
   final bool sheet;
   final Map<T, COption<T>> found;
@@ -477,25 +524,27 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
   final Map<T, FocusNode> _nodes = {};
   final GlobalKey _chosenKey = GlobalKey();
 
-  // A sheet doesn't rebuild with the select, so it keeps track by itself.
-  late Set<T> _chosen = {...widget.select._chosen};
+  // A sheet doesn't rebuild with the select, so it listens for updates.
+  late Set<T> _chosen = {...widget.selectBox.value._chosen};
 
   String _query = '';
   List<COption<T>>? _results;
   bool _loading = false;
+  bool _searchError = false;
   int _search = 0;
   Timer? _waiting;
 
   String _typed = '';
   Timer? _typing;
 
-  CSelect<T> get _select => widget.select;
+  CSelect<T> get _select => widget.selectBox.value;
 
   @override
   void initState() {
     super.initState();
+    widget.selectBox.addListener(_selectUpdated);
     if (_select.onSearch != null && _select.options.isEmpty) {
-      unawaited(_find(''));
+      unawaited(_find('', notify: false));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -513,14 +562,26 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
     });
   }
 
+  void _selectUpdated() {
+    if (!mounted) return;
+    setState(() {
+      if (!widget.sheet) _chosen = {..._select._chosen};
+    });
+  }
+
   @override
   void didUpdateWidget(_Options<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectBox != widget.selectBox) {
+      oldWidget.selectBox.removeListener(_selectUpdated);
+      widget.selectBox.addListener(_selectUpdated);
+    }
     if (!widget.sheet) _chosen = {..._select._chosen};
   }
 
   @override
   void dispose() {
+    widget.selectBox.removeListener(_selectUpdated);
     _waiting?.cancel();
     _typing?.cancel();
     for (final node in _nodes.values) {
@@ -543,7 +604,10 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
   }
 
   void _queryChanged(String query) {
-    setState(() => _query = query);
+    setState(() {
+      _query = query;
+      _searchError = false;
+    });
     if (_select.onSearch == null) return;
     _waiting?.cancel();
     if (query.trim().isEmpty && _select.options.isNotEmpty) {
@@ -551,31 +615,40 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
       return setState(() {
         _results = null;
         _loading = false;
+        _searchError = false;
       });
     }
     setState(() => _loading = true);
     _waiting = Timer(const Duration(milliseconds: 250), () => _find(query));
   }
 
-  Future<void> _find(String query) async {
+  Future<void> _find(String query, {bool notify = true}) async {
     final search = ++_search;
-    _loading = true;
-    var results = <COption<T>>[];
+    if (notify) {
+      setState(() {
+        _loading = true;
+        _searchError = false;
+      });
+    } else {
+      _loading = true;
+      _searchError = false;
+    }
+    final List<COption<T>> results;
     try {
       results = await _select.onSearch!(query.trim());
-    } on Object catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'camber',
-          context: ErrorDescription('while running CSelect.onSearch'),
-        ),
-      );
+    } on Object {
+      if (!mounted || search != _search) return;
+      setState(() {
+        _loading = false;
+        _searchError = true;
+        _results = null;
+      });
+      return;
     }
     if (!mounted || search != _search) return;
     setState(() {
       _loading = false;
+      _searchError = false;
       _results = results;
       for (final option in results) {
         widget.found[option.value] = option;
@@ -620,16 +693,28 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
 
   Widget _searchField({required bool autofocus}) => CTextField.search(
     autofocus: autofocus,
-    trailing: _loading ? const CSpinner(size: CSize.sm) : null,
+    trailing: (_loading || _select.loading)
+        ? const CSpinner(size: CSize.sm)
+        : null,
     onChanged: _queryChanged,
     onSubmitted: (_) {
       final first = _options.where((option) => option.enabled).firstOrNull;
-      if (first != null && _query.isNotEmpty && !_loading) _press(first.value);
+      if (first != null && _query.isNotEmpty && !_loading && !_searchError) {
+        _press(first.value);
+      }
     },
   );
 
   List<Widget> _rows(BuildContext context) {
-    final options = _options;
+    final labels = CLabels.of(context);
+    final loading = _loading || _select.loading;
+    final externalError = !_searchError && _results == null
+        ? _select.optionsError
+        : null;
+    final errorMessage = _searchError ? labels.loadFailed : externalError;
+    final retry = _searchError ? () => _find(_query) : _select.onRetry;
+    final showOptions = !_searchError && externalError == null;
+    final options = showOptions ? _options : <COption<T>>[];
     final full =
         _select._multiple &&
         _select.max != null &&
@@ -637,14 +722,58 @@ class _OptionsState<T extends Object> extends State<_Options<T>> {
     final first = options
         .where((option) => _chosen.contains(option.value))
         .firstOrNull;
+    final itemPadding = widget.style.item!.padding!;
     return [
-      if (options.isEmpty)
+      if (loading && options.isEmpty)
+        Padding(
+          padding: itemPadding,
+          child: Row(
+            spacing: 10,
+            children: [
+              const CSpinner(size: CSize.sm),
+              Expanded(
+                child: Text(
+                  labels.loading,
+                  style: TextStyle(color: context.colors.muted),
+                ),
+              ),
+            ],
+          ),
+        )
+      else if (errorMessage != null)
+        Padding(
+          padding: itemPadding,
+          child: Row(
+            spacing: 10,
+            children: [
+              GlyphIcon(
+                Glyph.alert,
+                size: 18,
+                color: context.colors.tone(CColor.danger).softForeground,
+              ),
+              Expanded(
+                child: Text(
+                  errorMessage.trim().isEmpty
+                      ? labels.loadFailed
+                      : errorMessage,
+                  style: TextStyle(color: context.colors.muted),
+                ),
+              ),
+              if (retry != null)
+                CButton(
+                  labels.retry,
+                  size: CSize.sm,
+                  variant: CVariant.soft,
+                  onPressed: retry,
+                ),
+            ],
+          ),
+        )
+      else if (options.isEmpty)
         CSurface(
-          style: .new(padding: widget.style.item!.padding),
+          style: .new(padding: itemPadding),
           child: Text(
-            _loading
-                ? CLabels.of(context).loading
-                : CLabels.of(context).noResults,
+            labels.noResults,
             style: TextStyle(color: context.colors.muted),
           ),
         ),
