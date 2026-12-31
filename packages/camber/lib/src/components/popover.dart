@@ -50,6 +50,7 @@ class CPopover extends StatelessWidget {
     this.side = CSide.bottom,
     this.align = CAlign.center,
     this.gap = 8,
+    this.takesFocus = true,
     this.style,
     super.key,
   });
@@ -72,6 +73,9 @@ class CPopover extends StatelessWidget {
 
   /// The space between the button and the popover.
   final double gap;
+
+  /// Move keyboard focus into the panel when opened.
+  final bool takesFocus;
 
   /// Changes the look of this popover only.
   final CPopoverStyle? style;
@@ -100,6 +104,7 @@ class CPopover extends StatelessWidget {
       side: side,
       align: align,
       gap: gap,
+      takesFocus: takesFocus,
       maxWidth: style.maxWidth!,
       maxHeight: style.maxHeight!,
       builder: builder,
