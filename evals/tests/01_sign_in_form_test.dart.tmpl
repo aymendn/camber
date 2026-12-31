@@ -1,0 +1,44 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/01_sign_in_form.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('validates fields, submits, and shows soft danger alert on error',
+      (tester) async {
+    var calls = 0;
+    String? submittedEmail;
+    await tester.pumpWidget(
+      CApp(
+        home: EvalSignInForm(
+          onSignIn: (email, password) async {
+            calls++;
+            submittedEmail = email;
+            return password == 'secret123' ? null : 'Invalid credentials';
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Empty submit must not call onSignIn.
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+
+    final fields = find.byType(EditableText);
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.at(0), 'ana@example.com');
+    await tester.enterText(fields.at(1), 'wrongpass');
+    await tester.pump();
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 1);
+    expect(submittedEmail, 'ana@example.com');
+    expect(find.byType(CAlert), findsOneWidget);
+    expect(tester.widget<CAlert>(find.byType(CAlert)).variant, CAlertVariant.soft);
+    expect(tester.widget<CAlert>(find.byType(CAlert)).color, CColor.danger);
+    expect(find.text('Invalid credentials'), findsOneWidget);
+  });
+}

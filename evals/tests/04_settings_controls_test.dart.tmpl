@@ -1,0 +1,43 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/04_settings_controls.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('updates theme mode, switch, select, and slider', (tester) async {
+    bool? lastAlerts;
+    String? lastLang;
+    await tester.pumpWidget(
+      CApp(
+        home: EvalPreferencesPage(
+          onChanged: (alerts, language, volume) {
+            lastAlerts = alerts;
+            lastLang = language;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Preferences'), findsOneWidget);
+    expect(find.byType(CTabs<CThemeMode>), findsOneWidget);
+    expect(find.byType(CSwitch), findsOneWidget);
+    expect(find.byType(CSelect<String>), findsOneWidget);
+    expect(find.byType(CSlider), findsOneWidget);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byType(EvalPreferencesPage));
+    expect(CTheme.of(ctx).brightness, Brightness.dark);
+
+    await tester.tap(find.byType(CSwitch));
+    await tester.pumpAndSettle();
+    expect(lastAlerts, isFalse);
+
+    await tester.tap(find.byType(CSelect<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('French'));
+    await tester.pumpAndSettle();
+    expect(lastLang, 'fr');
+  });
+}

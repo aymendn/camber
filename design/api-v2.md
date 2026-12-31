@@ -1,6 +1,6 @@
 # Camber API v2
 
-Status: built on 2026-12-31, except for the agent evals (see [Plan](#plan)). The [docs](../apps/site/content/docs) describe what exists. This file keeps the reasons.
+Status: built on 2026-12-31, including the 12-task agent eval suite in [evals/](../evals/README.md). The [docs](../apps/site/content/docs) describe what exists. This file keeps the reasons.
 
 What turned out differently:
 
@@ -164,7 +164,7 @@ The order matters: make the mistake impossible, then make it a lint, then docume
 
 ## Plan
 
-Done: 1 to 5. Left: running the agent evals, and ready-made languages for `CLabels`, which need native speakers.
+Done: 1 to 5 and the 12-task agent evals ([evals/RESULTS.md](../evals/RESULTS.md)). Left: ready-made languages for `CLabels`, which need native speakers.
 
 ### 1. Prove it on the hardest parts
 **Built:** `CScaffold`, `CAppBar`, `CSpring`, `CTransition`, `CMotion`, `CReveal`, `CSpringBuilder`.

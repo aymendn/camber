@@ -1,0 +1,42 @@
+import 'dart:async';
+
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/05_paginated_list.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('filters items, keeps search on empty, and triggers load more', (
+    tester,
+  ) async {
+    final completer = Completer<void>();
+    var loadCalls = 0;
+    await tester.pumpWidget(
+      CApp(
+        home: EvalInboxPage(
+          items: const ['Alpha', 'Beta', 'Gamma'],
+          hasMore: true,
+          onLoadMore: () {
+            loadCalls++;
+            return completer.future;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(loadCalls, greaterThanOrEqualTo(1));
+    completer.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alpha'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text('No messages'), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
+
+    await tester.enterText(find.byType(EditableText), 'beta');
+    await tester.pumpAndSettle();
+    expect(find.text('Beta'), findsOneWidget);
+    expect(find.text('Alpha'), findsNothing);
+  });
+}

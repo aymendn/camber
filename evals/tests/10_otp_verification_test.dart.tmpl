@@ -1,0 +1,27 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/10_otp_verification.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('shows icon badge, disables submit until full, verifies code', (
+    tester,
+  ) async {
+    final verified = <String>[];
+    await tester.pumpWidget(
+      CApp(home: EvalOtpPage(onVerify: verified.add)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CIconBadge), findsOneWidget);
+    expect(find.byType(COtpField), findsOneWidget);
+
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(verified, isEmpty);
+
+    await tester.enterText(find.byType(EditableText), '4821');
+    await tester.pumpAndSettle();
+    expect(verified, contains('4821'));
+  });
+}

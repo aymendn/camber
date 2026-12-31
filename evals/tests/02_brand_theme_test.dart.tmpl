@@ -1,0 +1,24 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/02_brand_theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('brand theme configures accent, radius, dark mode, and styles', (
+    tester,
+  ) async {
+    expect(evalBrandTheme.accent, CColor.violet);
+    expect(evalBrandTheme.radius, 12);
+    expect(evalBrandTheme.dark?.accent, CColor.pink);
+    expect(evalBrandTheme.styles.whereType<CButtonStyle>(), isNotEmpty);
+    expect(evalBrandTheme.styles.whereType<CCardStyle>(), isNotEmpty);
+
+    await tester.pumpWidget(const CApp(home: EvalBrandShowcase()));
+    await tester.pumpAndSettle();
+    expect(find.text('Brand'), findsOneWidget);
+    expect(find.text('Studio'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(find.byType(CCard), findsOneWidget);
+    expect(find.byType(CButton), findsOneWidget);
+  });
+}

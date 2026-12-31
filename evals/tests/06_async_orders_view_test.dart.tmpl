@@ -1,0 +1,65 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/06_async_orders_view.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('renders loading, error with retry, empty, and content states', (
+    tester,
+  ) async {
+    var retried = false;
+
+    await tester.pumpWidget(
+      const CApp(
+        home: CScaffold(
+          children: [EvalOrdersView(loading: true, orders: [])],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CSkeleton), findsAtLeastNWidgets(2));
+
+    await tester.pumpWidget(
+      CApp(
+        home: CScaffold(
+          children: [
+            EvalOrdersView(
+              loading: false,
+              orders: const [],
+              error: 'Network error',
+              onRetry: () async => retried = true,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Network error'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(retried, isTrue);
+
+    await tester.pumpWidget(
+      const CApp(
+        home: CScaffold(
+          children: [EvalOrdersView(loading: false, orders: [])],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No orders'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const CApp(
+        home: CScaffold(
+          children: [
+            EvalOrdersView(loading: false, orders: ['Order #1', 'Order #2']),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Order #1'), findsOneWidget);
+    expect(find.text('Order #2'), findsOneWidget);
+  });
+}

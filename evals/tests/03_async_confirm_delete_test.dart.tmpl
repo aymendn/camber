@@ -1,0 +1,36 @@
+import 'dart:async';
+
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/03_async_confirm_delete.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('confirms asynchronously and shows soft success toast', (
+    tester,
+  ) async {
+    final completer = Completer<void>();
+    await tester.pumpWidget(
+      CApp(
+        home: CScaffold(
+          children: [EvalDeleteProject(onDelete: () => completer.future)],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Delete project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete project?'), findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+    // Dialog remains open while onDelete is pending.
+    expect(find.text('Delete project?'), findsOneWidget);
+
+    completer.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Delete project?'), findsNothing);
+    expect(find.text('Project deleted'), findsOneWidget);
+  });
+}

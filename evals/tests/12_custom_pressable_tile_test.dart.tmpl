@@ -1,0 +1,45 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/12_custom_pressable_tile.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('custom component resolves theme style and ripples on tap', (
+    tester,
+  ) async {
+    var tapped = false;
+    const customBg = Color(0xFF123456);
+    await tester.pumpWidget(
+      CApp(
+        theme: const CThemeData(
+          styles: [
+            EvalTileStyle(box: CPartStyle(background: CColor.from(customBg))),
+          ],
+        ),
+        home: CScaffold(
+          children: [
+            EvalActionTile('Open item', onPressed: () => tapped = true),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pressable = tester.widget<CPressable>(find.byType(CPressable));
+    expect(pressable.feedback, CPressFeedback.ripple);
+
+    final box = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(EvalActionTile),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect((box.decoration as ShapeDecoration).color, customBg);
+
+    await tester.tap(find.text('Open item'));
+    await tester.pumpAndSettle();
+    expect(tapped, isTrue);
+  });
+}

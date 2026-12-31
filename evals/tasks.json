@@ -1,0 +1,62 @@
+[
+  {
+    "id": "01_sign_in_form",
+    "title": "Validated sign-in form with error alert",
+    "prompt": "Create a Dart file defining `class EvalSignInForm extends StatefulWidget` with constructor `const EvalSignInForm({required this.onSignIn, super.key})` where `final Future<String?> Function(String email, String password) onSignIn`. Use `CForm`, `CScaffold`, `CTextField` (label 'Email', validated with `CValidators.email()`), `CTextField.password` (label 'Password', validated with `CValidators.minLength(8)`), and `CButton.submit('Sign in')`. When `onSignIn` returns a non-null error message, display it in a `CAlert` with `variant: .soft` and `color: .danger`. Do not import Material or Cupertino."
+  },
+  {
+    "id": "02_brand_theme",
+    "title": "Const brand CThemeData and showcase",
+    "prompt": "Create a Dart file defining `const CThemeData evalBrandTheme = CThemeData(...)` with `accent: CColor.violet`, `radius: 12`, `dark: CThemeData(accent: CColor.pink)`, and `styles` containing a `CButtonStyle(radius: CRadius.full)` and a `CCardStyle(border: CBorder(CColor.accent))`. Also define `class EvalBrandShowcase extends StatelessWidget` (`const EvalBrandShowcase({super.key})`) wrapping a `CTheme(data: evalBrandTheme, child: ...)` that renders a `CScaffold` titled 'Brand' containing a `CCard` with text 'Studio' and a `CButton('Continue', onPressed: _noop)`. Do not import Material or Cupertino."
+  },
+  {
+    "id": "03_async_confirm_delete",
+    "title": "Async confirm dialog and soft toast",
+    "prompt": "Create a Dart file defining `class EvalDeleteProject extends StatelessWidget` with constructor `const EvalDeleteProject({required this.onDelete, super.key})` where `final Future<void> Function() onDelete`. Render a `CButton('Delete project', color: .danger, ...)` that opens `CDialog.confirm(context, title: 'Delete project?', confirm: 'Delete', color: .danger, onConfirm: onDelete)`. When confirmed and mounted, show `CToast.show(context, 'Project deleted', variant: .soft, color: .success)`. Do not import Material or Cupertino."
+  },
+  {
+    "id": "04_settings_controls",
+    "title": "Settings controls with theme tabs, switch, select, slider",
+    "prompt": "Create a Dart file defining `class EvalPreferencesPage extends StatefulWidget` with `const EvalPreferencesPage({this.onChanged, super.key})` where `final void Function(bool alerts, String language, double volume)? onChanged`. Use `CScaffold(title: 'Preferences', children: [...])` containing: `CTabs<CThemeMode>` with System/Light/Dark tabs updating `context.themeMode`, a `CSwitch(label: 'Alerts', ...)` starting `true`, a `CSelect<String>(label: 'Language', ...)` with `COption('English', value: 'en')` and `COption('French', value: 'fr')` starting `'en'`, and a `CSlider(label: 'Volume', ...)` starting `0.5`. Call `onChanged` whenever alerts, language, or volume changes. Do not import Material or Cupertino."
+  },
+  {
+    "id": "05_paginated_list",
+    "title": "Searchable paginated CScaffold.list",
+    "prompt": "Create a Dart file defining `class EvalInboxPage extends StatefulWidget` with `const EvalInboxPage({required this.items, required this.hasMore, required this.onLoadMore, super.key})` where `final List<String> items`, `final bool hasMore`, `final Future<void> Function() onLoadMore`. Use `CScaffold.list` with `title: 'Inbox'`, a `CTextField.search` in `header` that filters visible items case-insensitively, `CListItem` rows, `empty: const CEmpty('No messages')`, `onLoadMore: onLoadMore`, `hasMore: hasMore`, and a `CSpinner` in `listFooter` while loading more. Do not import Material or Cupertino."
+  },
+  {
+    "id": "06_async_orders_view",
+    "title": "CAsyncView with skeletons, error retry, empty, and list",
+    "prompt": "Create a Dart file defining `class EvalOrdersView extends StatelessWidget` with `const EvalOrdersView({required this.loading, required this.orders, this.error, this.onRetry, super.key})` where `final bool loading`, `final List<String> orders`, `final String? error`, `final Future<void> Function()? onRetry`. Use `CAsyncView` with a skeleton column of two `CSkeleton` widgets, `error: error`, `onRetry: onRetry`, `empty: orders.isEmpty ? const CEmpty('No orders') : null`, and a `CList` of `CListItem`s for `orders`. Do not import Material or Cupertino."
+  },
+  {
+    "id": "07_onboarding_flow",
+    "title": "Multi-step flow with CStepFlow and CStepper.dots",
+    "prompt": "Create a Dart file defining `class EvalOnboardingFlow extends StatefulWidget` with `const EvalOnboardingFlow({required this.onFinished, super.key})` where `final VoidCallback onFinished`. Use `CScaffold`, `CStepper.dots` for 3 steps, and `CStepFlow` displaying 'Step one', 'Step two', and 'Step three'. Provide a 'Back' button when step > 0 and a 'Next' button (changing to 'Finish' on the last step, which calls `onFinished`). Do not import Material or Cupertino."
+  },
+  {
+    "id": "08_filterable_chip_group",
+    "title": "Validated multi-select CChipGroup",
+    "prompt": "Create a Dart file defining `class EvalTagFilter extends StatefulWidget` with `const EvalTagFilter({required this.onApply, super.key})` where `final ValueChanged<Set<String>> onApply`. Wrap in `CForm` with `CChipGroup<String>.multiple` (label 'Topics', `layout: .scroll`, `max: 2`, options `'Design'`, `'Code'`, `'Ops'` with lowercase values `'design'`, `'code'`, `'ops'`, and a validator requiring at least 1 selected tag returning `'Pick a topic'`). Include `const CButton.submit('Apply')` that invokes `onApply` with the selected set when valid. Do not import Material or Cupertino."
+  },
+  {
+    "id": "09_floating_nav_shell",
+    "title": "Floating CNavigationBar shell with badges",
+    "prompt": "Create a Dart file defining `class EvalNavShell extends StatefulWidget` with `const EvalNavShell({super.key})`. Use `CScaffold.custom` with `bottomBar: CNavigationBar<int>(variant: .floating, ...)` having 3 `CDestination` items: 'Home' (value 0), 'Inbox' (value 1, badge: 4), and 'Profile' (value 2) using simple `SizedBox.square(dimension: 20)` icons. Display 'Section: Home', 'Section: Inbox', or 'Section: Profile' in the body for the selected tab. Do not import Material or Cupertino."
+  },
+  {
+    "id": "10_otp_verification",
+    "title": "OTP verification page with CIconBadge and COtpField",
+    "prompt": "Create a Dart file defining `class EvalOtpPage extends StatefulWidget` with `const EvalOtpPage({required this.onVerify, super.key})` where `final ValueChanged<String> onVerify`. Use `CScaffold` containing a `CIconBadge(SizedBox.square(dimension: 20), color: .accent)`, a `COtpField(length: 4, ...)` that calls `onVerify` when completed, and a `CButton('Verify', ...)` enabled only when 4 digits are entered. Do not import Material or Cupertino."
+  },
+  {
+    "id": "11_sortable_orders_table",
+    "title": "Sortable CTable with status chips",
+    "prompt": "Create a Dart file defining `typedef EvalOrder = ({String id, String customer, double total, bool paid});` and `class EvalOrdersTable extends StatelessWidget` with `const EvalOrdersTable({required this.orders, required this.onRowPressed, super.key})` where `final List<EvalOrder> orders` and `final ValueChanged<EvalOrder> onRowPressed`. Render a `CTable<EvalOrder>` with columns: 'Customer' (sorted by customer), 'Status' (`CChip(order.paid ? 'Paid' : 'Open', color: order.paid ? .success : .warning)`), and 'Total' (aligned end, sorted by total, formatted like `r'$12.50'`). Pass `onRowPressed`. Do not import Material or Cupertino."
+  },
+  {
+    "id": "12_custom_pressable_tile",
+    "title": "Custom CStyle + CPressable(ripple) + CSurface component",
+    "prompt": "Create a Dart file defining `class EvalTileStyle extends CStyle<EvalTileStyle>` with `final CPartStyle? box;` (`merge` and `props`), and `class EvalActionTile extends StatelessWidget` with `const EvalActionTile(this.label, {this.onPressed, this.style, super.key})`. Resolve styles via `CTheme.style(context, const EvalTileStyle(box: CPartStyle(background: CColor.surface, radius: CRadius.lg, padding: EdgeInsets.all(16))), style)`. Wrap `CSurface(style: resolved.box!, state: state, child: Text(label))` inside `CPressable(onPressed: onPressed, feedback: CPressFeedback.ripple, radius: resolved.box!.radius, builder: ...)`. Do not import Material or Cupertino."
+  }
+]

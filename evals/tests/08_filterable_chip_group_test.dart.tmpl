@@ -1,0 +1,36 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/08_filterable_chip_group.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('validates selection, enforces max: 2, and applies', (
+    tester,
+  ) async {
+    Set<String>? applied;
+    await tester.pumpWidget(
+      CApp(
+        home: CScaffold(
+          children: [EvalTagFilter(onApply: (tags) => applied = tags)],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(applied, isNull);
+    expect(find.text('Pick a topic'), findsOneWidget);
+
+    await tester.tap(find.text('Design'));
+    await tester.pump();
+    await tester.tap(find.text('Code'));
+    await tester.pump();
+    await tester.tap(find.text('Ops'));
+    await tester.pump();
+
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(applied, {'design', 'code'});
+  });
+}

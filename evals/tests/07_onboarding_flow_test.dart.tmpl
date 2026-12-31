@@ -1,0 +1,39 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/07_onboarding_flow.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('steps forward, back, and finishes', (tester) async {
+    var finished = false;
+    await tester.pumpWidget(
+      CApp(home: EvalOnboardingFlow(onFinished: () => finished = true)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CStepper), findsOneWidget);
+    expect(find.byType(CStepFlow), findsOneWidget);
+    expect(find.text('Step one'), findsOneWidget);
+    expect(find.text('Back'), findsNothing);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step two'), findsOneWidget);
+    expect(find.text('Back'), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step one'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step three'), findsOneWidget);
+    expect(find.text('Finish'), findsOneWidget);
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    expect(finished, isTrue);
+  });
+}

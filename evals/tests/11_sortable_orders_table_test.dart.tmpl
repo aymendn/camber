@@ -1,0 +1,38 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/11_sortable_orders_table.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('renders sortable table with chips and row press callback', (
+    tester,
+  ) async {
+    EvalOrder? pressed;
+    const orders = <EvalOrder>[
+      (id: '1', customer: 'Zara', total: 40, paid: true),
+      (id: '2', customer: 'Ana', total: 12.5, paid: false),
+    ];
+    await tester.pumpWidget(
+      CApp(
+        home: CScaffold(
+          children: [
+            EvalOrdersTable(
+              orders: orders,
+              onRowPressed: (order) => pressed = order,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CTable<EvalOrder>), findsOneWidget);
+    expect(find.text('Paid'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text(r'$12.50'), findsOneWidget);
+
+    await tester.tap(find.text('Ana'));
+    await tester.pumpAndSettle();
+    expect(pressed?.id, '2');
+  });
+}

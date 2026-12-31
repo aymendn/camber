@@ -1,0 +1,28 @@
+import 'package:camber/camber.dart';
+import 'package:camber_eval_run/09_floating_nav_shell.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('renders floating nav bar with badge and switches sections', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CApp(home: EvalNavShell()));
+    await tester.pumpAndSettle();
+
+    final bar = tester.widget<CNavigationBar<int>>(
+      find.byType(CNavigationBar<int>),
+    );
+    expect(bar.variant, CNavigationBarVariant.floating);
+    expect(find.text('Section: Home'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+    expect(find.text('Section: Inbox'), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Section: Profile'), findsOneWidget);
+  });
+}
