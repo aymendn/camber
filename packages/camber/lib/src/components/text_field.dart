@@ -552,7 +552,14 @@ class _CTextFieldState extends State<CTextField>
                       if (widget.suffixText case final after?)
                         Text(after, style: text.copyWith(color: muted)),
                       ?trailing,
-                      ?action,
+                      if (action != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: (style.height! - style.padding!.vertical)
+                                .clamp(0.0, double.infinity),
+                          ),
+                          child: action,
+                        ),
                     ],
                   ),
                 ),

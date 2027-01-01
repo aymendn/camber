@@ -9,6 +9,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 void main() {
+  for (final variant in CFieldVariant.values) {
+    for (final size in CSize.values) {
+      testWidgets(
+        'field actions preserve ${variant.name} ${size.name} height',
+        (tester) async {
+          final height = switch (size) {
+            CSize.sm => 40.0,
+            CSize.md => 48.0,
+            CSize.lg => 56.0,
+          };
+          await pumpPage(
+            tester,
+            Column(
+              children: [
+                CTextField(size: size, variant: variant),
+                CTextField.password(size: size, variant: variant, label: null),
+                CTextField.search(size: size, variant: variant),
+                CTextField(size: size, variant: variant, clearable: true),
+              ],
+            ),
+          );
+          void checkHeights() {
+            for (final field in find.byType(CTextField).evaluate()) {
+              expect(field.size!.height, height);
+            }
+          }
+
+          checkHeights();
+          for (var i = 0; i < 4; i++) {
+            await tester.enterText(find.byType(EditableText).at(i), 'Example');
+          }
+          await tester.pumpAndSettle();
+          checkHeights();
+        },
+      );
+    }
+  }
   group('a button with async work', () {
     testWidgets('shows progress, runs once, and reports errors', (
       tester,
