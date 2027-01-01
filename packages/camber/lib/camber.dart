@@ -81,6 +81,7 @@ export 'src/foundation/color.dart' hide CColorOr;
 export 'src/foundation/color_math.dart';
 export 'src/foundation/colors.dart';
 export 'src/foundation/decoration.dart';
+export 'src/foundation/formatters.dart';
 export 'src/foundation/haptics.dart';
 export 'src/foundation/icons.dart';
 export 'src/foundation/labels.dart';

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:camber/src/components/field_style.dart';
 import 'package:camber/src/components/form.dart';
+import 'package:camber/src/foundation/formatters.dart';
 import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/metrics.dart';
 import 'package:camber/src/primitives/field_action.dart';
@@ -246,7 +247,8 @@ class CTextField extends StatefulWidget {
   /// The most characters the user can type. Also shows how many there are.
   final int? maxLength;
 
-  /// Which keyboard to show.
+  /// Which keyboard to show. By default the one that suits a [CMaskFormatter]
+  /// or [CCurrencyFormatter] in [inputFormatters].
   final TextInputType? keyboardType;
 
   /// The action button on the keyboard.
@@ -258,7 +260,8 @@ class CTextField extends StatefulWidget {
   /// What the system can fill in, such as [AutofillHints.email].
   final Iterable<String>? autofillHints;
 
-  /// Restricts or formats what is typed.
+  /// Restricts or formats what is typed. See [CMaskFormatter] for phone and
+  /// card numbers, and [CCurrencyFormatter] for money.
   final List<TextInputFormatter>? inputFormatters;
 
   /// Called on every edit.
@@ -403,6 +406,15 @@ class _CTextFieldState extends State<CTextField>
     );
   }
 
+  /// The keyboard for the formatters that only take some characters.
+  TextInputType? get _keyboardType {
+    for (final formatter in widget.inputFormatters ?? const []) {
+      if (formatter is CMaskFormatter) return formatter.keyboardType;
+      if (formatter is CCurrencyFormatter) return formatter.keyboardType;
+    }
+    return null;
+  }
+
   /// The buttons that a field brings along.
   Widget? _action(BuildContext context) {
     final labels = CLabels.of(context);
@@ -465,7 +477,7 @@ class _CTextFieldState extends State<CTextField>
           minLines: multiline
               ? widget.minLines ?? math.min(3, widget.maxLines ?? 3)
               : null,
-          keyboardType: widget.keyboardType,
+          keyboardType: widget.keyboardType ?? _keyboardType,
           textInputAction: widget.textInputAction,
           textCapitalization: widget.textCapitalization,
           autofillHints: widget.autofillHints,
