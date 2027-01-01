@@ -206,6 +206,7 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Color picker](references/color-picker.md): Choose a color by hue, saturation and brightness, with optional opacity.
 - [Chip input](references/chip-input.md): Turn typed or pasted text into removable tags.
 - [Chip group](references/chip-group.md): Choose one or several options with chips, wrapped or on a scrolling row.
+- [Input formatting](references/input-formatting.md): Format phone numbers, cards and money in a text field while people type.
 
 **Dates**
 
@@ -262,6 +263,7 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Carousel](references/carousel.md): Swipe through slides, one at a time.
 - [Timeline](references/timeline.md): Show events in sequence with markers, timestamps and details.
 - [Avatar group](references/avatar-group.md): Show overlapping portraits and a count of the people left out.
+- [Charts](references/charts.md): Plot typed records, compare series and inspect individual readings.
 - [Icon badge](references/icon-badge.md): Frame an icon in a tinted squircle for list rows, dialogs, sheets and cards.
 - [Image](references/image.md): Show rounded images with skeleton loading, fallback handling and a full-screen viewer.
 

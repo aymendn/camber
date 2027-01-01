@@ -91,6 +91,60 @@ CScaffold.custom(
 )
 ```
 
+## Adapt navigation to available width
+
+Use `CScaffold.adaptive` to keep the same page mounted while the window or panel resizes. Pass the selected value and update it in `onChanged`.
+
+```dart
+CScaffold.adaptive(
+  value: page,
+  onChanged: (next) => setState(() => page = next),
+  destinations: [
+    CDestination('Home', value: 0, icon: homeIcon),
+    CDestination('Orders', value: 1, icon: ordersIcon),
+  ],
+  body: pages[page],
+)
+```
+
+Below 600 logical pixels the scaffold shows a bottom bar. At 600 it switches to a collapsed sidebar and at 1024 it shows labels. The body fills the remaining safe area and manages its own scrolling. Use an `IndexedStack` as the body to keep inactive pages mounted when changing destinations.
+
+The bottom bar supports two to five destinations. For more, use a drawer on narrow screens.
+
+```dart
+CScaffold.adaptive(
+  value: page,
+  onChanged: (next) => setState(() => page = next),
+  destinations: destinations,
+  navigation: const CResponsive(
+    sm: CNavigation.drawer,
+    md: CNavigation.collapsed,
+    lg: CNavigation.sidebar,
+  ),
+  body: pages[page],
+)
+```
+
+## Size content within a panel
+
+Set the thresholds with `CThemeData(breakpoints: CBreakpoints(md: 640, lg: 1100))`. Omitted responsive values inherit the next smaller value. Both `context.responsive` and `CResponsive.of` use the nearest layout scope, or the window outside a scope. The adaptive scaffold gives its body a separate scope after reserving space for navigation.
+
+```dart
+CLayoutBuilder(
+  builder: (context, layout) {
+    final gap = context.responsive(sm: 12.0, md: 20.0);
+    if (layout.isSmall) return summary;
+    return CGrid(
+      columns: const CResponsive(sm: 1, md: 2, lg: 4),
+      gap: gap,
+      children: cards,
+    );
+  },
+)
+```
+
+Use `layout.width` and `layout.height` for exact constraints. Height can be infinite inside a scroll view. A grid uses its own available width, wraps cells into rows and leaves scrolling to its parent. To fit as many columns as possible, use `CGrid.auto(minItemWidth: 240, gap: 16, children: cards)`.
+
 ## Change the spacing
 
 Set `padding`, `spacing` or `align` on one page. Wrap a child in `CBleed` to reach the edges of the screen. To change every page, add a style to the theme:

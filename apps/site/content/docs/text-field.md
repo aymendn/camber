@@ -49,6 +49,10 @@ In a [form](docs/form/), set `validator`. Elsewhere, set `error` to explain how 
 
 Start with `initialValue`. Pass a `TextEditingController` only when you need to change the text from outside.
 
+## Format while typing
+
+Add a `CMaskFormatter` or `CCurrencyFormatter` to `inputFormatters` for phone numbers, cards and money. See [input formatting](docs/input-formatting/).
+
 ## Add a unit
 
 `prefixText` and `suffixText` stay around the text, such as `https://` or `per month`. They are not part of the value. `size` changes the height, and `onCleared` is called by the button of a `clearable` field.

@@ -12,6 +12,9 @@ class Api {
     ).listSync(recursive: true).whereType<File>()) {
       if (file.path.endsWith('.dart')) _read(file);
     }
+    _read(File('../../packages/camber_charts/lib/camber_charts.dart'));
+    _read(File('../../packages/camber_charts/lib/src/common.dart'));
+    _read(File('../../packages/camber_charts/lib/src/donut.dart'));
     // Follow super parameters such as Page.key and PageRoute.settings.
     for (final file in ['form', 'framework', 'navigator', 'pages', 'routes']) {
       final uri = Uri.parse('package:flutter/src/widgets/$file.dart');

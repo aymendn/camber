@@ -44,6 +44,10 @@ In a [form](form.md), set `validator`. Elsewhere, set `error` to explain how to 
 
 Start with `initialValue`. Pass a `TextEditingController` only when you need to change the text from outside.
 
+## Format while typing
+
+Add a `CMaskFormatter` or `CCurrencyFormatter` to `inputFormatters` for phone numbers, cards and money. See [input formatting](input-formatting.md).
+
 ## Add a unit
 
 `prefixText` and `suffixText` stay around the text, such as `https://` or `per month`. They are not part of the value. `size` changes the height, and `onCleared` is called by the button of a `clearable` field.
@@ -77,11 +81,11 @@ Creates a text field.
 | `maxLines`<br>`int?` | `1` | How many lines to show before scrolling. Null for no limit.  Anything but 1 makes this a text area, which grows from `minLines` as the user types. |
 | `minLines`<br>`int?` | `null` | How many lines to show while there is less text. By default 3, or `maxLines` if that is less. |
 | `maxLength`<br>`int?` | `null` | The most characters the user can type. Also shows how many there are. |
-| `keyboardType`<br>`TextInputType?` | `null` | Which keyboard to show. |
+| `keyboardType`<br>`TextInputType?` | `null` | Which keyboard to show. By default the one that suits a `CMaskFormatter` or `CCurrencyFormatter` in `inputFormatters`. |
 | `textInputAction`<br>`TextInputAction?` | `null` | The action button on the keyboard. |
 | `textCapitalization`<br>`TextCapitalization` | `TextCapitalization.none` | When the keyboard switches to capitals. |
 | `autofillHints`<br>`Iterable<String>?` | `null` | What the system can fill in, such as `AutofillHints.email`. |
-| `inputFormatters`<br>`List<TextInputFormatter>?` | `null` | Restricts or formats what is typed. |
+| `inputFormatters`<br>`List<TextInputFormatter>?` | `null` | Restricts or formats what is typed. See `CMaskFormatter` for phone and card numbers, and `CCurrencyFormatter` for money. |
 | `onChanged`<br>`ValueChanged<String>?` | `null` | Called on every edit. |
 | `onSubmitted`<br>`ValueChanged<String>?` | `null` | Called when the user is done typing. |
 | `onCleared`<br>`VoidCallback?` | `null` | Called when the clear button was pressed, after `onChanged`. |

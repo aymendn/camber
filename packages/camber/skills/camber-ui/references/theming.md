@@ -189,6 +189,7 @@ Creates a design. Everything you leave out keeps its current value, which is Cam
 | `backdrop`<br>`CColor?` | `null` | The scrim behind dialogs and sheets. |
 | `radius`<br>`double?` | `null` | The radius of buttons and cards. Everything else scales with it. 0 is sharp, and 24 is the default. |
 | `density`<br>`CDensity?` | `null` | How much room controls take. |
+| `breakpoints`<br>`CBreakpoints?` | `null` | Widths at which responsive layouts change. |
 | `shadows`<br>`CShadows?` | `null` | How raised elements look. |
 | `motion`<br>`CMotion?` | `null` | How things move. |
 | `haptics`<br>`CHaptics?` | `null` | Where to send system feedback. Defaults to mobile apps. |
