@@ -124,6 +124,34 @@ void main() {
     expect(find.text(plain), findsOneWidget);
   });
 
+  testWidgets('input formatting keeps what was typed in each format', (
+    tester,
+  ) async {
+    final values = (await open(tester, 'input-formatting')).values;
+    final format = values.controls
+        .whereType<PlaygroundChoice<Object?>>()
+        .firstWhere((control) => control.label == 'Format');
+    Finder field() => find
+        .descendant(
+          of: find.byType(Playground),
+          matching: find.byType(EditableText),
+        )
+        .first;
+    await tester.enterText(field(), '2125550100');
+    await tester.pump();
+    expect(find.text('(212) 555-0100'), findsOneWidget);
+    expect(find.text("unmask: '2125550100', isComplete: true"), findsOneWidget);
+    values.set(format, format.options['Money']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('parse: null'), findsOneWidget);
+    await tester.enterText(field(), '1234.5');
+    await tester.pump();
+    expect(find.text('parse: 1234.5'), findsOneWidget);
+    values.set(format, format.initial);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('(212) 555-0100'), findsOneWidget);
+  });
+
   testWidgets('code can be copied', (tester) async {
     tester.view
       ..physicalSize = const Size(1280, 1600)

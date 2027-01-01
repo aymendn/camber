@@ -47,6 +47,7 @@ const List<NavigationGroup> navigation = [
       'color-picker',
       'chip-input',
       'chip-group',
+      'input-formatting',
     ],
   ),
   (
@@ -121,6 +122,7 @@ const List<NavigationGroup> navigation = [
       'carousel',
       'timeline',
       'avatar-group',
+      'charts',
       'icon-badge',
       'image',
     ],

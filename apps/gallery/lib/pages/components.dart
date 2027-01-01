@@ -4,6 +4,7 @@ import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
 import 'package:camber_gallery/pages/basics.dart';
+import 'package:camber_gallery/pages/charts.dart';
 import 'package:camber_gallery/pages/collections.dart';
 import 'package:camber_gallery/pages/data.dart';
 import 'package:camber_gallery/pages/dates.dart';
@@ -40,6 +41,14 @@ const List<GalleryPage> componentPages = [
     keywords: 'input password textarea search',
     playground: textFieldPlayground,
     builder: _textField,
+  ),
+  GalleryPage(
+    id: 'input-formatting',
+    title: 'Input formatting',
+    summary: 'Formats phone numbers, cards and money while people type.',
+    keywords: 'mask formatter currency money price phone credit card expiry',
+    playground: inputFormattingPlayground,
+    builder: _inputFormatting,
   ),
   numberFieldPage,
   GalleryPage(
@@ -126,6 +135,7 @@ const List<GalleryPage> componentPages = [
   swipeActionsPage,
   listPage,
   tablePage,
+  chartsPage,
   treePage,
   carouselPage,
   emptyPage,
@@ -366,6 +376,97 @@ Widget _textField(BuildContext context) => demos([
     child: CTextField(placeholder: 'Not available', enabled: false),
   ),
 ]);
+
+Widget _inputFormatting(BuildContext context) => demos([
+  const Demo(
+    title: 'Payment card',
+    note: 'Groups the digits, also when you paste them or edit in the middle.',
+    code: '''
+CTextField(
+  label: 'Card number',
+  inputFormatters: const [CMaskFormatter.card()],
+)
+CTextField(
+  label: 'Expires',
+  inputFormatters: const [CMaskFormatter.expiry()],
+)''',
+    child: Row(
+      spacing: 12,
+      children: [
+        Expanded(
+          flex: 2,
+          child: CTextField(
+            label: 'Card number',
+            placeholder: '1234 5678 9012 3456',
+            textDirection: .ltr,
+            inputFormatters: [CMaskFormatter.card()],
+          ),
+        ),
+        Expanded(
+          child: CTextField(
+            label: 'Expires',
+            placeholder: 'MM/YY',
+            textDirection: .ltr,
+            inputFormatters: [CMaskFormatter.expiry()],
+          ),
+        ),
+      ],
+    ),
+  ),
+  const Demo(
+    title: 'Money',
+    note: 'The value you get is a number.',
+    code: r'''
+const money = CCurrencyFormatter();
+
+CTextField(
+  label: 'Price',
+  prefixText: r'$',
+  inputFormatters: const [money],
+  onChanged: (text) => setState(() => price = money.parse(text)),
+);''',
+    child: _Price(),
+  ),
+  const Demo(
+    title: 'Your own pattern',
+    note: '# is a digit, A a letter and * either one.',
+    code: '''
+CTextField(
+  label: 'Booking reference',
+  inputFormatters: const [CMaskFormatter('AAA-####')],
+)''',
+    child: CTextField(
+      label: 'Booking reference',
+      placeholder: 'ABC-1234',
+      textCapitalization: .characters,
+      inputFormatters: [CMaskFormatter('AAA-####')],
+    ),
+  ),
+]);
+
+class _Price extends StatefulWidget {
+  const new();
+
+  @override
+  State<_Price> createState() => _PriceState();
+}
+
+class _PriceState extends State<_Price> {
+  static const _money = CCurrencyFormatter();
+
+  double? _price = 1250;
+
+  @override
+  Widget build(BuildContext context) => CTextField(
+    label: 'Price',
+    prefixText: r'$',
+    placeholder: '0.00',
+    initialValue: _money.format(1250),
+    description: 'Value: $_price',
+    inputFormatters: const [_money],
+    onChanged: (text) => setState(() => _price = _money.parse(text)),
+  );
+}
 
 Widget _codeField(BuildContext context) => demos([
   const Demo(

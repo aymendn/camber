@@ -9,6 +9,40 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('adaptive mail keeps its draft across preview widths', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(900, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const GalleryApp(
+        parameters: {'c': 'scaffold', 'embed': '1', 'demo': '5'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Draft');
+    for (final label in ['Tablet', 'Desktop', 'Phone']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text('Draft'), findsOneWidget);
+      if (label == 'Phone') {
+        expect(find.byType(CNavigationBar<String>), findsOneWidget);
+      } else {
+        expect(
+          tester
+              .widget<CSidebar<String>>(find.byType(CSidebar<String>))
+              .collapsed,
+          label == 'Tablet',
+        );
+      }
+    }
+    await tester.tap(find.text('Automatic grid columns'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CGrid>(find.byType(CGrid)).minItemWidth, 220);
+  });
+
   test('Blue replaces the Mono theme', () {
     final settings = GallerySettings()..design = GalleryTheme.mono;
     addTearDown(settings.dispose);

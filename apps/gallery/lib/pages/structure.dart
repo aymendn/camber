@@ -26,7 +26,7 @@ const scaffoldPage = GalleryPage(
   id: 'scaffold',
   title: 'Scaffold',
   summary: 'A whole page: bars, scrolling, safe areas, keyboard and spacing.',
-  keywords: 'page layout',
+  keywords: 'page layout adaptive responsive grid breakpoints sidebar',
   playground: scaffoldPlayground,
   builder: _scaffold,
 );
@@ -280,6 +280,24 @@ CScrollColumn(
         ),
       ),
     ),
+  ),
+  const Demo(
+    title: 'Adaptive scaffold',
+    note:
+        'Type a draft, then resize. Navigation changes at 600 and 1024 px. '
+        'Wide previews scale down to fit.',
+    code: '''
+CScaffold.adaptive(
+  value: folder,
+  onChanged: select,
+  destinations: folders,
+  body: CGrid(
+    columns: const CResponsive(sm: 1, md: 2, lg: 3),
+    gap: 12,
+    children: messages,
+  ),
+);''',
+    child: _AdaptiveMail(),
   ),
 ]);
 
@@ -745,6 +763,119 @@ class _SearchMailState extends State<_SearchMail> {
               : Text('${rows.length} of ${matches.length}'),
         ),
       ),
+    );
+  }
+}
+
+class _AdaptiveMail extends StatefulWidget {
+  const new();
+
+  @override
+  State<_AdaptiveMail> createState() => _AdaptiveMailState();
+}
+
+class _AdaptiveMailState extends State<_AdaptiveMail> {
+  double _width = 400;
+  String _folder = 'Inbox';
+  bool _drawer = false;
+  bool _auto = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      CSlider(
+        label: 'Preview width',
+        value: _width,
+        min: 320,
+        max: 1440,
+        divisions: 140,
+        format: (value) => '${value.round()} px',
+        onChanged: (value) => setState(() => _width = value),
+      ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (name, width) in [
+            ('Phone', 400.0),
+            ('Tablet', 768.0),
+            ('Desktop', 1280.0),
+          ])
+            CButton(
+              name,
+              size: .sm,
+              variant: _width == width ? .filled : .soft,
+              onPressed: () => setState(() => _width = width),
+            ),
+        ],
+      ),
+      CSwitch(
+        label: 'Drawer on small screens',
+        value: _drawer,
+        onChanged: (value) => setState(() => _drawer = value),
+      ),
+      CSwitch(
+        label: 'Automatic grid columns',
+        value: _auto,
+        onChanged: (value) => setState(() => _auto = value),
+      ),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: _width,
+          height: 540,
+          child: Phone(
+            width: _width,
+            height: 540,
+            child: CScaffold.adaptive(
+              value: _folder,
+              onChanged: (value) => setState(() => _folder = value),
+              destinations: _folders,
+              navigation: CResponsive(
+                sm: _drawer ? CNavigation.drawer : CNavigation.bottom,
+                md: CNavigation.collapsed,
+                lg: CNavigation.sidebar,
+              ),
+              body: Builder(builder: _body),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _body(BuildContext context) {
+    final messages = [
+      for (final (name, subject, time, _)
+          in _messages
+              .skip(switch (_folder) {
+                'Saved' => 3,
+                'Trash' => 7,
+                _ => 0,
+              })
+              .take(6))
+        CCard(title: name, description: subject, child: Text(time)),
+    ];
+    final gap = context.responsive<double>(sm: 8, md: 12, lg: 16);
+    return ListView(
+      primary: false,
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(_folder, style: CTheme.of(context).text.xl),
+        const SizedBox(height: 12),
+        const CTextField(placeholder: 'Write a draft'),
+        const SizedBox(height: 16),
+        if (_auto)
+          CGrid.auto(minItemWidth: 220, gap: gap, children: messages)
+        else
+          CGrid(
+            columns: const CResponsive(sm: 1, md: 2, lg: 3),
+            gap: gap,
+            children: messages,
+          ),
+      ],
     );
   }
 }

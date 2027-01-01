@@ -136,6 +136,100 @@ Playground textFieldPlayground(BuildContext context) {
   );
 }
 
+typedef _Format = ({
+  String label,
+  String placeholder,
+  String code,
+  TextInputFormatter formatter,
+});
+
+const Map<String, _Format> _formats = {
+  'US phone': (
+    label: 'Phone',
+    placeholder: '(555) 123-4567',
+    code: 'CMaskFormatter.usPhone()',
+    formatter: CMaskFormatter.usPhone(),
+  ),
+  'Card': (
+    label: 'Card number',
+    placeholder: '1234 5678 9012 3456',
+    code: 'CMaskFormatter.card()',
+    formatter: CMaskFormatter.card(),
+  ),
+  'Card expiry': (
+    label: 'Expires',
+    placeholder: 'MM/YY',
+    code: 'CMaskFormatter.expiry()',
+    formatter: CMaskFormatter.expiry(),
+  ),
+  'Own pattern': (
+    label: 'Booking reference',
+    placeholder: 'ABC-1234',
+    code: "CMaskFormatter('AAA-####')",
+    formatter: CMaskFormatter('AAA-####'),
+  ),
+  'Money': (
+    label: 'Price',
+    placeholder: '0.00',
+    code: 'CCurrencyFormatter()',
+    formatter: CCurrencyFormatter(),
+  ),
+  'Money in euros': (
+    label: 'Price',
+    placeholder: '0,00',
+    code: "CCurrencyFormatter(groupSeparator: '.', decimalSeparator: ',')",
+    formatter: CCurrencyFormatter(groupSeparator: '.', decimalSeparator: ','),
+  ),
+};
+
+Playground inputFormattingPlayground(BuildContext context) {
+  // What was typed in each format, by its placeholder.
+  const typed = PlaygroundState<Map<String, String>>('typed', {});
+  final format = PlaygroundChoice<_Format>(
+    'Format',
+    _formats.values.first,
+    _formats,
+  );
+  final size = sizeControl();
+  const clearable = PlaygroundToggle('Clearable', false, param: 'clearable');
+  const enabled = enabledControl;
+  return Playground(
+    controls: [typed, format, size, clearable, enabled],
+    builder: (context, v) {
+      final (:label, :placeholder, :formatter, code: _) = v(format);
+      final text = v(typed)[placeholder] ?? '';
+      return CTextField(
+        key: ValueKey(placeholder),
+        initialValue: text,
+        label: label,
+        placeholder: placeholder,
+        description: switch (formatter) {
+          CMaskFormatter() =>
+            "unmask: '${formatter.unmask(text)}', "
+                'isComplete: ${formatter.isComplete(text)}',
+          CCurrencyFormatter() => 'parse: ${formatter.parse(text)}',
+          _ => null,
+        },
+        prefixText: placeholder == '0.00' ? r'$' : null,
+        suffixText: placeholder == '0,00' ? '€' : null,
+        textDirection: .ltr,
+        inputFormatters: [formatter],
+        size: v(size),
+        clearable: v(clearable),
+        enabled: v(enabled),
+        onChanged: (next) => v.set(typed, {...v(typed), placeholder: next}),
+      );
+    },
+    code: (v) => v.write('CTextField', [
+      "label: '${v(format).label}'",
+      if (v(format).placeholder == '0.00') r"prefixText: r'$'",
+      if (v(format).placeholder == '0,00') "suffixText: '€'",
+      'inputFormatters: const [${v(format).code}]',
+      'onChanged: (text) => save(text)',
+    ]),
+  );
+}
+
 Playground codeFieldPlayground(BuildContext context) {
   const length = PlaygroundSlider('Length', 6, min: 3, max: 8, param: 'length');
   const grouped = PlaygroundToggle('Groups of 3', false);
