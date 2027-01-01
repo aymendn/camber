@@ -52,6 +52,7 @@ class CThemeData {
     this.backdrop,
     this.radius,
     this.density,
+    this.breakpoints,
     this.shadows,
     this.motion,
     this.haptics,
@@ -121,6 +122,9 @@ class CThemeData {
   /// How much room controls take.
   final CDensity? density;
 
+  /// Widths at which responsive layouts change.
+  final CBreakpoints? breakpoints;
+
   /// How raised elements look.
   final CShadows? shadows;
 
@@ -181,6 +185,7 @@ class CThemeData {
     backdrop,
     radius,
     density,
+    breakpoints,
     shadows,
     motion,
     haptics,
@@ -234,6 +239,7 @@ class CThemeValues {
     var text = const CTextValues();
     var radius = _defaultRadius;
     var density = CDensity.regular;
+    var breakpoints = const CBreakpoints();
     var motion = CMotion.standard;
     var haptics = CHaptics.auto;
     var disabledOpacity = _defaultDisabledOpacity;
@@ -289,6 +295,7 @@ class CThemeValues {
       );
       radius = data.radius ?? radius;
       density = data.density ?? density;
+      breakpoints = data.breakpoints ?? breakpoints;
       motion = data.motion ?? motion;
       haptics = data.haptics ?? haptics;
       disabledOpacity = data.disabledOpacity ?? disabledOpacity;
@@ -309,6 +316,7 @@ class CThemeValues {
       text: text,
       radius: radius,
       density: density,
+      breakpoints: breakpoints,
       motion: motion,
       haptics: haptics,
       disabledOpacity: disabledOpacity,
@@ -326,6 +334,7 @@ class CThemeValues {
     this.text = const CTextValues(),
     this.radius = _defaultRadius,
     this.density = CDensity.regular,
+    this.breakpoints = const CBreakpoints(),
     this.motion = CMotion.standard,
     this.haptics = CHaptics.auto,
     this.disabledOpacity = _defaultDisabledOpacity,
@@ -359,6 +368,9 @@ class CThemeValues {
 
   /// How much room controls take.
   final CDensity density;
+
+  /// Widths at which responsive layouts change.
+  final CBreakpoints breakpoints;
 
   /// The shadows.
   final CShadowValues shadows;

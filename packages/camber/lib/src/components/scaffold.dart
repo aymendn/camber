@@ -2,13 +2,19 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:camber/src/components/app_bar.dart';
+import 'package:camber/src/components/button.dart';
+import 'package:camber/src/components/drawer.dart';
 import 'package:camber/src/components/navigation_bar.dart';
 import 'package:camber/src/components/refresh.dart';
+import 'package:camber/src/components/responsive.dart';
+import 'package:camber/src/components/sidebar.dart';
 import 'package:camber/src/foundation/color.dart';
+import 'package:camber/src/foundation/labels.dart';
 import 'package:camber/src/foundation/motion.dart';
 import 'package:camber/src/foundation/transition.dart';
 import 'package:camber/src/primitives/app_bar_header.dart';
 import 'package:camber/src/primitives/bar_surface.dart';
+import 'package:camber/src/primitives/glyph.dart';
 import 'package:camber/src/primitives/page_column.dart';
 import 'package:camber/src/primitives/page_scroll.dart';
 import 'package:camber/src/primitives/reveal.dart';
@@ -17,6 +23,21 @@ import 'package:camber/src/theme/style.dart';
 import 'package:camber/src/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+/// Where an adaptive scaffold places navigation.
+enum CNavigation {
+  /// A bottom navigation bar.
+  bottom,
+
+  /// An icon-only sidebar.
+  collapsed,
+
+  /// A sidebar with labels.
+  sidebar,
+
+  /// A button that opens a drawer.
+  drawer,
+}
 
 /// The look of a [CScaffold].
 @immutable
@@ -226,6 +247,93 @@ class CScaffold extends StatefulWidget {
        padding = null,
        spacing = null,
        assert(title == null || appBar == null, 'Use title or appBar.');
+
+  /// Keeps [body] mounted as navigation moves between the bottom and side.
+  /// Use two to five destinations when any range uses a bottom bar.
+  static CScaffold adaptive<T extends Object>({
+    required T value,
+    required ValueChanged<T> onChanged,
+    required List<CDestination<T>> destinations,
+    required Widget body,
+    CResponsive<CNavigation> navigation = const CResponsive(
+      sm: CNavigation.bottom,
+      md: CNavigation.collapsed,
+      lg: CNavigation.sidebar,
+    ),
+    Key? key,
+  }) => CScaffold.custom(
+    key: key,
+    child: CLayoutBuilder(
+      builder: (context, layout) {
+        final mode = navigation.resolve(layout.size);
+        final drawer = mode == CNavigation.drawer;
+        final bottom = mode == CNavigation.bottom;
+        Widget sidebar({required ValueChanged<T> select}) => CSidebar<T>(
+          value: value,
+          onChanged: select,
+          collapsed: mode == CNavigation.collapsed,
+          groups: [CSidebarGroup<T>(destinations)],
+        );
+        return SafeArea(
+          top: false,
+          bottom: false,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!bottom && !drawer)
+                sidebar(select: onChanged)
+              else
+                const SizedBox.shrink(),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (drawer)
+                      SafeArea(
+                        bottom: false,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: CButton.icon(
+                            const GlyphIcon(Glyph.more, size: 22),
+                            label: CLabels.of(context).more,
+                            onPressed: () => unawaited(
+                              CDrawer.show<void>(
+                                context,
+                                builder: (overlay) => sidebar(
+                                  select: (next) {
+                                    Navigator.of(overlay).pop();
+                                    onChanged(next);
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    Expanded(
+                      child: SafeArea(
+                        top: !drawer,
+                        bottom: !bottom,
+                        child: CLayoutBuilder(builder: (_, _) => body),
+                      ),
+                    ),
+                    if (bottom)
+                      CNavigationBar<T>(
+                        value: value,
+                        onChanged: onChanged,
+                        destinations: destinations,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 
   /// The content, from top to bottom.
   final List<Widget>? children;

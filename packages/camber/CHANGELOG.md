@@ -11,5 +11,6 @@
 - Pull to refresh and swipe actions.
 - Magnifier when selecting text on phones.
 - Forms that check their fields, focus the first problem and wait for your server.
+- Input formatting for phone numbers, payment cards, money and your own patterns.
 - A skill for coding agents, with every sample checked against the package.
 - Components: accordion, alert, app bar, autocomplete, avatar, badge, breadcrumb, button, calendar, card, carousel, checkbox, chip, code field, context menu, date field, dialog, drawer, empty, form, list, menu, navigation bar, number field, pagination, popover, progress, radio, scaffold, select, separator, sheet, sidebar, skeleton, slider, spinner, stepper, switch, table, tabs, tab view, text field, time field, toast, toggle group, tooltip and tree.

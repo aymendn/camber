@@ -54,6 +54,7 @@ export 'src/components/progress.dart';
 export 'src/components/radio.dart';
 export 'src/components/refresh.dart';
 export 'src/components/resizable_panels.dart';
+export 'src/components/responsive.dart';
 export 'src/components/scaffold.dart';
 export 'src/components/select.dart';
 export 'src/components/separator.dart';

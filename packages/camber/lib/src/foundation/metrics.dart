@@ -47,3 +47,26 @@ enum CDensity {
   /// What sizes are multiplied by.
   final double scale;
 }
+
+/// Minimum widths in logical pixels for medium and large layouts.
+class CBreakpoints {
+  /// Small layouts use widths below [md].
+  const new({this.md = 600, this.lg = 1024})
+    : assert(
+        md > 0 && lg > md && lg < double.infinity,
+        'Use finite breakpoints with 0 < md < lg.',
+      );
+
+  /// Start of the medium range.
+  final double md;
+
+  /// Start of the large range.
+  final double lg;
+
+  /// The range containing [width].
+  CSize at(double width) => width < md
+      ? .sm
+      : width < lg
+      ? .md
+      : .lg;
+}
