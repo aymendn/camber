@@ -23,12 +23,14 @@ void main() {
       for (final path in [
         'README.md',
         'packages/camber/README.md',
+        'packages/camber_ai/README.md',
         'apps/site/content/docs',
         'packages/camber/skills/camber-ui/SKILL.md',
       ])
         for (final file in _files('$root/$path', '.md')) ..._markdown(file),
-      for (final file in _files('$root/packages/camber/lib', '.dart'))
-        ..._comments(file),
+      for (final package in ['camber', 'camber_ai'])
+        for (final file in _files('$root/packages/$package/lib', '.dart'))
+          ..._comments(file),
       for (final file in _files('$root/apps/gallery/lib', '.dart'))
         ..._gallery(file),
       (where: 'home page, theme', code: themeCode),

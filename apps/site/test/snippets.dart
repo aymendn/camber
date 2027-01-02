@@ -62,6 +62,7 @@ String _wrap(String code) {
       '''
 import 'dart:async';
 import 'package:camber/camber.dart';
+import 'package:camber_ai/camber_ai.dart';
 import 'package:flutter/${material ? 'material' : 'widgets'}.dart';
 ''';
   if (code.contains("import 'package:")) return code;

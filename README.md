@@ -61,6 +61,7 @@ Follow the [installation guide](https://aymendn.github.io/camber/docs/installati
 | Path | What it is |
 |---|---|
 | [`packages/camber`](packages/camber) | The Flutter package, with a [skill](packages/camber/skills/camber-ui) for coding agents |
+| [`packages/camber_ai`](packages/camber_ai) | Chat, streaming replies, tool approvals and interactive previews |
 | [`packages/camber_charts`](packages/camber_charts) | Interactive charts that follow the Camber theme |
 | [`packages/camber_lints`](packages/camber_lints) | Lint rules that fix the usual mistakes |
 | [`apps/gallery`](apps/gallery) | Demo app for trying components, also published as the [playground](https://aymendn.github.io/camber/playground/) |

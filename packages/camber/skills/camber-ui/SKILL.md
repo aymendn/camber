@@ -267,6 +267,28 @@ Read the page of a component before you use it for the first time. Each has samp
 - [Icon badge](references/icon-badge.md): Frame an icon in a tinted squircle for list rows, dialogs, sheets and cards.
 - [Image](references/image.md): Show rounded images with skeleton loading, fallback handling and a full-screen viewer.
 
+**AI**
+
+- [AI chat](references/ai.md): Compose chat transcripts, prompt inputs, streaming Markdown, agent workflows and cited outputs with camber_ai.
+- [Conversation](references/conversation.md): Display a scrollable chat transcript that follows streaming messages and shows a jump button when scrolled away.
+- [Message](references/message.md): Display user bubbles and full-width assistant replies with optional avatars, headers, attachments and actions.
+- [Message actions](references/message-actions.md): Group compact action controls below a message and wrap them cleanly when horizontal space runs out.
+- [Suggestion](references/suggestion.md): Offer tappable starter prompts or follow-up questions in a pill-shaped button.
+- [Streaming indicator](references/streaming-indicator.md): Show animated dots with a live-region announcement while an assistant prepares or streams a reply.
+- [Prompt input](references/prompt-input.md): Compose multiline prompts with keyboard submission, stop controls, attachments and toolbar slots.
+- [Attachment](references/attachment.md): Display a file or image attachment with upload progress, error retry and remove actions.
+- [Attachments](references/attachments.md): Arrange multiple attachments in wrapping tiles or a full-width vertical list.
+- [Model selector](references/model-selector.md): Let users pick an AI model from a compact pill button and popover menu.
+- [Voice button](references/voice-button.md): Toggle voice input with a sound-reactive pulse ring around a microphone button.
+- [Markdown](references/markdown.md): Render streaming Markdown replies with safe text-only HTML, selectable blocks, tables and keyboard-accessible links.
+- [Code block](references/code-block.md): Display monospace code with a language header, horizontal scrolling and a one-tap copy button.
+- [Tool call](references/tool-call.md): Show an agent tool's live status in a collapsible disclosure for inputs, results, errors or approvals.
+- [Reasoning](references/reasoning.md): Present a collapsible summary of an assistant's intermediate reasoning steps.
+- [Approval](references/approval.md): Request explicit user confirmation for a proposed agent action and display the persisted decision.
+- [Artifact](references/artifact.md): Display a structured preview alongside an optional source tab in a bordered card.
+- [Sources](references/sources.md): Group citations or custom source rows inside a collapsible disclosure that hides when empty.
+- [Citation](references/citation.md): Render a compact reference chip for inline citations or inside a sources group.
+
 **Feedback**
 
 - [Toast](references/toast.md): Confirm an action with a short message that leaves the current screen usable.

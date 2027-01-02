@@ -7,10 +7,11 @@ import 'package:analyzer/dart/ast/ast.dart';
 /// Reads declarations without resolving Flutter or running package code.
 class Api {
   new() {
-    for (final file in Directory(
-      '../../packages/camber/lib/src',
-    ).listSync(recursive: true).whereType<File>()) {
-      if (file.path.endsWith('.dart')) _read(file);
+    for (final package in ['camber', 'camber_ai']) {
+      final src = Directory('../../packages/$package/lib/src');
+      for (final file in src.listSync(recursive: true).whereType<File>()) {
+        if (file.path.endsWith('.dart')) _read(file);
+      }
     }
     _read(File('../../packages/camber_charts/lib/camber_charts.dart'));
     _read(File('../../packages/camber_charts/lib/src/common.dart'));

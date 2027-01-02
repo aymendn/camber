@@ -27,6 +27,9 @@ const groupIcons = {
   'Display':
       'M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z '
       'M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z',
+  'AI':
+      'M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z '
+      'M19 3 V7 M17 5 H21',
   'Feedback': 'M4 17 H20 L18 14 V10 C18 1 6 1 6 10 V14 Z M10 21 H14 M12 2 V3',
   'Guides': 'M12 6 Q7 3 2 5 V19 Q7 17 12 20 Q17 17 22 19 V5 Q17 3 12 6 V20',
 };
@@ -215,7 +218,10 @@ class Library {
           .where((file) => file.path.endsWith('.md'))
           .map(Doc.read)
           .toList()
-        ..sort((a, b) => a.order.compareTo(b.order));
+        ..sort((a, b) {
+          final order = a.order.compareTo(b.order);
+          return order == 0 ? a.slug.compareTo(b.slug) : order;
+        });
 
   /// Non-HTML routes.
   final files = <String, String>{};
