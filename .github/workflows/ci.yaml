@@ -30,6 +30,8 @@ jobs:
       - run: flutter test
         working-directory: packages/camber
       - run: flutter test
+        working-directory: packages/camber_ai
+      - run: flutter test
         working-directory: apps/gallery
       # Also checks that every code sample compiles.
       - run: dart test
