@@ -10,6 +10,7 @@ environment:
 
 dependencies:
   camber: ^0.0.1
+  camber_ai: ^0.0.1
   camber_charts: ^0.0.1
   camber_desktop: ^0.0.1
   flutter:

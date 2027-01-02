@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:camber/camber.dart';
 import 'package:camber_gallery/demo.dart';
 import 'package:camber_gallery/icons.dart';
+import 'package:camber_gallery/pages/ai.dart';
+import 'package:camber_gallery/pages/ai_agent.dart';
+import 'package:camber_gallery/pages/ai_chat.dart';
+import 'package:camber_gallery/pages/ai_composer.dart';
+import 'package:camber_gallery/pages/ai_content.dart';
 import 'package:camber_gallery/pages/basics.dart';
 import 'package:camber_gallery/pages/charts.dart';
 import 'package:camber_gallery/pages/collections.dart';
@@ -135,6 +140,11 @@ const List<GalleryPage> componentPages = [
   swipeActionsPage,
   listPage,
   tablePage,
+  aiPage,
+  ...aiChatPages,
+  ...aiComposerPages,
+  ...aiContentPages,
+  ...aiAgentPages,
   chartsPage,
   treePage,
   carouselPage,

@@ -40,3 +40,12 @@ final errorControl = PlaygroundToggle.on('Error', "error: 'Check this again.'");
 String saves(String name, {bool enabled = true}) => enabled
     ? 'onChanged: (value) => setState(() => $name = value)'
     : 'onChanged: null';
+
+const aiImport = "import 'package:camber_ai/camber_ai.dart';";
+const camberImport = "import 'package:camber/camber.dart';";
+const widgetsImport = "import 'package:flutter/widgets.dart';";
+
+/// A function that returns what [call] makes, as a complete file.
+String codeFile(List<String> imports, String signature, String call) =>
+    '${imports.join('\n')}\n\n'
+    '$signature =>\n    ${call.replaceAll('\n', '\n    ')};';

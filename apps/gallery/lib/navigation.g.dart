@@ -128,6 +128,32 @@ const List<NavigationGroup> navigation = [
     ],
   ),
   (
+    title: 'AI',
+    icon: 'M12 3 L14 10 L21 12 L14 14 L12 21 L10 '
+        '14 L3 12 L10 10 Z M19 3 V7 M17 5 H21',
+    ids: [
+      'ai',
+      'conversation',
+      'message',
+      'message-actions',
+      'suggestion',
+      'streaming-indicator',
+      'prompt-input',
+      'attachment',
+      'attachments',
+      'model-selector',
+      'voice-button',
+      'markdown',
+      'code-block',
+      'tool-call',
+      'reasoning',
+      'approval',
+      'artifact',
+      'sources',
+      'citation',
+    ],
+  ),
+  (
     title: 'Feedback',
     icon: 'M4 17 H20 L18 14 V10 C18 1 6 1 6 10 V14 Z M10 21 H14 M12 2 V3',
     ids: [
