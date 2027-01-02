@@ -1,0 +1,19 @@
+name: camber_ai
+description: AI chat, agent and generative UI widgets for Flutter that inherit Camber themes and motion.
+version: 0.0.1
+repository: https://github.com/aymendn/camber
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  camber: ^0.0.1
+  flutter:
+    sdk: flutter
+  markdown: ^7.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
