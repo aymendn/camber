@@ -23,6 +23,10 @@ Set `initiallyOpen: const {0}` to show the first item. Use `multiple: true` to k
 
 `.plain` separates items with lines. `variant: .surface` puts them on a card.
 
+## Show a status
+
+Set `trailing` on an item to show a short status after its title. It moves below the title when there is no room.
+
 ## Track changes
 
 `onChanged` reports a set of open indexes. Keep titles meaningful when read alone and set `enabled: false` for unavailable sections.
@@ -64,6 +68,7 @@ Creates an item.
 | `title`<br>`String` | **Required** | Always visible. Pressing it shows or hides `child`. |
 | `child`<br>`Widget` | **Required** | The content. |
 | `leading`<br>`Widget?` | `null` | Shown before the title, usually an icon. |
+| `trailing`<br>`Widget?` | `null` | Shown after the title, such as a status. It moves below the title when there is no room beside it. |
 | `enabled`<br>`bool` | `true` | Whether it can be opened and closed. |
 
 

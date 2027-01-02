@@ -34,9 +34,12 @@ class Expand extends StatelessWidget {
         ),
       );
     },
-    child: ExcludeSemantics(
-      excluding: !open,
-      child: ExcludeFocus(excluding: !open, child: child),
+    child: IgnorePointer(
+      ignoring: !open,
+      child: ExcludeSemantics(
+        excluding: !open,
+        child: ExcludeFocus(excluding: !open, child: child),
+      ),
     ),
   );
 }

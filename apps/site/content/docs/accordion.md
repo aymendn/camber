@@ -28,6 +28,10 @@ Set `initiallyOpen: const {0}` to show the first item. Use `multiple: true` to k
 
 `.plain` separates items with lines. `variant: .surface` puts them on a card.
 
+## Show a status
+
+Set `trailing` on an item to show a short status after its title. It moves below the title when there is no room.
+
 ## Track changes
 
 `onChanged` reports a set of open indexes. Keep titles meaningful when read alone and set `enabled: false` for unavailable sections.

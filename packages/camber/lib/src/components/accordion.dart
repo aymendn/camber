@@ -85,6 +85,7 @@ class CAccordionItem {
     this.title, {
     required this.child,
     this.leading,
+    this.trailing,
     this.enabled = true,
   });
 
@@ -96,6 +97,10 @@ class CAccordionItem {
 
   /// Shown before the title, usually an icon.
   final Widget? leading;
+
+  /// Shown after the title, such as a status. It moves below the title when
+  /// there is no room beside it.
+  final Widget? trailing;
 
   /// Whether it can be opened and closed.
   final bool enabled;
@@ -302,7 +307,20 @@ class _Item extends StatelessWidget {
                         spacing: 12,
                         children: [
                           ?leading,
-                          Expanded(child: Text(item.title)),
+                          Expanded(
+                            child: item.trailing == null
+                                ? Text(item.title)
+                                : Wrap(
+                                    spacing: 8,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(item.title),
+                                      item.trailing!,
+                                    ],
+                                  ),
+                          ),
                           CSpringBuilder(
                             target: open ? 1 : 0,
                             builder: (context, value, child) =>

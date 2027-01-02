@@ -212,6 +212,28 @@ void main() {
       expect(find.text('Second').hitTestable(), findsOneWidget);
     });
 
+    testWidgets('a status wraps below a title that needs the room', (
+      tester,
+    ) async {
+      const page = CAccordion(
+        items: [
+          CAccordionItem(
+            'Search documents',
+            trailing: Text('Running'),
+            child: Text('Details'),
+          ),
+        ],
+      );
+      double gap() =>
+          tester.getCenter(find.text('Running')).dy -
+          tester.getCenter(find.text('Search documents')).dy;
+      await pumpPage(tester, page, size: const Size(600, 800));
+      expect(gap(), 0);
+      await pumpPage(tester, page, size: const Size(320, 800));
+      expect(gap(), greaterThan(10));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('survives losing items', (tester) async {
       await pumpPage(
         tester,
